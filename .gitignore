@@ -7,3 +7,7 @@ dist/
 .pytest_cache/
 .ruff_cache/
 frontend/dist/
+
+# internal planning docs — not for the repo
+docs/IMPLEMENTATION.md
+CLAUDE.md

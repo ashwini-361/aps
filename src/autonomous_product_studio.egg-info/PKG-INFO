@@ -1,0 +1,21 @@
+Metadata-Version: 2.4
+Name: autonomous-product-studio
+Version: 0.1.0
+Summary: Multi-agent studio: idea -> startup execution package
+Requires-Python: >=3.11
+Requires-Dist: langgraph>=0.2
+Requires-Dist: langchain>=0.3
+Requires-Dist: langchain-google-genai>=2.0
+Requires-Dist: langchain-openai>=0.2
+Requires-Dist: pydantic>=2.7
+Requires-Dist: pydantic-settings>=2.3
+Requires-Dist: fastapi>=0.111
+Requires-Dist: uvicorn>=0.30
+Requires-Dist: requests>=2.32
+Requires-Dist: structlog>=24.1
+Requires-Dist: tenacity>=8.3
+Requires-Dist: prometheus-client>=0.20
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: ruff>=0.5; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.23; extra == "dev"

@@ -44,3 +44,23 @@ class BaseTool:
 
     def _run(self, args: BaseModel) -> ToolResult:  # P2 implements per tool
         raise NotImplementedError
+
+
+# --------------------------------------------------------------------------- #
+# Shared helpers (used by every concrete tool)
+# --------------------------------------------------------------------------- #
+USER_AGENT = "autonomous-product-studio/0.1 (research agent; +https://github.com)"
+DEFAULT_TIMEOUT = 15
+
+
+def fixture_or_error(msg: str, evidence=None, payload=None) -> ToolResult:
+    """Demo resilience (TRD §7): if fixture fallback is allowed, return recorded
+    sample data so a judge can always run the tool; otherwise surface a typed error.
+
+    `evidence` is a list[Evidence] to hand back when no key / no network / bad dep.
+    """
+    from aps.config.settings import get_settings
+
+    if get_settings().allow_fixture_fallback:
+        return ToolResult(ok=True, payload=payload, evidence=list(evidence or []))
+    return ToolResult(ok=False, error=msg)
