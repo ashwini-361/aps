@@ -1,0 +1,171 @@
+# memory.md — APS build plan & working memory
+
+> Single source of truth for **what we are building, in what order, and why**.
+> Companion file [`decision.md`](decision.md) records every place where this plan
+> was changed during implementation, with the reason.
+
+---
+
+## 0. What APS is (one paragraph)
+
+**Autonomous Product Studio (APS)** turns a one-line product idea
+(*"Build an AI SaaS for resume screening"*) into a structured **startup execution
+package** — market research → demand validation → competitor analysis → PRD → TRD →
+architecture → execution plan → pitch/investor materials. The output is **evidence,
+not code**. A CEO/orchestrator routes the idea through five specialist subagents,
+each in its own context, each returning a **typed Pydantic object** the orchestrator
+holds (`ResearchReturn → PRD → TRD → ExecutionPlan → PitchPackage`).
+
+The five requirements it is engineered to clear:
+1. **50+ model-driven tools** — 52-tool registry; ~30 hit genuinely different live
+   sources, so the model *chooses* rather than being routed by a dispatch table.
+2. **Subagent orchestration** — 5 isolated specialists, typed returns.
+3. **Long-horizon** — one run ≈ 25–35 tool calls; only compact summaries reach the
+   model's context, structured evidence is held by the loop and compressed at the end.
+4. **Production scaffolding** — LangGraph, FastAPI+SSE, Pydantic, Structlog, Tenacity,
+   Prometheus, Pytest.
+5. **Composition** — typed handoffs, every arrow is an object, not a re-prompt.
+
+---
+
+## 1. Scope of THIS work
+
+Owner roles (from `docs/TEAM_GUIDE.md`): **P1** = orchestration/brain, **P2** =
+tools+downstream agents+infra, **P3** = frontend+API.
+
+**We implement everything EXCEPT the frontend and the orchestrator** (left untouched
+on purpose, per request):
+
+| Left untouched (NOT us) | Built by us (this pass) |
+|-------------------------|--------------------------|
+| `frontend/` (P3) | `src/aps/tools/analysis/*` — finish the 4 stub tools |
+| `src/aps/orchestrator/*` (graph, run, events) | `src/aps/tools/{product,architecture,execution,presentation}/*` — 22 new agent tools |
+| `src/aps/api/*` (P3 boundary) | `src/aps/agents/{product,architecture,execution,presentation}/agent.py` — 4 real agents |
+| `src/aps/agents/research/*` (P1) | `src/aps/infra/*` — logging, retry, metrics, rate_limiter |
+| `src/aps/state/models.py` (frozen contract) | `src/aps/tools/registry.py` — extend auto-discovery to new namespaces |
+| `src/aps/config/settings.py` (P1) | `tests/` — full pytest suite (currently empty) |
+
+**Frozen contract — do NOT edit:** `src/aps/state/models.py`. All our outputs are the
+existing types (`PRD`, `TRD`, `ExecutionPlan`, `PitchPackage`, `Evidence`, …).
+
+---
+
+## 2. Ground rules discovered from the environment
+
+- **Python 3.10** here (pyproject claims 3.11+). Code must run on 3.10 → no `Self`,
+  no 3.11-only syntax. `X | Y` unions and `list[...]` are fine.
+- **Only `pydantic`, `pytest`, `requests` are installed.** `langgraph`, `langchain`,
+  `structlog`, `tenacity`, `prometheus_client` are **absent**. Therefore everything we
+  write must **import cleanly without those packages** — infra guards its optional
+  imports and degrades to a no-op/std fallback; downstream agents and tools depend
+  only on `pydantic` + stdlib (+ guarded `requests`). This keeps the whole suite
+  green here while staying production-real when the deps are installed.
+- **Tools never let raw payloads into the model's context** — they return compact
+  `ToolResult(evidence=[...], payload=...)`; the agent/loop holds structure.
+- **Tools are deterministic verbs; artifact *writing* is the agent's reasoning**
+  (ADR-0004). No `generate_prd`-style LLM wrapper tools.
+
+---
+
+## 3. The 52-tool registry (target)
+
+| Namespace | Count | Status before | Action |
+|-----------|-------|---------------|--------|
+| retrieval | 20 | real | leave as-is |
+| analysis | 10 | 6 real, 4 stub | **finish 4 stubs** |
+| product | 6 | none | **create** |
+| architecture | 6 | none | **create** (real OpenAPI) |
+| execution | 6 | none | **create** |
+| presentation | 4 | none | **create** |
+| **total** | **52** | | registry auto-discovers all 6 namespaces |
+
+Stubs to finish (analysis): `build_competitor_matrix`, `estimate_market_size`,
+`rank_opportunities`, `detect_trend_signal`.
+
+New agent tools:
+- **product:** `generate_personas`, `generate_user_stories`, `prioritize_features`,
+  `define_mvp_scope`, `acceptance_criteria`, `assemble_prd`
+- **architecture:** `design_data_model`, `design_api_contract` (OpenAPI 3.0),
+  `choose_tech_stack`, `estimate_scale`, `design_architecture`, `assemble_trd`
+- **execution:** `plan_repo_structure`, `generate_backlog`, `plan_sprints`,
+  `estimate_effort`, `generate_roadmap`, `estimate_infra_cost`
+- **presentation:** `generate_pitch_outline`, `generate_demo_script`,
+  `generate_investor_memo`, `generate_judge_brief`
+
+> Infra (`logging`, `retry`, `metrics`, `rate_limiter`) is **NOT counted as tools** —
+> it's platform capability (the deliberate Req-1 judgment call).
+
+---
+
+## 4. Composition chain we are completing (Req 5)
+
+```
+idea
+ └─ Research (P1, exists) ──► ResearchReturn{market_size, competitors[], pain_points[], evidence[]}
+       └─ Product (us)     ──► PRD{personas[], features[], mvp_scope, requirements[], sources[]}
+             └─ Architecture (us) ──► TRD{data_model, api_spec(OpenAPI), stack[], scale_estimate}
+                   └─ Execution (us) ──► ExecutionPlan{repo_plan, backlog[], sprints[], roadmap, infra_cost}
+                         └─ Presentation (us) ──► PitchPackage{pitch_outline, demo_script, investor_memo}
+```
+
+Each downstream agent: pulls its **registry-scoped** tools via `tools_for(namespace)`
+(proves ADR-0005 per-agent scoping), runs them as a deterministic pipeline over the
+**real upstream typed object**, and returns the next typed object. Deterministic (not
+an LLM loop) by design — see decision.md D2.
+
+---
+
+## 5. Step-by-step build order
+
+1. **memory.md** (this file) + task list. ✅ contracts understood, nothing frozen touched.
+2. **Infra** (foundation, used everywhere):
+   - `logging.py` → `configure_logging()` (structlog JSON if present, else stdlib).
+   - `retry.py` → `with_retry(fn)` (tenacity exp backoff ×3 if present, else simple loop).
+   - `metrics.py` → counters + `setup_metrics(app)` (prometheus if present, else no-op).
+   - `rate_limiter.py` → per-source token bucket (`acquire(source)`), monotonic clock.
+3. **Analysis tools** — implement the 4 stubs deterministically, matching `_text.py`
+   helpers and the `extract_*`/`cluster_themes` style.
+4. **Agent tools** — 4 new packages under `src/aps/tools/`, each module exposes
+   `TOOL = ...` so the registry auto-discovers it. `design_api_contract` emits a
+   **valid OpenAPI 3.0** dict. Update `registry.py` to scan the 6 namespaces.
+5. **Downstream agents** — Product → Architecture → Execution → Presentation, each a
+   scoped deterministic pipeline returning its typed object.
+6. **Tests** — see §6. Add `[tool.pytest.ini_options] pythonpath=["src"]` so `import
+   aps` works without `pip install -e`.
+7. **decision.md** — finalize the deviations log.
+8. **Commit** — clean incremental commits on `main`, author **abhay-codes07**
+   <abhaysingh0293@gmail.com>, **no Claude co-author**. Push deferred (collaborator on
+   ashwini-361/aps or fork — decided later).
+
+---
+
+## 6. Test plan (Definition of Done)
+
+- **Registry:** discovers exactly **52** tools across 6 namespaces; every tool has a
+  non-empty model-grade `description` and a typed `args_schema`; no tool name collides.
+- **Retrieval tools:** with no API keys + `allow_fixture_fallback=True`, each returns a
+  well-formed `ToolResult` (fixture path) — never raises, never makes a live call in CI.
+- **Analysis tools:** deterministic outputs on crafted evidence (pains found, matrix
+  shape, market-size string, ranked opportunities, trend direction).
+- **Agent tools:** persona/feature/OpenAPI/backlog shapes; `design_api_contract`
+  output validates as OpenAPI 3.0 (has `openapi`, `info`, `paths`).
+- **Agents:** each returns its exact Pydantic type from a real upstream object; no
+  field is empty when upstream has data; idea propagates through the chain.
+- **Composition:** end-to-end `stub_research → Product → Architecture → Execution →
+  Presentation` runs offline and every artifact is schema-valid and non-trivial.
+- **Infra:** importable & functional with the optional deps **absent** (degraded) and,
+  if installed, with them present.
+- **Command:** `python -m pytest tests/ -q` is green on this machine (py3.10, no LLM keys).
+
+---
+
+## 7. Status ledger
+
+- [x] memory.md
+- [x] infra (4) — logging, retry, metrics, rate_limiter (all dependency-guarded)
+- [x] analysis stubs (4) — build_competitor_matrix, estimate_market_size, rank_opportunities, detect_trend_signal
+- [x] agent tools (22) + registry — registry now discovers **52** tools across 6 namespaces
+- [x] downstream agents (4) — Product, Architecture, Execution, Presentation (deterministic, scoped)
+- [x] tests — **120 passed**; `ruff` clean in scope; full offline composition chain covered
+- [x] decision.md final — deviations D1–D8 recorded
+- [ ] commits on main as abhay-codes07 (push deferred)
