@@ -48,7 +48,7 @@ Research → Product → Architecture → Execution → Presentation
 | `src/aps/orchestrator/` | **P1** | CEO graph, routing, fan-out, typed state assembly |
 | `src/aps/agents/research/` | **P1** | Research Agent (forked from ODR loop) |
 | `src/aps/config/` | **P1** | Model/provider/limit config |
-| `src/aps/tools/retrieval/` | **P2** (Claude Code) | 20 real retrieval tools |
+| `src/aps/tools/retrieval/` | **P2** (Agent Code) | 20 real retrieval tools |
 | `src/aps/tools/analysis/` | **P2** | 10 analysis tools |
 | `src/aps/agents/product/` | **P2** | Product Agent + tools |
 | `src/aps/agents/architecture/` | **P2** | Architecture Agent + tools |
