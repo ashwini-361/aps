@@ -4,7 +4,8 @@ contract so P3 builds the whole UI on Day 1 without the orchestrator (TEAM_GUIDE
 Run: uvicorn aps.api.mock:app --reload
 """
 from __future__ import annotations
-import asyncio, json
+import asyncio
+import json
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
