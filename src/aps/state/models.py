@@ -1,0 +1,148 @@
+"""
+aps.state.models — THE CONTRACT.
+
+Every agent returns and consumes these types. This file is owned by P1 and frozen on
+Day 1. Changing anything here is a `contract:` PR that all three people approve
+(see docs/TEAM_GUIDE.md §2). Mirror of the shapes in docs/API_CONTRACT.md §5.
+
+Pydantic v2.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+# --------------------------------------------------------------------------- #
+# Building blocks
+# --------------------------------------------------------------------------- #
+class Severity(str, Enum):
+    LOW = "low"
+    MED = "med"
+    HIGH = "high"
+
+
+class Evidence(BaseModel):
+    """A single grounded fact from a real source. Returned by every retrieval tool."""
+    source: str = Field(..., description="e.g. 'github', 'hackernews', 'reddit'")
+    url: str
+    title: str | None = None
+    snippet: str
+    retrieved_at: datetime = Field(default_factory=_now)
+
+
+class Competitor(BaseModel):
+    name: str
+    url: str | None = None
+    features: list[str] = []
+    pricing: str | None = None
+    notes: str | None = None
+
+
+class PainPoint(BaseModel):
+    text: str
+    severity: Severity = Severity.MED
+    source_evidence: list[Evidence] = []
+
+
+class Persona(BaseModel):
+    name: str
+    role: str
+    goals: list[str] = []
+    frustrations: list[str] = []
+
+
+class Feature(BaseModel):
+    title: str
+    description: str
+    priority: str = "med"  # High/Med/Low or RICE/MoSCoW label
+
+
+# --------------------------------------------------------------------------- #
+# Agent return types (the composition chain — Req 5)
+# --------------------------------------------------------------------------- #
+class ResearchReturn(BaseModel):
+    idea: str
+    market_size: str = ""
+    competitors: list[Competitor] = []
+    pain_points: list[PainPoint] = []
+    evidence: list[Evidence] = []
+
+
+class PRD(BaseModel):
+    idea: str
+    personas: list[Persona] = []
+    features: list[Feature] = []
+    mvp_scope: str = ""
+    requirements: list[str] = []
+    sources: list[Evidence] = []
+
+
+class TRD(BaseModel):
+    data_model: dict[str, Any] = {}
+    api_spec: dict[str, Any] = {}      # OpenAPI document
+    stack: list[str] = []
+    scale_estimate: str = ""
+
+
+class ExecutionPlan(BaseModel):
+    repo_plan: dict[str, Any] = {}
+    backlog: list[dict[str, Any]] = []
+    sprints: list[dict[str, Any]] = []
+    roadmap: str = ""
+    infra_cost: str = ""
+
+
+class PitchPackage(BaseModel):
+    pitch_outline: str = ""
+    demo_script: str = ""
+    investor_memo: str = ""
+
+
+# --------------------------------------------------------------------------- #
+# Tool I/O
+# --------------------------------------------------------------------------- #
+class ToolResult(BaseModel):
+    """Every tool returns this. `payload` is raw; `evidence` is normalized for grounding."""
+    ok: bool = True
+    payload: Any = None
+    evidence: list[Evidence] = []
+    error: str | None = None
+
+
+# --------------------------------------------------------------------------- #
+# Orchestrator state + events
+# --------------------------------------------------------------------------- #
+class RunStatus(str, Enum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETE = "complete"
+    FAILED = "failed"
+
+
+class Event(BaseModel):
+    """One lifecycle event. Streamed over SSE (API_CONTRACT §3) and persisted as the trace."""
+    type: str            # agent_start | tool_call | tool_result | artifact_ready | agent_end | error | run_complete
+    ts: datetime = Field(default_factory=_now)
+    data: dict[str, Any] = {}
+
+
+class StudioState(BaseModel):
+    """The orchestrator's typed state. Holds ONLY structured returns (context strategy, Req 3)."""
+    idea: str
+    status: RunStatus = RunStatus.QUEUED
+    current_agent: str | None = None
+    research: ResearchReturn | None = None
+    prd: PRD | None = None
+    trd: TRD | None = None
+    execution: ExecutionPlan | None = None
+    pitch: PitchPackage | None = None
+    tool_calls: int = 0
+    events: list[Event] = []

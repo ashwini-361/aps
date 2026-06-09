@@ -1,0 +1,28 @@
+[project]
+name = "autonomous-product-studio"
+version = "0.1.0"
+description = "Multi-agent studio: idea -> startup execution package"
+requires-python = ">=3.11"
+dependencies = [
+  "langgraph>=0.2",
+  "langchain>=0.3",
+  "langchain-google-genai>=2.0",   # Gemini free tier (ADR-0002)
+  "langchain-openai>=0.2",          # NIM fallback (OpenAI-compatible)
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "fastapi>=0.111",
+  "uvicorn>=0.30",
+  "requests>=2.32",
+  "structlog>=24.1",
+  "tenacity>=8.3",
+  "prometheus-client>=0.20",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5", "pytest-asyncio>=0.23"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100

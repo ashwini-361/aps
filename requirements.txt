@@ -1,0 +1,16 @@
+# Mirror of pyproject for pip users. Pin versions to current free-tier-compatible releases.
+langgraph
+langchain
+langchain-google-genai
+langchain-openai
+pydantic
+pydantic-settings
+fastapi
+uvicorn
+requests
+structlog
+tenacity
+prometheus-client
+pytest
+ruff
+pytest-asyncio
