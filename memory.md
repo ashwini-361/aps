@@ -178,3 +178,20 @@ an LLM loop) by design — see decision.md D2.
   the orchestrator-driven runner in `run_eval.py` stays a P1 TODO (orchestration).
 - [x] **CI** — `.github/workflows/ci.yml` runs scoped ruff + full pytest.
 - Suite now **131 passing** (added http-wiring, live-path, scorer, and metering tests).
+
+### Follow-up round 3 (orchestration — now in scope; only the React `frontend/` excluded)
+- [x] **Real LangGraph orchestrator** (`orchestrator/graph.py`) wires all five agents
+  Idea→Research→Product→Architecture→Execution→Presentation; each node emits lifecycle
+  events and degrades gracefully (Research → fixture when no LLM key/dep) so a run always
+  reaches `run_complete`. Verified running on real `langgraph` 1.2.
+- [x] **EventBus** reworked (`orchestrator/events.py`): sync publish + per-run history +
+  replay for late subscribers.
+- [x] **Research agent loop fixed** — it now actually *executes* the model's requested
+  tools and collects real Evidence (was a no-op that appended fake "ok").
+- [x] **Eval runner** (`tests/evals/run_eval.py`) drives the graph over the gold set and
+  scores it with `scorers.py`; writes `report.md`. Runs offline (stub research) and live.
+- [x] **FastAPI backend** (`api/main.py`) wired: POST /runs (background run), GET status,
+  SSE events from the bus, artifact endpoints, `/metrics` mounted. (React `frontend/` and
+  the `api/mock.py` replay server are the only things left untouched.)
+- Suite now **142 passing**; whole `src`+`tests` tree is `ruff`-clean; CI runs the real
+  stack (LangGraph + FastAPI). See decision.md D12–D15.
