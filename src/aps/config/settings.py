@@ -9,8 +9,20 @@ from __future__ import annotations
 
 import os
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Load .env into os.environ once, at first import of config. pydantic-settings only
+# maps its own APS_* fields; the model factory and every source-key tool read raw
+# os.getenv("NVIDIA_API_KEY" / "TAVILY_API_KEY" / ...), so they need the real env
+# populated. override=False ⇒ a real OS env var still wins over the .env file.
+try:
+    from dotenv import load_dotenv
+    _ENV_PATH = Path(__file__).resolve().parents[3] / ".env"  # aps/.env
+    load_dotenv(_ENV_PATH if _ENV_PATH.exists() else None, override=False)
+except Exception:  # python-dotenv absent or unreadable .env — fall back to real env
+    pass
 
 
 class Settings(BaseSettings):
@@ -28,8 +40,10 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.0-flash"          # main agent model
     gemini_compression_model: str = "gemini-2.0-flash"   # ODR: separate compression model
 
-    # NIM fallback — OpenAI-compatible endpoint
-    nim_model: str = "meta/llama-3.3-70b-instruct"
+    # NIM fallback — OpenAI-compatible endpoint.
+    # nemotron-nano-9b-v2: small, free endpoint, tagged for reasoning+agentic tasks —
+    # cheap enough to run the 30-call loop dozens of times while developing (recommended dev model).
+    nim_model: str = "nvidia/nvidia-nemotron-nano-9b-v2"
     nim_base_url: str = "https://integrate.api.nvidia.com/v1"
 
     # ── recursion / concurrency limits (TRD C1-C5) ─────────────────────────
