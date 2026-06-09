@@ -59,6 +59,7 @@ class PricingPageExtract(BaseTool):
 TOOL = PricingPageExtract()
 
 if __name__ == "__main__":
-    import sys, json
+    import sys
+    import json
     out = TOOL.run(url=sys.argv[1] if len(sys.argv) > 1 else "https://example.com/pricing")
     print(json.dumps(out.model_dump(), indent=2, default=str))

@@ -30,7 +30,9 @@ class ArxivSearch(BaseTool):
 
     def _run(self, args: Args) -> ToolResult:
         try:
-            import requests, urllib.parse, xml.etree.ElementTree as ET
+            import requests
+            import urllib.parse
+            import xml.etree.ElementTree as ET
             q = urllib.parse.quote(args.query)
             r = requests.get(
                 f"http://export.arxiv.org/api/query?search_query=all:{q}"
@@ -59,6 +61,7 @@ class ArxivSearch(BaseTool):
 TOOL = ArxivSearch()
 
 if __name__ == "__main__":
-    import sys, json
+    import sys
+    import json
     out = TOOL.run(query=sys.argv[1] if len(sys.argv) > 1 else "large language models")
     print(json.dumps(out.model_dump(), indent=2, default=str))

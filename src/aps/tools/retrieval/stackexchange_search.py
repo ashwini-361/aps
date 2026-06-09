@@ -69,6 +69,7 @@ class StackexchangeSearch(BaseTool):
 TOOL = StackexchangeSearch()
 
 if __name__ == "__main__":
-    import sys, json
+    import sys
+    import json
     out = TOOL.run(query=sys.argv[1] if len(sys.argv) > 1 else "rate limiting fastapi")
     print(json.dumps(out.model_dump(), indent=2, default=str))

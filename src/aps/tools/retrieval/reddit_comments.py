@@ -59,6 +59,7 @@ class RedditComments(BaseTool):
 TOOL = RedditComments()
 
 if __name__ == "__main__":
-    import sys, json
+    import sys
+    import json
     out = TOOL.run(subreddit="jobs", post_id=sys.argv[1] if len(sys.argv) > 1 else "1")
     print(json.dumps(out.model_dump(), indent=2, default=str))

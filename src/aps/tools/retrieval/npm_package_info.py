@@ -69,6 +69,7 @@ class NpmPackageInfo(BaseTool):
 TOOL = NpmPackageInfo()
 
 if __name__ == "__main__":
-    import sys, json
+    import sys
+    import json
     out = TOOL.run(package=sys.argv[1] if len(sys.argv) > 1 else "react")
     print(json.dumps(out.model_dump(), indent=2, default=str))

@@ -59,6 +59,7 @@ class GithubRepoStats(BaseTool):
 TOOL = GithubRepoStats()
 
 if __name__ == "__main__":
-    import sys, json
+    import sys
+    import json
     out = TOOL.run(repo=sys.argv[1] if len(sys.argv) > 1 else "langchain-ai/langgraph")
     print(json.dumps(out.model_dump(), indent=2, default=str))
