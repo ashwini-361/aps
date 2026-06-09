@@ -8,6 +8,10 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 from pydantic import BaseModel
 from aps.state.models import ToolResult
+from aps.infra.metrics import record_tool_call
+from aps.infra.logging import get_logger
+
+_LOG = get_logger("aps.tools")
 
 
 class Tool(Protocol):
@@ -36,11 +40,18 @@ class BaseTool:
     args_schema: type[BaseModel]
 
     def run(self, **kwargs) -> ToolResult:
+        # Central instrumentation: every tool call is counted + logged here, so
+        # observability is wired once rather than in 52 tools (NFR-3/§9).
         try:
             args = self.args_schema(**kwargs)
         except Exception as e:  # bad args -> typed error, not a crash
+            record_tool_call(self.name, self.namespace, ok=False)
             return ToolResult(ok=False, error=f"bad_args: {e}")
-        return self._run(args)
+        result = self._run(args)
+        record_tool_call(self.name, self.namespace, ok=result.ok)
+        _LOG.debug("tool_call", tool=self.name, namespace=self.namespace,
+                   ok=result.ok, evidence=len(result.evidence))
+        return result
 
     def _run(self, args: BaseModel) -> ToolResult:  # P2 implements per tool
         raise NotImplementedError

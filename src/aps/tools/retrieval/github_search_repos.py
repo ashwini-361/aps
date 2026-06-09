@@ -30,12 +30,12 @@ class GithubSearchRepos(BaseTool):
 
     def _run(self, args: Args) -> ToolResult:
         try:
-            import requests
+            from aps.infra import http
             headers = {"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"}
             token = os.getenv("APS_GITHUB_PAT")
             if token:
                 headers["Authorization"] = f"Bearer {token}"
-            r = requests.get(
+            r = http.get(
                 "https://api.github.com/search/repositories",
                 params={"q": args.query, "sort": "stars", "order": "desc",
                         "per_page": args.limit},

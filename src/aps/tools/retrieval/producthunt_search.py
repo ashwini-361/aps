@@ -41,8 +41,8 @@ class ProducthuntSearch(BaseTool):
         if not token:
             return fixture_or_error("PRODUCTHUNT_TOKEN not set", evidence=[_fix()])
         try:
-            import requests
-            r = requests.post(
+            from aps.infra import http
+            r = http.post(
                 "https://api.producthunt.com/v2/api/graphql",
                 json={"query": _QUERY, "variables": {"q": args.query, "n": args.limit}},
                 headers={"User-Agent": USER_AGENT, "Authorization": f"Bearer {token}"},

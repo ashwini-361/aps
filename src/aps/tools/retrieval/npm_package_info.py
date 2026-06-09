@@ -27,8 +27,8 @@ class NpmPackageInfo(BaseTool):
 
     def _run(self, args: Args) -> ToolResult:
         try:
-            import requests
-            meta = requests.get(
+            from aps.infra import http
+            meta = http.get(
                 f"https://registry.npmjs.org/{args.package}",
                 headers={"User-Agent": USER_AGENT}, timeout=DEFAULT_TIMEOUT,
             )
@@ -37,7 +37,7 @@ class NpmPackageInfo(BaseTool):
             latest = (m.get("dist-tags", {}) or {}).get("latest", "?")
             downloads = None
             try:
-                d = requests.get(
+                d = http.get(
                     f"https://api.npmjs.org/downloads/point/last-month/{args.package}",
                     headers={"User-Agent": USER_AGENT}, timeout=DEFAULT_TIMEOUT,
                 )

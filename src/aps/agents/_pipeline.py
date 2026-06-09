@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from aps.tools.registry import tools_for
 from aps.state.models import ToolResult
-from aps.infra.metrics import record_tool_call
 
 
 def scoped(namespace: str) -> dict[str, object]:
@@ -27,8 +26,7 @@ def call(tools: dict[str, object], name: str, **kwargs):
     silently-broken artifact.
     """
     tool = tools[name]  # KeyError = out-of-scope tool, intentionally loud
-    result: ToolResult = tool.run(**kwargs)
-    record_tool_call(name, getattr(tool, "namespace", "?"), result.ok)
+    result: ToolResult = tool.run(**kwargs)  # tool.run() records metrics centrally
     if not result.ok:
         raise ValueError(f"tool {name} failed: {result.error}")
     return result.payload

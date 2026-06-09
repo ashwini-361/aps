@@ -34,8 +34,8 @@ class GithubSearchCode(BaseTool):
             return fixture_or_error("APS_GITHUB_PAT not set (code search requires auth)",
                                     evidence=[_fix()])
         try:
-            import requests
-            r = requests.get(
+            from aps.infra import http
+            r = http.get(
                 "https://api.github.com/search/code",
                 params={"q": args.query, "per_page": args.limit},
                 headers={"User-Agent": USER_AGENT,

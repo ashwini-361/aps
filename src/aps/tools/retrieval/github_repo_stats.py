@@ -29,12 +29,12 @@ class GithubRepoStats(BaseTool):
 
     def _run(self, args: Args) -> ToolResult:
         try:
-            import requests
+            from aps.infra import http
             headers = {"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"}
             token = os.getenv("APS_GITHUB_PAT")
             if token:
                 headers["Authorization"] = f"Bearer {token}"
-            r = requests.get(f"https://api.github.com/repos/{args.repo}",
+            r = http.get(f"https://api.github.com/repos/{args.repo}",
                              headers=headers, timeout=DEFAULT_TIMEOUT)
             r.raise_for_status()
             d = r.json()

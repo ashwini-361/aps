@@ -20,8 +20,8 @@ def _get_token() -> str | None:
         return None
     if "t" in _token_cache:
         return _token_cache["t"]
-    import requests
-    resp = requests.post(
+    from aps.infra import http
+    resp = http.post(
         "https://www.reddit.com/api/v1/access_token",
         data={"grant_type": "client_credentials"},
         auth=(cid, secret),
@@ -40,7 +40,7 @@ def reddit_get(path: str, params: dict) -> dict:
 
     Returns parsed JSON. Raises on network/HTTP error (caller falls back to fixture).
     """
-    import requests
+    from aps.infra import http
     token = _get_token()
     if token:
         base = "https://oauth.reddit.com"
@@ -49,7 +49,7 @@ def reddit_get(path: str, params: dict) -> dict:
         base = "https://www.reddit.com"
         headers = {"User-Agent": USER_AGENT}
     url = f"{base}{path}.json" if not path.endswith(".json") else f"{base}{path}"
-    r = requests.get(url, params=params, headers=headers, timeout=DEFAULT_TIMEOUT)
+    r = http.get(url, params=params, headers=headers, timeout=DEFAULT_TIMEOUT)
     r.raise_for_status()
     return r.json()
 

@@ -28,8 +28,8 @@ class HnSearch(BaseTool):
 
     def _run(self, args: Args) -> ToolResult:
         try:
-            import requests
-            r = requests.get(
+            from aps.infra import http
+            r = http.get(
                 "https://hn.algolia.com/api/v1/search",
                 params={"query": args.query, "tags": "story", "hitsPerPage": args.limit},
                 headers={"User-Agent": USER_AGENT},
