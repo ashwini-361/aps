@@ -23,6 +23,9 @@ from aps.state.models import StudioState, RunStatus, Event
 from aps.orchestrator.events import EventBus
 
 USE_STUBS = os.getenv("APS_USE_STUBS", "false").lower() == "true"
+# Research fan-out (Phase 3a): plan sub-topics -> parallel sub-researchers -> merge.
+# Default on; set APS_RESEARCH_FANOUT=false to use the single-unit research path.
+FANOUT = os.getenv("APS_RESEARCH_FANOUT", "true").lower() == "true"
 
 
 # --------------------------------------------------------------------------- #
@@ -46,6 +49,16 @@ def _product_node(bus: EventBus, run_id: str):
         if prd is None:
             from aps.agents.product.stub import stub_prd
             prd = stub_prd(state.research)
+        # Composition proof (Req-5): make the typed handoff visible in the trace —
+        # research's pains/competitors flow into the PRD's features/requirements.
+        rsr = state.research
+        _emit(bus, run_id, "composition", {
+            "from": "research", "to": "prd",
+            "research.pain_points": len(rsr.pain_points) if rsr else 0,
+            "research.competitors": len(rsr.competitors) if rsr else 0,
+            "prd.features": len(prd.features),
+            "prd.requirements": len(prd.requirements),
+        })
         _emit(bus, run_id, "artifact_ready", {"name": "prd"})
         _emit(bus, run_id, "agent_end", {"agent": "product"})
         return {"prd": prd, "current_agent": "architecture"}
@@ -125,8 +138,14 @@ def _research(idea: str, bus: EventBus, run_id: str):
     if USE_STUBS:
         return stub_research(idea)
     try:
-        from aps.agents.research.agent import run_research
-        research = run_research(idea)
+        on_event = lambda type_, data: _emit(bus, run_id, type_, data)  # noqa: E731
+        if FANOUT:
+            # Fan-out supervisor: parallel sub-researchers, one typed merged brief.
+            from aps.agents.research.supervisor import run_research_fanout
+            research = run_research_fanout(idea, on_event=on_event)
+        else:
+            from aps.agents.research.agent import run_research
+            research = run_research(idea)
         if not research.evidence and not research.pain_points:
             raise RuntimeError("research produced no evidence")
         return research

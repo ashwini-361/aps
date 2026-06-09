@@ -8,6 +8,7 @@ Their provider switch lived in Configuration.research_model etc.; ours lives her
 from __future__ import annotations
 
 import os
+import sys
 from functools import lru_cache
 from pathlib import Path
 
@@ -17,10 +18,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # maps its own APS_* fields; the model factory and every source-key tool read raw
 # os.getenv("NVIDIA_API_KEY" / "TAVILY_API_KEY" / ...), so they need the real env
 # populated. override=False ⇒ a real OS env var still wins over the .env file.
+#
+# Skipped under pytest: the suite must stay hermetic/offline (conftest.py), so it must
+# never pick up real provider keys from a local .env — that would turn unit tests into
+# live network calls and break the "degrades to stub without keys" contract.
 try:
-    from dotenv import load_dotenv
-    _ENV_PATH = Path(__file__).resolve().parents[3] / ".env"  # aps/.env
-    load_dotenv(_ENV_PATH if _ENV_PATH.exists() else None, override=False)
+    if "pytest" not in sys.modules:
+        from dotenv import load_dotenv
+        _ENV_PATH = Path(__file__).resolve().parents[3] / ".env"  # aps/.env
+        load_dotenv(_ENV_PATH if _ENV_PATH.exists() else None, override=False)
 except Exception:  # python-dotenv absent or unreadable .env — fall back to real env
     pass
 

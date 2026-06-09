@@ -50,8 +50,10 @@ def test_research_degrades_to_stub_without_keys():
     bus, state = _run()
     errors = [e for e in bus.history("t_run")
               if e.type == "error" and e.data.get("agent") == "research"]
-    # no LLM key/dep here -> exactly one graceful fallback, run still succeeds
-    assert errors and errors[0].data.get("fallback") == "stub"
+    # no LLM key/dep here -> the fan-out emits informative "no evidence" diagnostics, then
+    # the orchestrator records exactly one graceful stub fallback; the run still succeeds.
+    fallbacks = [e for e in errors if e.data.get("fallback") == "stub"]
+    assert len(fallbacks) == 1
     assert state.research.idea == IDEA
 
 

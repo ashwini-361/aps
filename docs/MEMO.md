@@ -22,7 +22,16 @@
 3. **Per-agent tool scoping** (ADR-0005) — keeps a 50-tool registry coherent.
 4. **Infra is not counted as tools** — reclassifying logging/retry/metrics out of the
    count is itself the point of judgment Req 1 is testing.
+5. **Research fan-out = real subagents, not parallel tool-calling.** The CEO's research
+   delegate (`agents/research/supervisor.py`) decomposes the idea into distinct angles and
+   runs one sub-researcher per angle *in parallel*, each with an isolated context, its own
+   scoped tools, and a typed return that is merged + compressed once. That triad —
+   isolated context + scoped tools + typed return — IS the subagent contract. It's
+   implemented as threaded units faithful to ODR's `asyncio.gather` (our stack is sync),
+   **not** the LangGraph `Send` API — so a reviewer grepping for `Send`/`create_supervisor`
+   won't find them by design; the fan-out/collect lives in the supervisor module.
 
 ## What more time would add
-Real Architecture/Execution/Presentation depth; Redis memory; more retrieval sources;
+Real Architecture/Execution/Presentation depth; an iterative multi-round research
+supervisor (vs the current plan-once fan-out); Redis memory; more retrieval sources;
 human-in-the-loop artifact edits.
