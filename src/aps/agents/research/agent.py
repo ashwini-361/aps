@@ -37,7 +37,7 @@ def run_research(idea: str) -> ResearchReturn:
     s = get_settings()
     tools = tools_for("retrieval") + tools_for("analysis")  # scoped to THIS agent (<=30)
     model = get_chat_model()
-    bound, _ = bind(model, tools)
+    bound, lc_by_name = bind(model, tools)
 
     messages = [SystemMessage(_SYSTEM), HumanMessage(f"Product idea: {idea}")]
     collected: list[Evidence] = []
@@ -48,11 +48,19 @@ def run_research(idea: str) -> ResearchReturn:
         calls = getattr(ai, "tool_calls", None)
         if not calls:                                     # model is done gathering
             break
-        for call in calls:                                # execute each requested tool
-            # StructuredTool wrappers ran inside bound.invoke for some providers;
-            # for providers that only PLAN calls, execute here. Either way we drain
-            # the structured results the wrapper captured.
-            messages.append(ToolMessage(content="ok", tool_call_id=call["id"]))
+        for call in calls:                                # actually EXECUTE each tool
+            tool = lc_by_name.get(call.get("name"))
+            if tool is None:
+                content = f"[error] unknown tool {call.get('name')}"
+            else:
+                try:
+                    # invoking the wrapped tool runs the real tool and captures its
+                    # structured ToolResult out-of-band (binding._LAST_RESULTS); the
+                    # model only sees the compact text we return here (Req-3 discipline).
+                    content = tool.invoke(call.get("args", {}))
+                except Exception as e:
+                    content = f"[error] {call.get('name')}: {e}"
+            messages.append(ToolMessage(content=content, tool_call_id=call["id"]))
         for _name, result in drain_results():             # pull structured Evidence
             if result.ok:
                 collected.extend(result.evidence)

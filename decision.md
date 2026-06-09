@@ -188,10 +188,67 @@ comment in those tools ("transient handled by Tenacity wrapper in infra") is now
 
 ---
 
+## D12 — Orchestrator uses real LangGraph with per-node graceful degradation
+
+**Context:** round 3 brought orchestration into scope. `langgraph`/`langchain-core`/
+`fastapi` were installable in this environment, so the orchestrator is the **real
+LangGraph graph** (not a fallback), exercised in tests.
+
+**Decision:** every node is wrapped so a subagent failure degrades instead of crashing —
+**Research falls back to the fixture brief** when there's no LLM key/dep (here:
+`langchain-google-genai` isn't installed), downstream failures emit an `error` event and
+continue. A run always reaches `run_complete`.
+
+**Why it's better:** the full pipeline runs end-to-end **offline** (deterministic
+downstream agents are always real; only Research needs a key), while remaining
+production-real when keys/providers are present.
+
+---
+
+## D13 — API backend wired; only the React frontend is excluded
+
+**Decision:** `api/main.py` is now wired to the orchestrator (POST /runs runs in a
+background thread, GET status, SSE events by polling the bus history — thread-safe across
+the worker thread and loop, artifact endpoints, `/metrics` mounted). Left untouched:
+`frontend/` (React) and `api/mock.py` (the frontend's offline replay server).
+
+**Why:** "the frontend thing" excluded by the request is the React app; the FastAPI
+surface is the orchestrator's own HTTP boundary (backend), so wiring it is orchestration
+work. SSE streams by **polling `bus.history()`** rather than cross-thread `asyncio.Queue`
+puts, which keeps it correct without a thread-safe queue dance.
+
+---
+
+## D14 — Research tool loop fixed (it never executed tools)
+
+**Problem:** the original loop appended a literal `ToolMessage("ok")` per requested call
+and drained `_LAST_RESULTS`, but nothing ever *ran* the tools, so `collected` stayed
+empty — research produced no real evidence even with a working model.
+
+**Decision:** the loop now looks each requested tool up in the bound LangChain tool map
+and **invokes it**, which runs the real tool, captures its structured `ToolResult`
+out-of-band, and returns only a compact summary to the model (Req-3 discipline).
+
+---
+
+## D15 — CI now installs the real stack and lints the whole tree
+
+**Decision:** with orchestration in scope and all pre-existing lint cleared, CI installs
+LangGraph + langchain-core + FastAPI + httpx (still **no LLM provider/key** — Research
+degrades offline) and runs `ruff check src tests` over the **entire** tree (now clean),
+plus the full `pytest` (142 tests).
+
+---
+
 ## What did NOT change (guardrails honored)
 
-- `src/aps/state/models.py` — frozen contract, untouched.
-- `src/aps/orchestrator/**`, `frontend/**` — left as-is per request.
-- `src/aps/api/**`, `src/aps/config/**`, `src/aps/agents/research/**` — P1/P3, untouched.
+- `src/aps/state/models.py` — frozen contract, untouched through every round.
+- `frontend/**` (the React app) and `src/aps/api/mock.py` (its offline replay server) —
+  left as-is; this is "the frontend thing" excluded by request.
+- `src/aps/config/settings.py` — P1 config, untouched.
 - The 52-tool count, per-agent scoping (≤20 visible), and typed composition chain — all
   preserved exactly as the design intended.
+
+> Rounds 1–2 left `orchestrator/`, `api/`, and `agents/research/` alone; **round 3
+> brought those into scope** (full LangGraph orchestrator, wired API backend, fixed
+> research loop) — only the React `frontend/` + `mock.py` remain out of scope now.

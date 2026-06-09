@@ -1,19 +1,22 @@
 """
-aps.orchestrator.graph — CEO/orchestrator.
+aps.orchestrator.graph — CEO/orchestrator (LangGraph).
 
-EXTRACTED from ODR's supervisor pattern: a graph node routes to a subagent and
-collects its TYPED return. v1 is linear (Research → Product → ...), not fan-out —
-fan-out via Send is a later optimization, not needed for the vertical.
+The full vertical: Idea → Research → Product → Architecture → Execution → Presentation.
+A node routes to one subagent and collects its TYPED return; the orchestrator holds ONLY
+the structured returns in StudioState (Req-3 context strategy). Each node emits lifecycle
+Events the API streams over SSE.
 
-The orchestrator holds ONLY structured returns in StudioState (Req-3 context
-strategy). It emits lifecycle Events to the bus the API streams over SSE.
+Robustness: every node is wrapped so a subagent failure (missing LLM key/dep, a bug)
+degrades gracefully — Research falls back to a fixture brief, downstream failures emit an
+`error` event and skip — so a run always reaches `run_complete` with whatever it produced.
 
-USE_STUBS lets the whole graph run end-to-end on Day 1 with fixture agents, so the
-API and frontend work before the real loop/tools land (TEAM_GUIDE §6).
+`APS_USE_STUBS=true` forces the Research fixture (no network/keys), letting the whole graph
+run on Day 1; the deterministic downstream agents always run for real.
 """
 from __future__ import annotations
 
 import os
+
 from langgraph.graph import StateGraph, START, END
 
 from aps.state.models import StudioState, RunStatus, Event
@@ -22,15 +25,13 @@ from aps.orchestrator.events import EventBus
 USE_STUBS = os.getenv("APS_USE_STUBS", "false").lower() == "true"
 
 
+# --------------------------------------------------------------------------- #
+# Nodes — one per subagent. Each emits start/artifact/end and returns a typed update.
+# --------------------------------------------------------------------------- #
 def _research_node(bus: EventBus, run_id: str):
     def node(state: StudioState) -> dict:
         _emit(bus, run_id, "agent_start", {"agent": "research"})
-        if USE_STUBS:
-            from aps.agents.research.stub import stub_research
-            research = stub_research(state.idea)
-        else:
-            from aps.agents.research.agent import run_research
-            research = run_research(state.idea)
+        research = _research(state.idea, bus, run_id)
         _emit(bus, run_id, "artifact_ready", {"name": "research"})
         _emit(bus, run_id, "agent_end", {"agent": "research"})
         return {"research": research, "current_agent": "product"}
@@ -41,44 +42,108 @@ def _product_node(bus: EventBus, run_id: str):
     def node(state: StudioState) -> dict:
         _emit(bus, run_id, "agent_start", {"agent": "product"})
         from aps.agents.product.agent import run_product
-        try:
-            prd = run_product(state.research)
-        except NotImplementedError:
-            from aps.agents.product.stub import stub_prd     # see note below
+        prd = _safe(bus, run_id, "product", lambda: run_product(state.research))
+        if prd is None:
+            from aps.agents.product.stub import stub_prd
             prd = stub_prd(state.research)
         _emit(bus, run_id, "artifact_ready", {"name": "prd"})
         _emit(bus, run_id, "agent_end", {"agent": "product"})
-        return {"prd": prd, "current_agent": None}
+        return {"prd": prd, "current_agent": "architecture"}
     return node
 
 
+def _architecture_node(bus: EventBus, run_id: str):
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "architecture"})
+        from aps.agents.architecture.agent import run_architecture
+        trd = _safe(bus, run_id, "architecture", lambda: run_architecture(state.prd))
+        _emit(bus, run_id, "artifact_ready", {"name": "trd"})
+        _emit(bus, run_id, "agent_end", {"agent": "architecture"})
+        return {"trd": trd, "current_agent": "execution"}
+    return node
+
+
+def _execution_node(bus: EventBus, run_id: str):
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "execution"})
+        from aps.agents.execution.agent import run_execution
+        plan = _safe(bus, run_id, "execution",
+                     lambda: run_execution(state.trd, prd=state.prd))
+        _emit(bus, run_id, "artifact_ready", {"name": "execution"})
+        _emit(bus, run_id, "agent_end", {"agent": "execution"})
+        return {"execution": plan, "current_agent": "presentation"}
+    return node
+
+
+def _presentation_node(bus: EventBus, run_id: str):
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "presentation"})
+        from aps.agents.presentation.agent import run_presentation
+        pitch = _safe(bus, run_id, "presentation", lambda: run_presentation(state))
+        _emit(bus, run_id, "artifact_ready", {"name": "pitch"})
+        _emit(bus, run_id, "agent_end", {"agent": "presentation"})
+        return {"pitch": pitch, "current_agent": None}
+    return node
+
+
+# --------------------------------------------------------------------------- #
+# Graph assembly
+# --------------------------------------------------------------------------- #
 def build_graph(bus: EventBus, run_id: str):
     g = StateGraph(StudioState)
     g.add_node("research", _research_node(bus, run_id))
     g.add_node("product", _product_node(bus, run_id))
+    g.add_node("architecture", _architecture_node(bus, run_id))
+    g.add_node("execution", _execution_node(bus, run_id))
+    g.add_node("presentation", _presentation_node(bus, run_id))
     g.add_edge(START, "research")
     g.add_edge("research", "product")
-    g.add_edge("product", END)
-    # v1 stops at PRD (the deep vertical). Add architecture/execution/presentation
-    # edges here when those agents are real — one line each.
+    g.add_edge("product", "architecture")
+    g.add_edge("architecture", "execution")
+    g.add_edge("execution", "presentation")
+    g.add_edge("presentation", END)
     return g.compile()
 
 
 def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli") -> StudioState:
     app = build_graph(bus, run_id)
     state = StudioState(idea=idea, status=RunStatus.RUNNING)
+    _emit(bus, run_id, "run_start", {"idea": idea})
     out = app.invoke(state)
     final = StudioState(**out) if isinstance(out, dict) else out
     final.status = RunStatus.COMPLETE
     _emit(bus, run_id, "run_complete", {"status": "complete"})
+    final.events = bus.history(run_id)   # carry the full trace for CLI/no-loop consumers
     return final
 
 
-def _emit(bus: EventBus, run_id: str, type_: str, data: dict) -> None:
-    import asyncio
-    ev = Event(type=type_, data=data)
+# --------------------------------------------------------------------------- #
+# Helpers
+# --------------------------------------------------------------------------- #
+def _research(idea: str, bus: EventBus, run_id: str):
+    from aps.agents.research.stub import stub_research
+    if USE_STUBS:
+        return stub_research(idea)
     try:
-        loop = asyncio.get_event_loop()
-        loop.create_task(bus.publish(run_id, ev))
-    except RuntimeError:
-        pass  # sync/CLI context with no loop — events still recorded in state if wired
+        from aps.agents.research.agent import run_research
+        research = run_research(idea)
+        if not research.evidence and not research.pain_points:
+            raise RuntimeError("research produced no evidence")
+        return research
+    except Exception as e:  # no key / dep / empty — degrade to fixture, keep the run alive
+        _emit(bus, run_id, "error",
+              {"agent": "research", "error": str(e)[:200], "fallback": "stub"})
+        return stub_research(idea)
+
+
+def _safe(bus: EventBus, run_id: str, agent: str, fn):
+    """Run a deterministic downstream agent; on failure emit error and return None."""
+    try:
+        return fn()
+    except Exception as e:
+        _emit(bus, run_id, "error", {"agent": agent, "error": str(e)[:200]})
+        return None
+
+
+def _emit(bus: EventBus, run_id: str, type_: str, data: dict) -> None:
+    bus.publish(run_id, Event(type=type_, data=data))

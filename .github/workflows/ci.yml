@@ -18,17 +18,18 @@ jobs:
           python-version: "3.11"
 
       - name: Install deps
-        # The unit/eval suite is intentionally light: it needs only pydantic, requests
-        # and pytest (no LLM stack). `pythonpath=src` in pyproject lets `import aps` work
+        # Real orchestration stack (LangGraph + langchain-core + FastAPI) plus the light
+        # test deps. No LLM provider package / key is needed: the Research node degrades
+        # to a fixture offline. `pythonpath=src` in pyproject lets `import aps` work
         # without an editable install. See memory.md §2.
         run: |
           python -m pip install --upgrade pip
-          pip install pydantic pydantic-settings requests pytest pytest-asyncio ruff structlog tenacity
+          pip install pydantic pydantic-settings requests structlog tenacity \
+                      langgraph langchain-core fastapi httpx \
+                      pytest pytest-asyncio ruff
 
       - name: Lint (ruff)
-        # Scoped to the directories this stream owns and keeps clean. The pre-existing
-        # orchestrator/api modules carry lint debt that is out of scope here.
-        run: ruff check src/aps/tools src/aps/infra src/aps/agents tests
+        run: ruff check src tests
 
       - name: Test (pytest)
         run: python -m pytest
