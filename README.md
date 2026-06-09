@@ -24,7 +24,7 @@ Research → Product → Architecture → Execution → Presentation
 
 ## Why this design
 
-- **Req 1 (50+ model-driven tools):** 52 tools, of which ~30 (retrieval + analysis)
+- **Req 1 (50+ model - driven tools):** 52 tools, of which ~30 (retrieval + analysis)
   touch genuinely different live sources, so the model *chooses* rather than being
   routed by a hand-written dispatch table. Each agent only ever sees its ~10–20
   scoped tools, so selection stays coherent. Infra (logging, retry, metrics) is
