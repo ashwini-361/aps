@@ -168,4 +168,13 @@ an LLM loop) by design — see decision.md D2.
 - [x] downstream agents (4) — Product, Architecture, Execution, Presentation (deterministic, scoped)
 - [x] tests — **120 passed**; `ruff` clean in scope; full offline composition chain covered
 - [x] decision.md final — deviations D1–D8 recorded
-- [ ] commits on main as abhay-codes07 (push deferred)
+- [x] commits on main as abhay-codes07 (PR #1 merged)
+
+### Follow-up round 2 (post-merge, still excluding frontend + orchestration)
+- [x] **Infra wired into the tool layer** — `infra/http.py` (per-host rate limit +
+  Tenacity retry + logging) now backs every retrieval tool's live call; `BaseTool.run()`
+  meters + logs every one of the 52 tools centrally.
+- [x] **Eval scorers** — `tests/evals/scorers.py` E1/E3/E4/E6 implemented (deterministic);
+  the orchestrator-driven runner in `run_eval.py` stays a P1 TODO (orchestration).
+- [x] **CI** — `.github/workflows/ci.yml` runs scoped ruff + full pytest.
+- Suite now **131 passing** (added http-wiring, live-path, scorer, and metering tests).

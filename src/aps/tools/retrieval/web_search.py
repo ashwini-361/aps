@@ -33,8 +33,8 @@ class WebSearch(BaseTool):
         if not key:
             return fixture_or_error("TAVILY_API_KEY not set", evidence=[_fix()])
         try:
-            import requests
-            r = requests.post(
+            from aps.infra import http
+            r = http.post(
                 "https://api.tavily.com/search",
                 json={"api_key": key, "query": args.query,
                       "max_results": args.limit, "search_depth": "basic"},

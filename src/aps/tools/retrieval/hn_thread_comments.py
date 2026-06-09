@@ -36,9 +36,9 @@ class HnThreadComments(BaseTool):
 
     def _run(self, args: Args) -> ToolResult:
         try:
-            import requests
+            from aps.infra import http
             import re
-            r = requests.get(
+            r = http.get(
                 f"https://hn.algolia.com/api/v1/items/{args.item_id}",
                 headers={"User-Agent": USER_AGENT},
                 timeout=DEFAULT_TIMEOUT,

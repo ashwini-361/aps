@@ -28,8 +28,8 @@ class WikipediaSummary(BaseTool):
 
     def _run(self, args: Args) -> ToolResult:
         try:
-            import requests
-            r = requests.get(
+            from aps.infra import http
+            r = http.get(
                 "https://en.wikipedia.org/w/api.php",
                 params={
                     "action": "query", "format": "json",

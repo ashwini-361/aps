@@ -31,7 +31,7 @@ class StackexchangeSearch(BaseTool):
 
     def _run(self, args: Args) -> ToolResult:
         try:
-            import requests
+            from aps.infra import http
             params = {
                 "order": "desc", "sort": "relevance", "q": args.query,
                 "site": args.site, "pagesize": args.limit,
@@ -39,7 +39,7 @@ class StackexchangeSearch(BaseTool):
             key = os.getenv("STACKEXCHANGE_KEY")
             if key:
                 params["key"] = key
-            r = requests.get(
+            r = http.get(
                 "https://api.stackexchange.com/2.3/search/advanced",
                 params=params, headers={"User-Agent": USER_AGENT}, timeout=DEFAULT_TIMEOUT,
             )

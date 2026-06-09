@@ -33,8 +33,8 @@ class GithubListIssues(BaseTool):
         if not token:
             return _fixture_or_error("APS_GITHUB_PAT not set")
         try:
-            import requests  # live path
-            r = requests.get(
+            from aps.infra import http
+            r = http.get(
                 f"https://api.github.com/repos/{args.repo}/issues",
                 params={"state": "open", "per_page": args.limit},
                 headers={"Authorization": f"Bearer {token}",

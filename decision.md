@@ -151,6 +151,43 @@ project constraint we don't own.
 
 ---
 
+## D9 — CI lint is scoped to our directories
+
+**Context:** the repo already had lint debt in `orchestrator/` and `api/` (P1/P3).
+
+**Decision:** `.github/workflows/ci.yml` runs `ruff check src/aps/tools src/aps/infra
+src/aps/agents tests` (the clean, in-scope dirs) + full `pytest`, rather than a repo-wide
+`ruff` that would fail on pre-existing out-of-scope errors.
+
+**Why it's better:** CI is green and meaningful for this stream's code now; when P1/P3
+clear their lint, the scope can be widened to `ruff check .` in one line.
+
+---
+
+## D10 — Eval scorers implemented; the runner stays a P1 TODO
+
+**Decision:** implemented the four deterministic scorers in `tests/evals/scorers.py`
+(selection validity, source diversity, evidence coverage, PRD schema validity) and
+unit-tested them against real artifacts. Left `run_eval.py`'s "for each gold item → run
+orchestrator → score" loop as its existing `TODO(P1)`.
+
+**Why:** the scorers are pure functions (no orchestrator) and are independently useful +
+testable now; wiring them to a live run is orchestration, which is out of scope.
+
+---
+
+## D11 — Infra wired centrally, not per-tool
+
+**Decision:** rather than editing resilience/observability into 52 tools, metering +
+logging live once in `BaseTool.run()`, and retry + rate-limiting live in `infra/http.py`,
+which the retrieval tools call instead of `requests` directly (a near drop-in swap).
+
+**Why it's better:** one place to change observability; one place for network resilience;
+the retrieval tools' call sites barely changed (lower risk on untested live paths). The
+comment in those tools ("transient handled by Tenacity wrapper in infra") is now true.
+
+---
+
 ## What did NOT change (guardrails honored)
 
 - `src/aps/state/models.py` — frozen contract, untouched.

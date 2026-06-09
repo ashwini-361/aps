@@ -28,8 +28,8 @@ class JobsSearch(BaseTool):
 
     def _run(self, args: Args) -> ToolResult:
         try:
-            import requests
-            r = requests.get(
+            from aps.infra import http
+            r = http.get(
                 "https://remotive.com/api/remote-jobs",
                 params={"search": args.query, "limit": args.limit},
                 headers={"User-Agent": USER_AGENT}, timeout=DEFAULT_TIMEOUT,

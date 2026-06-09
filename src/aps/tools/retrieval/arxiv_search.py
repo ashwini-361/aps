@@ -30,11 +30,11 @@ class ArxivSearch(BaseTool):
 
     def _run(self, args: Args) -> ToolResult:
         try:
-            import requests
+            from aps.infra import http
             import urllib.parse
             import xml.etree.ElementTree as ET
             q = urllib.parse.quote(args.query)
-            r = requests.get(
+            r = http.get(
                 f"http://export.arxiv.org/api/query?search_query=all:{q}"
                 f"&start=0&max_results={args.limit}",
                 headers={"User-Agent": USER_AGENT},

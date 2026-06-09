@@ -43,8 +43,8 @@ class FetchPage(BaseTool):
         if not args.url.startswith(("http://", "https://")):
             return ToolResult(ok=False, error="url must start with http:// or https://")
         try:
-            import requests
-            r = requests.get(args.url, headers={"User-Agent": USER_AGENT},
+            from aps.infra import http
+            r = http.get(args.url, headers={"User-Agent": USER_AGENT},
                              timeout=DEFAULT_TIMEOUT)
             r.raise_for_status()
             text = html_to_text(r.text)[: args.max_chars]

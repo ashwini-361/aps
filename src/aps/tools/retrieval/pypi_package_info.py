@@ -27,8 +27,8 @@ class PypiPackageInfo(BaseTool):
 
     def _run(self, args: Args) -> ToolResult:
         try:
-            import requests
-            r = requests.get(
+            from aps.infra import http
+            r = http.get(
                 f"https://pypi.org/pypi/{args.package}/json",
                 headers={"User-Agent": USER_AGENT},
                 timeout=DEFAULT_TIMEOUT,
