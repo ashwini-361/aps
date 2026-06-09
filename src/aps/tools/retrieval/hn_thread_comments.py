@@ -36,7 +36,8 @@ class HnThreadComments(BaseTool):
 
     def _run(self, args: Args) -> ToolResult:
         try:
-            import requests, re
+            import requests
+            import re
             r = requests.get(
                 f"https://hn.algolia.com/api/v1/items/{args.item_id}",
                 headers={"User-Agent": USER_AGENT},
@@ -68,6 +69,7 @@ class HnThreadComments(BaseTool):
 TOOL = HnThreadComments()
 
 if __name__ == "__main__":
-    import sys, json
+    import sys
+    import json
     out = TOOL.run(item_id=sys.argv[1] if len(sys.argv) > 1 else "1")
     print(json.dumps(out.model_dump(), indent=2, default=str))

@@ -11,7 +11,7 @@ Then this file replaces all of it for your design.
 """
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any
 
 from langchain_core.tools import StructuredTool
 
