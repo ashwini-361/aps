@@ -129,6 +129,14 @@ def get_chat_model(temperature: float = 0.2, *, role: str = "default"):
     we never send a bogus placeholder that guarantees a confusing 401 (the original bug).
     """
     s = get_settings()
+
+    # Multi-provider opt-in (multipleAPIplan P2): when APS_PROVIDER_CHAIN is set, return a
+    # FailoverChatModel over the chain. Unset → the existing single gemini/nim path below,
+    # byte-for-byte unchanged (so all single-provider behavior + tests are preserved).
+    if (os.environ.get("APS_PROVIDER_CHAIN") or "").strip():
+        from aps.config.failover import build_failover_model
+        return build_failover_model(temperature, role=role)
+
     provider = resolved_provider()
 
     if provider == "gemini":
@@ -175,6 +183,10 @@ def describe_runtime() -> str:
     Never prints the key itself — only present/MISSING — so it is safe to log.
     """
     s = get_settings()
+    if (os.environ.get("APS_PROVIDER_CHAIN") or "").strip():
+        from aps.config.providers import resolved_provider_chain
+        chain = resolved_provider_chain()
+        return f"chain={','.join(chain) or '(none available)'}"
     provider = resolved_provider()
     if provider == "gemini":
         model, present = s.gemini_model, bool(gemini_key())

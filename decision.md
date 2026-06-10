@@ -397,6 +397,23 @@ Graph (T2.1, frontend) — which is the same source→pain→requirement traceab
 visually. With this, **every backend differentiator in remaining.md is done**; the remainder
 (live timeline, evidence graph, replay) is frontend, which stays out of scope.
 
+## D26 — Multi-provider failover is opt-in via `APS_PROVIDER_CHAIN`
+
+**Context (multipleAPIplan P1–P2):** add a provider registry + a `FailoverChatModel` that
+tries providers in order, failing over on 429/5xx/timeout/auth, so the system never depends
+on one API.
+
+**Decision:** gate the new behavior on **`APS_PROVIDER_CHAIN`**. When set, `get_chat_model`/
+`has_llm_key`/`describe_runtime` use the resolved chain + failover model; when **unset**, the
+existing single gemini/nim path runs **byte-for-byte unchanged**.
+
+**Why it's better:** zero risk to the current behavior and the teammate provider-resolution
+tests (none set the var) — multi-provider is a clean, additive opt-in. Failover classifies
+**only** transport/quota/auth errors (and a missing provider package) as retryable; a real
+content/validation error raises immediately so bugs aren't masked by trying every provider.
+The registry is pure data (keys from env, with `*_API_KEY_2` rotation), so enabling a provider
+is just setting a key.
+
 ## What did NOT change (guardrails honored)
 
 - `src/aps/state/models.py` — frozen contract, untouched through every round.
