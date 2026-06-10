@@ -87,10 +87,28 @@ REGISTRY: dict[str, ProviderSpec] = {
         "anthropic", "anthropic", "claude-3-5-haiku-latest",
         env_keys=("ANTHROPIC_API_KEY",), rpm=50, tools="true",
         signup="https://console.anthropic.com"),
+    # ── self-hosted / local (OpenAI-compatible servers; no key, opt in with
+    #    APS_ENABLE_<NAME>=true; override port/model via APS_<NAME>_BASE_URL / APS_<NAME>_MODEL) ──
     "ollama": ProviderSpec(
         "ollama", "openai", "llama3.1",
         base_url="http://localhost:11434/v1", rpm=120, tools="verify", keyless=True,
         signup="https://ollama.com"),
+    "lmstudio": ProviderSpec(
+        "lmstudio", "openai", "local-model",
+        base_url="http://localhost:1234/v1", rpm=120, tools="verify", keyless=True,
+        signup="https://lmstudio.ai"),
+    "vllm": ProviderSpec(
+        "vllm", "openai", "Qwen/Qwen3-32B",
+        base_url="http://localhost:8000/v1", rpm=240, tools="verify", keyless=True,
+        signup="https://github.com/vllm-project/vllm"),
+    "localai": ProviderSpec(
+        "localai", "openai", "gpt-4",
+        base_url="http://localhost:8080/v1", rpm=120, tools="verify", keyless=True,
+        signup="https://localai.io"),
+    "llamacpp": ProviderSpec(
+        "llamacpp", "openai", "local-model",
+        base_url="http://localhost:8080/v1", rpm=120, tools="verify", keyless=True,
+        signup="https://github.com/ggml-org/llama.cpp"),
 }
 
 # Default priority chain when neither APS_PROVIDER_CHAIN nor APS_MODEL_PROVIDER is set:
@@ -120,14 +138,14 @@ def provider_keys(name: str) -> list[str]:
 
 
 def provider_available(name: str) -> bool:
-    """True if this provider can be used now: it has a key, or it's a keyless local provider
-    that has been explicitly enabled (APS_ENABLE_OLLAMA / its base URL reachable check is a
-    later phase — here we gate keyless providers behind an explicit opt-in env)."""
+    """True if this provider can be used now: it has a key, or it's a keyless self-hosted
+    provider explicitly enabled via APS_ENABLE_<NAME> (e.g. APS_ENABLE_VLLM=true). The actual
+    reachability of a local server is handled by failover — an unreachable one just fails over."""
     spec = REGISTRY.get(name)
     if spec is None:
         return False
     if spec.keyless:
-        return (os.environ.get("APS_ENABLE_OLLAMA") or "").strip().lower() in ("1", "true", "yes")
+        return (os.environ.get(f"APS_ENABLE_{name.upper()}") or "").strip().lower() in ("1", "true", "yes")
     return bool(provider_keys(name))
 
 
