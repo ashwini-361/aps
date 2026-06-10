@@ -12,11 +12,9 @@ throttled ahead of time and backed off if it still slips through.
 """
 from __future__ import annotations
 
-import os
-
 from aps.infra.rate_limiter import RateLimiter
 from aps.infra.logging import get_logger
-from aps.config.settings import get_settings
+from aps.config.settings import get_settings, resolved_provider, nvidia_key, gemini_key
 
 _LOG = get_logger("aps.llm")
 _LIMITER: RateLimiter | None = None
@@ -38,21 +36,43 @@ def acquire_llm(source: str = "llm") -> float:
 
 
 def has_llm_key() -> bool:
-    """True if a key for the configured provider is present in the environment."""
-    if get_settings().model_provider == "gemini":
-        return bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
-    return bool(os.environ.get("NVIDIA_API_KEY"))
+    """True if a usable key for the RESOLVED provider is present.
+
+    Empty/whitespace values count as absent (settings strips them before .env load; this
+    is the second line of defense). Uses resolved_provider() so an auto-detected provider
+    and the configured one agree.
+    """
+    return bool(nvidia_key()) if resolved_provider() == "nim" else bool(gemini_key())
+
+
+def key_mismatch() -> str | None:
+    """If the resolved provider has no key but the OTHER provider does, return a specific
+    remedy message; else None. Surfaces the classic 'NVIDIA key set, provider on gemini'
+    (or vice-versa) misconfig as a loud, actionable error instead of a silent degrade."""
+    provider = resolved_provider()
+    if provider == "nim" and not nvidia_key() and gemini_key():
+        return ("APS_MODEL_PROVIDER=nim but NVIDIA_API_KEY is empty/missing; a Gemini key IS "
+                "set — set a real NVIDIA_API_KEY or APS_MODEL_PROVIDER=gemini.")
+    if provider == "gemini" and not gemini_key() and nvidia_key():
+        return ("APS_MODEL_PROVIDER=gemini but GEMINI_API_KEY/GOOGLE_API_KEY is empty/missing; "
+                "an NVIDIA key IS set — set a real Gemini key or APS_MODEL_PROVIDER=nim.")
+    return None
 
 
 def preflight_check() -> tuple[bool, str | None]:
     """Validate the LLM provider is usable before a run.
 
+    - Provider/key mismatch (e.g. provider=nim but only a Gemini key) -> (False, remedy) with
+      NO network call — a loud, specific misconfig the caller fails fast on.
     - No key set at all -> (False, "no LLM key set") with NO network call (keeps offline/CI
       hermetic; the caller treats this as the keyless degrade path, not a hard failure).
     - Key present -> one tiny ping; (True, None) on success, (False, <error>) on failure
       (e.g. a 401 from a wrong/expired key) so the caller can fail fast instead of running
       the whole pipeline and silently degrading to the fixture.
     """
+    mismatch = key_mismatch()
+    if mismatch:
+        return (False, mismatch)
     if not has_llm_key():
         return (False, "no LLM key set")
     try:

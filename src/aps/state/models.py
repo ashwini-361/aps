@@ -76,6 +76,7 @@ class ResearchReturn(BaseModel):
     evidence: list[Evidence] = []
     degraded: bool = False  # True when this is the stub fixture (no live research ran)
     tool_calls: int = 0     # actual LLM-side tool invocations that produced this brief
+    degrade_reason: str | None = None  # WHY a run degraded (no_llm_key / llm_auth_401 / ...)
 
 
 class PRD(BaseModel):

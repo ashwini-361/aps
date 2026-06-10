@@ -14,16 +14,31 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Provider/source keys the factory + tools read via raw os.getenv (NOT APS_*-prefixed,
+# so pydantic-settings never maps them). An EMPTY/whitespace value for any of these is
+# treated as "unset": we delete it from os.environ before load_dotenv so a blank shell
+# export (e.g. `export NVIDIA_API_KEY=` in the shell that launched uvicorn) cannot SHADOW
+# the real value in .env. This was the live bug — an empty NVIDIA_API_KEY shadowed the
+# .env key, the factory then sent "placeholder", and every NIM call 401'd into a silent stub.
+_PROVIDER_SOURCE_KEYS = (
+    "NVIDIA_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
+    "TAVILY_API_KEY", "APS_GITHUB_PAT", "GITHUB_PAT", "STACKEXCHANGE_KEY",
+)
+
 # Load .env into os.environ once, at first import of config. pydantic-settings only
 # maps its own APS_* fields; the model factory and every source-key tool read raw
 # os.getenv("NVIDIA_API_KEY" / "TAVILY_API_KEY" / ...), so they need the real env
-# populated. override=False ⇒ a real OS env var still wins over the .env file.
+# populated. override=False ⇒ a real (non-empty) OS env var still wins over the .env file.
 #
 # Skipped under pytest: the suite must stay hermetic/offline (conftest.py), so it must
 # never pick up real provider keys from a local .env — that would turn unit tests into
 # live network calls and break the "degrades to stub without keys" contract.
 try:
     if "pytest" not in sys.modules:
+        # Drop empty/whitespace keys so they don't shadow .env under override=False.
+        for _k in _PROVIDER_SOURCE_KEYS:
+            if not (os.environ.get(_k) or "").strip():
+                os.environ.pop(_k, None)
         from dotenv import load_dotenv
         _ENV_PATH = Path(__file__).resolve().parents[3] / ".env"  # aps/.env
         load_dotenv(_ENV_PATH if _ENV_PATH.exists() else None, override=False)
@@ -71,44 +86,79 @@ def get_settings() -> Settings:
     return Settings()
 
 
+# ── key resolution + provider auto-detect ─────────────────────────────────────
+
+def gemini_key() -> str:
+    """Usable Gemini key (empty string if none). GEMINI_API_KEY or GOOGLE_API_KEY."""
+    return (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
+
+
+def nvidia_key() -> str:
+    """Usable NVIDIA NIM key (empty string if none)."""
+    return (os.environ.get("NVIDIA_API_KEY") or "").strip()
+
+
+def resolved_provider() -> str:
+    """The provider actually used for model calls.
+
+    An explicit APS_MODEL_PROVIDER (set in the environment / .env) always wins. Otherwise,
+    when the value is the bare default and exactly one provider's key is present, auto-detect
+    that provider — so an NVIDIA-only environment "just works" without flipping the switch
+    (and a Gemini-only one likewise), instead of defaulting to gemini and degrading.
+    """
+    explicit = (os.environ.get("APS_MODEL_PROVIDER") or "").strip().lower()
+    if explicit:
+        return explicit
+    has_nim, has_gem = bool(nvidia_key()), bool(gemini_key())
+    if has_nim and not has_gem:
+        return "nim"
+    if has_gem and not has_nim:
+        return "gemini"
+    return get_settings().model_provider   # default ("gemini") when 0 or 2 keys present
+
+
 # ── model factory ────────────────────────────────────────────────────────────
 
 def get_chat_model(temperature: float = 0.2, *, role: str = "default"):
-    """Return a LangChain chat model for the configured provider.
+    """Return a LangChain chat model for the resolved provider.
 
     role: "default" | "compression"  — mirrors ODR's per-role model separation.
-    Provider is a single config line (APS_MODEL_PROVIDER). Both branches support
-    bind_tools() so the tool loop in agents works identically on either.
+    Provider is a single config line (APS_MODEL_PROVIDER), with auto-detect from the
+    available key when unset. Both branches support bind_tools() so the agent tool loop
+    works identically on either. Raises if the resolved provider has no usable key —
+    we never send a bogus placeholder that guarantees a confusing 401 (the original bug).
     """
     s = get_settings()
+    provider = resolved_provider()
 
-    if s.model_provider == "gemini":
+    if provider == "gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
 
-        # LangChain reads GOOGLE_API_KEY; we also accept GEMINI_API_KEY as alias.
-        api_key = (
-            os.environ.get("GEMINI_API_KEY")
-            or os.environ.get("GOOGLE_API_KEY")
-            or ""
-        )
+        api_key = gemini_key()
+        if not api_key:
+            raise RuntimeError(
+                "No Gemini key (GEMINI_API_KEY / GOOGLE_API_KEY) for APS_MODEL_PROVIDER=gemini."
+            )
         model_id = (
             s.gemini_compression_model if role == "compression" else s.gemini_model
         )
-        kwargs = {"model": model_id, "temperature": temperature}
-        if api_key:
-            kwargs["google_api_key"] = api_key
-        # when api_key is absent, LangChain reads GOOGLE_API_KEY/GEMINI_API_KEY from env
-        return ChatGoogleGenerativeAI(**kwargs)
+        return ChatGoogleGenerativeAI(
+            model=model_id, temperature=temperature, google_api_key=api_key,
+        )
 
     # NIM — OpenAI-compatible endpoint
     from langchain_openai import ChatOpenAI
 
-    api_key = os.environ.get("NVIDIA_API_KEY", "")
-    model_id = s.nim_model
+    api_key = nvidia_key()
+    if not api_key:
+        raise RuntimeError(
+            "No NVIDIA_API_KEY for APS_MODEL_PROVIDER=nim. Set it (non-empty) in .env — "
+            "an empty value is treated as unset, never sent as a placeholder."
+        )
     return ChatOpenAI(
-        model=model_id,
+        model=s.nim_model,
         base_url=s.nim_base_url,
-        api_key=api_key or "placeholder",   # NIM rejects empty string
+        api_key=api_key,
         temperature=temperature,
     )
 
@@ -116,3 +166,17 @@ def get_chat_model(temperature: float = 0.2, *, role: str = "default"):
 def get_compression_model():
     """Convenience: model used in the compression/reduce node (ODR pattern)."""
     return get_chat_model(temperature=0.1, role="compression")
+
+
+def describe_runtime() -> str:
+    """One-line runtime summary for the startup banner: provider, model, key presence.
+
+    Never prints the key itself — only present/MISSING — so it is safe to log.
+    """
+    s = get_settings()
+    provider = resolved_provider()
+    if provider == "gemini":
+        model, present = s.gemini_model, bool(gemini_key())
+    else:
+        model, present = s.nim_model, bool(nvidia_key())
+    return f"provider={provider} model={model} key={'present' if present else 'MISSING'}"

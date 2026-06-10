@@ -153,7 +153,13 @@ def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli") -> StudioState:
     # fixture-backed run masquerade as real, idea-specific output.
     degraded = bool(final.research and final.research.degraded)
     final.status = RunStatus.DEGRADED if degraded else RunStatus.COMPLETE
-    _emit(bus, run_id, "run_complete", {"status": final.status.value, "degraded": degraded})
+    reason = final.research.degrade_reason if (degraded and final.research) else None
+    if degraded:
+        # A dedicated event so the cause is one hop away in the trace (and in meta.json),
+        # not buried in the error stream — degradation is loud, never silent.
+        _emit(bus, run_id, "run_degraded", {"reason": reason})
+    _emit(bus, run_id, "run_complete",
+          {"status": final.status.value, "degraded": degraded, "reason": reason})
     final.events = bus.history(run_id)   # carry the full trace for CLI/no-loop consumers
     return final
 
@@ -161,10 +167,27 @@ def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli") -> StudioState:
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
+def _classify_cause(text: str) -> str:
+    """Map a raw failure string to a short, stable degrade reason for the artifact/trace."""
+    t = (text or "").lower()
+    if "401" in t or "unauthorized" in t or "authentication" in t:
+        return "llm_auth_401"
+    if "429" in t or "rate limit" in t or "too many requests" in t:
+        return "rate_limited_429"
+    if "no nvidia_api_key" in t or "no gemini key" in t or "no llm key" in t:
+        return "no_llm_key"
+    if "connection" in t or "timeout" in t or "timed out" in t or "resolve" in t:
+        return "network"
+    if "no evidence" in t:
+        return "no_evidence"
+    return f"error: {text[:80]}" if text else "unknown"
+
+
 def _research(idea: str, bus: EventBus, run_id: str):
     from aps.agents.research.stub import stub_research
     if USE_STUBS:
-        return stub_research(idea)
+        return stub_research(idea, reason="use_stubs")
+    cause = None
     try:
         on_event = lambda type_, data: _emit(bus, run_id, type_, data)  # noqa: E731
         if FANOUT:
@@ -178,24 +201,32 @@ def _research(idea: str, bus: EventBus, run_id: str):
             raise RuntimeError("research produced no evidence")
         return research
     except Exception as e:  # no key / dep / empty
-        _emit(bus, run_id, "error", {"agent": "research", "error": str(e)[:200]})
-        # Phase C: try a deterministic keyless research path (real no-key tools) before the
-        # stub — turns "no LLM key" into a genuine grounded brief instead of a fixture.
-        if KEYLESS:
-            try:
-                from aps.agents.research.keyless import keyless_research
-                kl = keyless_research(idea)
-                if kl.evidence:
-                    _emit(bus, run_id, "research_keyless",
-                          {"evidence": len(kl.evidence),
-                           "note": "no LLM key — deterministic no-key retrieval"})
-                    return kl
-            except Exception as e2:
-                _emit(bus, run_id, "error",
-                      {"agent": "research", "error": f"keyless: {str(e2)[:180]}"})
-        # last resort: the labeled stub (run is marked DEGRADED upstream)
-        _emit(bus, run_id, "error", {"agent": "research", "fallback": "stub"})
-        return stub_research(idea)
+        cause = str(e)
+        _emit(bus, run_id, "error", {"agent": "research", "error": cause[:200]})
+    reason = _classify_cause(cause)
+
+    # Phase C: try a deterministic keyless research path (real no-key tools) before the
+    # stub — turns "no LLM key" into a genuine grounded brief instead of a fixture. Per the
+    # honest-degradation decision, a keyless run is REAL evidence but marked degraded (no LLM
+    # orchestration ran) with the reason recorded, so it's never mistaken for a full run.
+    if KEYLESS:
+        try:
+            from aps.agents.research.keyless import keyless_research
+            kl = keyless_research(idea)
+            if kl.evidence:
+                kl.degraded = True
+                kl.degrade_reason = f"{reason} (keyless real evidence)"
+                _emit(bus, run_id, "research_keyless",
+                      {"evidence": len(kl.evidence), "reason": reason,
+                       "note": "no LLM key — deterministic no-key retrieval"})
+                return kl
+        except Exception as e2:
+            _emit(bus, run_id, "error",
+                  {"agent": "research", "error": f"keyless: {str(e2)[:180]}"})
+
+    # last resort: the labeled stub, carrying WHY (run is marked DEGRADED upstream)
+    _emit(bus, run_id, "error", {"agent": "research", "fallback": "stub", "reason": reason})
+    return stub_research(idea, reason=reason)
 
 
 def _safe(bus: EventBus, run_id: str, agent: str, fn):

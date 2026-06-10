@@ -13,19 +13,32 @@ import asyncio
 import json
 import threading
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from aps.config.settings import get_settings
+from aps.config.settings import get_settings, describe_runtime
 from aps.state.models import StudioState, RunStatus, Event
 from aps.orchestrator.events import EventBus
 from aps.orchestrator.graph import run_sync
 from aps.infra.metrics import setup_metrics
+from aps.infra.logging import get_logger
 from aps.infra import artifact_store
 
-app = FastAPI(title="Autonomous Product Studio")
+_LOG = get_logger("aps.api")
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    # First line in the server log makes a key/provider misconfig obvious immediately,
+    # instead of it surfacing only as silent `degraded` artifacts later.
+    _LOG.info("aps_api_startup", runtime=describe_runtime())
+    yield
+
+
+app = FastAPI(title="Autonomous Product Studio", lifespan=_lifespan)
 setup_metrics(app)   # mounts /metrics when prometheus_client is installed (no-op otherwise)
 
 # v1 in-memory stores (ADR-0003)

@@ -19,18 +19,36 @@ except Exception:
     pass
 
 
+def _parse_args(argv: list[str]) -> tuple[str, str | None]:
+    """Return (idea, model). `--model NAME` overrides the NIM model for verification runs
+    (e.g. qwen3.5-122b-a10b / glm-5.1); the positional arg is the idea."""
+    idea, model, rest = None, None, []
+    it = iter(argv)
+    for a in it:
+        if a == "--model":
+            model = next(it, None)
+        elif a.startswith("--model="):
+            model = a.split("=", 1)[1]
+        else:
+            rest.append(a)
+    if rest:
+        idea = rest[0]
+    return (idea or "a privacy-first personal finance tracker for couples", model)
+
+
 def main() -> int:
-    idea = sys.argv[1] if len(sys.argv) > 1 else \
-        "a privacy-first personal finance tracker for couples"
+    idea, model = _parse_args(sys.argv[1:])
+    # Must set the model env BEFORE importing settings (get_settings is lru_cached at import).
+    if model:
+        os.environ["APS_NIM_MODEL"] = model
 
     from aps.orchestrator.events import EventBus
     from aps.orchestrator.graph import run_sync
     from aps.infra import artifact_store
-    from aps.config.settings import get_settings
+    from aps.config.settings import describe_runtime
 
-    s = get_settings()
     run_id = "demo"
-    print(f"provider={s.model_provider} fanout={os.getenv('APS_RESEARCH_FANOUT', 'true')}")
+    print(f"{describe_runtime()} fanout={os.getenv('APS_RESEARCH_FANOUT', 'true')}")
     print(f">>> {idea!r}\n")
 
     bus = EventBus()
