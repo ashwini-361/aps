@@ -40,6 +40,13 @@ def main() -> int:
     ev_types = [e.type for e in bus.history(run_id)]
     produced = [a for a in ("research", "prd", "trd", "execution", "pitch")
                 if getattr(state, a) is not None]
+
+    # W6: drop a human-readable Markdown render of each artifact beside its JSON, so a judge
+    # running the demo gets readable documents (the pipeline still persists JSON only).
+    from aps.render import render_artifact
+    for name in produced:
+        (path / f"{name}.md").write_text(
+            render_artifact(name, getattr(state, name)), encoding="utf-8")
     r, prd, trd, ex = state.research, state.prd, state.trd, state.execution
 
     print(f"status        : {state.status.value}")

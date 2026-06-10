@@ -14,8 +14,8 @@ import json
 import threading
 import uuid
 
-from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.responses import StreamingResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from aps.config.settings import get_settings
@@ -24,6 +24,7 @@ from aps.orchestrator.events import EventBus
 from aps.orchestrator.graph import run_sync
 from aps.infra.metrics import setup_metrics
 from aps.infra import artifact_store
+from aps.render import render_artifact
 
 app = FastAPI(title="Autonomous Product Studio")
 setup_metrics(app)   # mounts /metrics when prometheus_client is installed (no-op otherwise)
@@ -105,18 +106,27 @@ def stream(run_id: str):
 
 
 @app.get("/runs/{run_id}/artifacts/{name}")
-def artifact(run_id: str, name: str, x_aps_key: str | None = Header(default=None)):
+def artifact(run_id: str, name: str,
+             format_: str | None = Query(default=None, alias="format"),
+             x_aps_key: str | None = Header(default=None)):
     _auth(x_aps_key)
     if name not in _ARTIFACTS:
         raise HTTPException(404, f"unknown artifact '{name}'")
+
+    # resolve the artifact as a model (in-memory) or dict (file store read-through)
     state = _STATES.get(run_id)
     if state is not None:
         obj = getattr(state, name)
         if obj is None:
             raise HTTPException(404, f"artifact '{name}' not produced")
-        return obj.model_dump()
-    # read-through: serve from the file store (run finished in a previous process)
-    obj = artifact_store.load_artifact(run_id, name)
-    if obj is None:
-        raise HTTPException(404, "run not finished or unknown")
-    return obj
+    else:
+        obj = artifact_store.load_artifact(run_id, name)
+        if obj is None:
+            raise HTTPException(404, "run not finished or unknown")
+
+    # ?format=md → on-demand Markdown render (W6); the default JSON path is unchanged.
+    # Rendering is a pure transform over the already-stored typed object; nothing new is
+    # persisted (the artifact store still holds JSON only).
+    if format_ == "md":
+        return PlainTextResponse(render_artifact(name, obj), media_type="text/markdown")
+    return obj.model_dump() if hasattr(obj, "model_dump") else obj

@@ -61,6 +61,15 @@ def test_full_run_via_api(client):
     assert trd.status_code == 200
     assert trd.json()["api_spec"]["openapi"].startswith("3.")
 
+    # W6: ?format=md returns Markdown; the plain JSON path is unchanged
+    md = client.get(f"/runs/{run_id}/artifacts/prd?format=md", headers=HDR)
+    assert md.status_code == 200
+    assert md.headers["content-type"].startswith("text/markdown")
+    assert "# Product Requirements Document" in md.text
+    assert "Build an AI SaaS for resume screening" in md.text
+    # default (no format) is still JSON
+    assert client.get(f"/runs/{run_id}/artifacts/prd", headers=HDR).json()["idea"]
+
 
 def test_unknown_artifact_and_run(client):
     assert client.get("/runs/does_not_exist", headers=HDR).status_code == 404
