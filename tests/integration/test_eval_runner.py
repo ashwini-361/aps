@@ -24,6 +24,9 @@ def test_evaluate_runs_each_gold_item_through_the_graph():
         assert r["prd_valid"] is True      # PRD validates against the contract
         assert 0.0 <= r["coverage"] <= 1.0
         assert r["evidence"] >= 1
+        # W5: the feature-count regression guard is recorded per idea
+        assert isinstance(r["features"], int)
+        assert isinstance(r["feature_floor_met"], bool)
 
 
 def test_report_markdown_renders():
