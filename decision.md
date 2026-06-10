@@ -377,6 +377,26 @@ follow-up once the frontend lands.)
 **Why:** delivers the un-fakeable "it took a real action" wow factor while staying safe to
 run keyless and honest about the 52-tool count.
 
+## D25 — Explain-Why reuses the citation primitive; derived, deterministic
+
+**Context (remaining.md T2.5):** make the studio's reasoning visible and trustworthy.
+
+**Decisions:**
+- For each PRD feature, provenance is reconstructed **deterministically** from two real
+  signals: the feature title encoded by `prioritize_features` ("Solve:" → a pain;
+  "Table stakes:"/"Differentiator:" → a competitor) and **token-overlap matching** against
+  the gathered evidence (the same grounding primitive the PRD renderer uses). No LLM — a
+  judge can re-run and get the same "why".
+- Confidence is a transparent function of evidence matches + competitor inspiration + Must
+  priority — explainable, not a black box.
+- Derived/on-demand like score/debate: `src/aps/explain/`, `GET /runs/{id}/explain[?format=md]`,
+  not a registry tool, not stored.
+
+**Why:** delivers the "Explain why" trust moment from real data, and seeds the Evidence
+Graph (T2.1, frontend) — which is the same source→pain→requirement traceability surfaced
+visually. With this, **every backend differentiator in remaining.md is done**; the remainder
+(live timeline, evidence graph, replay) is frontend, which stays out of scope.
+
 ## What did NOT change (guardrails honored)
 
 - `src/aps/state/models.py` — frozen contract, untouched through every round.

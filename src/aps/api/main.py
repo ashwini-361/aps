@@ -30,8 +30,10 @@ from aps.render import render_artifact
 from aps.render import score_md
 from aps.render import architecture_mmd
 from aps.render import debate_md
+from aps.render import explain_md
 from aps.scoring import score_startup
 from aps.debate import run_debate
+from aps.explain import explain_prd
 from aps.launch import build_launch_plan, launch_github
 
 _LOG = get_logger("aps.api")
@@ -195,6 +197,22 @@ def debate(run_id: str,
     if format_ == "md":
         return PlainTextResponse(debate_md.render(d), media_type="text/markdown")
     return d.model_dump()
+
+
+@app.get("/runs/{run_id}/explain")
+def explain(run_id: str,
+            format_: str | None = Query(default=None, alias="format"),
+            x_aps_key: str | None = Header(default=None)):
+    """Explain-Why (T2.5) — per-feature provenance: the pain/competitor it came from, the
+    evidence that grounds it, and a confidence score. Derived, computed on demand."""
+    _auth(x_aps_key)
+    state = _STATES.get(run_id) or artifact_store.load_state(run_id)
+    if state is None or state.prd is None:
+        raise HTTPException(404, "run not finished or has no PRD")
+    x = explain_prd(state.prd, state.research)
+    if format_ == "md":
+        return PlainTextResponse(explain_md.render(x), media_type="text/markdown")
+    return x.model_dump()
 
 
 @app.post("/runs/{run_id}/launch/github")

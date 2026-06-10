@@ -85,9 +85,9 @@ Legend — effort: **S** ≤½ day · **M** 1–2 days · **L** 3+ days. Impact:
 - [x] **T2.4 — GitHub "Launch Mode"** · M–L · ⭐⭐⭐⭐⭐ — ✅ done (real GitHub REST API)
   - [x] `src/aps/launch/`: from PRD + ExecutionPlan, create repo + README + milestones + issues
   - [x] `POST /runs/{id}/launch/github` (real with PAT; preview without); live smoke script
-- [ ] **T2.5 — Explain-Why / Judge Mode** · S–M · ⭐⭐⭐⭐
-  - [ ] Per feature/requirement: which evidence motivated it, which competitor inspired it, a confidence score
-  - [ ] Backend: attach this to the PRD assembly (it already has the data); frontend: an "Explain why" button
+- [x] **T2.5 — Explain-Why / Judge Mode** · S–M · ⭐⭐⭐⭐ — ✅ done (backend)
+  - [x] Per feature: the pain/competitor it came from, grounding evidence, a confidence score
+  - [x] `src/aps/explain/` + `GET /runs/{id}/explain[?format=md]`; frontend "Explain why" button → still frontend
 
 ### 🥉 TIER 3 — nice-to-have polish (only if time)
 
