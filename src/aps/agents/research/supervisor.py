@@ -93,34 +93,49 @@ def run_research_fanout(idea: str, on_event: Callable | None = None) -> Research
     units = plan_subtopics(idea)
     _emit(on_event, "research_plan", {"subtopics": units})
 
-    def _unit(topic: str) -> list[Evidence]:
+    # Holds the last underlying unit failure so we can re-raise its REAL cause (e.g. an auth
+    # error or a missing-key RuntimeError) when nothing was gathered — otherwise the
+    # orchestrator only sees a generic "no evidence" and can't classify WHY it degraded.
+    last_error: list[str] = []
+
+    def _unit(topic: str) -> tuple[list[Evidence], int]:
         _emit(on_event, "research_unit_start", {"focus": topic})
         try:
-            ev = gather_evidence(idea, focus=topic)
+            ev, n = gather_evidence(idea, focus=topic)
         except Exception as e:  # degrade this unit, keep the fan-out alive
+            last_error.append(str(e))
             _emit(on_event, "error",
                   {"agent": "research_unit", "focus": topic, "error": str(e)[:200]})
-            ev = []
+            ev, n = [], 0
         _emit(on_event, "research_unit_end", {"focus": topic, "evidence": len(ev)})
-        return ev
+        return ev, n
 
     merged: list[Evidence] = []
+    total_calls = 0
     with ThreadPoolExecutor(max_workers=max(1, s.max_concurrent_researchers)) as pool:
-        for ev in pool.map(_unit, units):
+        for ev, n in pool.map(_unit, units):
             merged.extend(ev)
+            total_calls += n
 
-    # Empty-merge guard: if every unit came back empty (e.g. all 429'd), retry once on the
-    # single-unit path; if STILL empty, return empty and let the orchestrator's no-evidence
-    # guard degrade to the fixture brief — never a schema-valid-but-hollow PRD.
+    # Empty-merge guard: if every unit came back empty (e.g. all 429'd / no key), retry once
+    # on the single-unit path; if STILL empty, raise the real underlying cause so the
+    # orchestrator degrades with a precise reason (never a schema-valid-but-hollow PRD).
     if not merged:
         _emit(on_event, "error",
               {"agent": "research", "error": "fan-out produced no evidence; retrying single-unit"})
         try:
-            merged = gather_evidence(idea)
+            ev, n = gather_evidence(idea)
+            merged.extend(ev)
+            total_calls += n
         except Exception as e:
+            last_error.append(str(e))
             _emit(on_event, "error", {"agent": "research", "error": str(e)[:200]})
         if not merged:
             _emit(on_event, "error",
                   {"agent": "research", "error": "no evidence after single-unit retry"})
+            # Re-raise the real cause (auth / missing key / network) so it can be classified.
+            raise RuntimeError(last_error[-1] if last_error else "research produced no evidence")
 
-    return _compress(idea, merged)
+    result = _compress(idea, merged)
+    result.tool_calls = total_calls
+    return result

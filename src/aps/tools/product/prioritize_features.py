@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult, PainPoint, Competitor, Feature, Severity
+from aps.tools.analysis._text import clean_label
 
 _PRI = {Severity.HIGH: "Must", Severity.MED: "Should", Severity.LOW: "Could"}
 
@@ -48,10 +49,12 @@ class PrioritizeFeatures(BaseTool):
                 seen.add(key)
                 feats.append(feature)
 
-        # 1) one feature per pain
+        # 1) one feature per pain — clean_label keeps the title a short capability phrase
+        #    instead of pasting a raw, truncated issue body ("Solve: ## Feature Request…"),
+        #    which otherwise cascades into junk TRD entities and API paths.
         for p in args.pain_points:
-            add(Feature(title=f"Solve: {p.text[:60]}",
-                        description=f"Directly addresses the pain: '{p.text}'.",
+            add(Feature(title=clean_label(p.text),
+                        description=f"Addresses the user pain: '{p.text}'.",
                         priority=_PRI.get(p.severity, "Should")))
 
         # 2) table-stakes: capabilities offered by 2+ competitors

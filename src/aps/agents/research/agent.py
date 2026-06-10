@@ -35,10 +35,13 @@ when you can name a repo, subreddit, or package. Stop when you have enough groun
 evidence to characterize the market. Do not write a report — just gather."""
 
 
-def gather_evidence(idea: str, *, focus: str | None = None) -> list[Evidence]:
+def gather_evidence(idea: str, *, focus: str | None = None) -> tuple[list[Evidence], int]:
     """The research tool-loop: bind the scoped tools, let the model select+call them,
-    feed compact results back, loop until done or capped. Returns the raw Evidence the
-    loop captured out-of-band (the model never sees the structured dumps — Req-3).
+    feed compact results back, loop until done or capped.
+
+    Returns ``(evidence, n_tool_calls)`` where ``n_tool_calls`` is the count of actual
+    tool invocations executed (not loop iterations). Evidence is captured out-of-band
+    so the model only ever sees compact text summaries (Req-3).
 
     `focus` augments the system prompt so a fan-out unit steers toward a distinct angle
     and source set; the research supervisor passes one focus per parallel sub-researcher.
@@ -61,6 +64,7 @@ def gather_evidence(idea: str, *, focus: str | None = None) -> list[Evidence]:
         task = f"Product idea: {idea}\nResearch focus: {focus}"
     messages = [SystemMessage(system), HumanMessage(task)]
     collected: list[Evidence] = []
+    n_calls = 0
 
     # The LLM call is the only unguarded I/O in the loop (retrieval tools already retry
     # transport errors via infra.http). Wrap it so a transient error / 429 backs off and
@@ -74,6 +78,7 @@ def gather_evidence(idea: str, *, focus: str | None = None) -> list[Evidence]:
         calls = getattr(ai, "tool_calls", None)
         if not calls:                                     # model is done gathering
             break
+        n_calls += len(calls)                            # count each real invocation
         for call in calls:                                # actually EXECUTE each tool
             tool = lc_by_name.get(call.get("name"))
             if tool is None:
@@ -91,7 +96,7 @@ def gather_evidence(idea: str, *, focus: str | None = None) -> list[Evidence]:
             if result.ok:
                 collected.extend(result.evidence)
 
-    return collected
+    return collected, n_calls
 
 
 def run_research(idea: str) -> ResearchReturn:
@@ -101,7 +106,10 @@ def run_research(idea: str) -> ResearchReturn:
     call this directly. The fan-out supervisor (research/supervisor.py) reuses
     `gather_evidence` per sub-topic and compresses over the union instead.
     """
-    return _compress(idea, gather_evidence(idea))
+    evidence, n_calls = gather_evidence(idea)
+    result = _compress(idea, evidence)
+    result.tool_calls = n_calls
+    return result
 
 
 def _compress(idea: str, evidence: list[Evidence]) -> ResearchReturn:

@@ -38,9 +38,12 @@ def save_run(run_id: str, state: StudioState) -> Path:
         (d / f"{name}.json").write_text(
             json.dumps(obj.model_dump(), default=str, indent=2), encoding="utf-8")
     status = state.status.value if hasattr(state.status, "value") else str(state.status)
+    # Surface WHY a run degraded right in meta.json, so `GET /runs/{id}` and a glance at disk
+    # explain a degraded/failed run without parsing the full event trace.
+    degrade_reason = getattr(state.research, "degrade_reason", None) if state.research else None
     (d / "meta.json").write_text(
-        json.dumps({"run_id": run_id, "idea": state.idea,
-                    "status": status, "artifacts": produced}, indent=2),
+        json.dumps({"run_id": run_id, "idea": state.idea, "status": status,
+                    "degrade_reason": degrade_reason, "artifacts": produced}, indent=2),
         encoding="utf-8")
     return d
 

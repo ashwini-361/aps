@@ -25,9 +25,14 @@ Where the intelligence actually is — stated plainly so nothing is oversold:
   depth-over-breadth choice (the model-driven depth is concentrated in Research).
 - **Fallback (clearly labeled, never silent).** **No LLM key** → a deterministic **keyless
   research** path runs the no-key tools (HN/StackExchange/Wikipedia/arXiv/jobs) directly and
-  returns real grounded evidence → `status: complete`. **Invalid key (401)** → fail fast,
-  `status: failed`, no fabricated package. **Keyless yields nothing** → idea-agnostic labeled
-  stub → `status: degraded`. A fixture-backed run is *never* reported as `complete`.
+  returns real grounded evidence, `status: degraded` with `degrade_reason`. **Invalid key
+  (401/403)** → fail fast, `status: failed`, no fabricated package. **Keyless yields nothing**
+  → idea-agnostic labeled stub → `status: degraded`. Every degraded/failed run records *why*
+  (`degrade_reason`: `no_llm_key` / `llm_auth_401` / `rate_limited_429` / `no_evidence` /
+  `network`) in the artifact, a `run_degraded` event, and `meta.json`. Provider/keys are robust
+  by construction: an **empty** key value is treated as unset (can't shadow `.env`), the factory
+  never sends a placeholder (it raises), and the provider **auto-detects** from the present key
+  (`APS_MODEL_PROVIDER` overrides). A fixture-backed run is *never* reported as `complete`.
 
 A coherent demo `state.json` (good-key run on "a privacy-first habit tracker for couples")
 is committed at `docs/demo_state.json`.
@@ -40,7 +45,7 @@ Full vertical `Idea → Research(fan-out) → Product → Architecture → Execu
 | **E7 end-to-end** (all 5 artifacts produced) | ✅ |
 | **E6 PRD schema-valid** (validates + has idea/features/requirements) | ✅ |
 | **E4 evidence coverage** (PRD features overlapping a cited source) | **1.0** |
-| **E3 source diversity** (distinct evidence sources) | **7** |
+| **E3 source diversity** (distinct evidence sources) | **6–8** (≥6 floor met every run) |
 | **E1 selection validity** (emitted tool names that are real, registered tools) | **1.0** (binding only exposes registered tools) |
 | Evidence gathered (merged, deduped) | **60–75** (varies per live run; min 5 ✅) |
 | Competitors / pain points extracted | **8 / 8** (with Tavily + GitHub PAT; 1/1 on NVIDIA-only) |

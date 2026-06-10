@@ -84,9 +84,10 @@ def test_loop_executes_selected_tools_and_collects_evidence(monkeypatch):
         AIMessage(content="done", tool_calls=[]),
     ]
     monkeypatch.setattr(R, "get_chat_model", lambda *a, **k: _FakeModel(scripts))
-    ev = R.gather_evidence("a privacy-first habit tracker")
+    ev, n_calls = R.gather_evidence("a privacy-first habit tracker")
     assert ev, "loop must collect evidence from the tools the model selected"
     assert {e.source for e in ev}  # real Evidence objects with sources
+    assert n_calls >= 1            # tool-call counter reflects the tools the model selected
 
 
 @pytest.mark.live
@@ -95,5 +96,5 @@ def test_loop_executes_selected_tools_and_collects_evidence(monkeypatch):
     reason="no LLM key — live tool-selection check (W2) requires GEMINI_API_KEY or NVIDIA_API_KEY",
 )
 def test_live_research_selects_tools_and_gathers_evidence():
-    ev = R.gather_evidence("a privacy-first habit tracker app")
+    ev, _ = R.gather_evidence("a privacy-first habit tracker app")
     assert ev, "live model must select tools and gather real evidence"

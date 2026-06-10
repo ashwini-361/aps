@@ -36,6 +36,17 @@ def _tool_counts() -> dict[str, float]:
 
 
 def main() -> int:
+    # `--model NAME` overrides the NIM model for a verification run; set BEFORE importing
+    # settings/run_eval (get_settings is lru_cached at import).
+    argv = sys.argv[1:]
+    if "--model" in argv:
+        i = argv.index("--model")
+        if i + 1 < len(argv):
+            os.environ["APS_NIM_MODEL"] = argv[i + 1]
+
+    from aps.config.settings import describe_runtime
+    print(f"runtime: {describe_runtime()}")
+
     import run_eval  # tests/evals/run_eval.py
 
     g01 = [{"id": "g01", "idea": "Build an AI SaaS for resume screening",

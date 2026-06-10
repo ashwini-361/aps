@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult
-from aps.tools.analysis._text import pluralize
+from aps.tools.analysis._inflect import pluralize
 
 _TYPE_MAP = {"uuid": "string", "string": "string", "datetime": "string",
              "int": "integer", "integer": "integer", "bool": "boolean",

@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult, Evidence, PainPoint, Severity
-from aps.tools.analysis._text import as_evidence_list, evidence_text
+from aps.tools.analysis._text import as_evidence_list, evidence_text, clean_label
 
 _HIGH = ("unusable", "broken", "crash", "terrible", "awful", "hate", "waste",
          "blocker", "useless", "nightmare", "infuriating")
@@ -47,7 +47,7 @@ class ExtractPainPoints(BaseTool):
                 sev = Severity.MED
             if sev is None:
                 continue
-            summary = (e.snippet or e.title or "").strip()[:200]
+            summary = clean_label(e.snippet or e.title or "")
             key = summary.lower()[:60]
             if not summary or key in seen:
                 continue

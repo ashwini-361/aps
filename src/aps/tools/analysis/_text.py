@@ -58,3 +58,52 @@ def pluralize(word: str) -> str:
     if low.endswith("y") and len(w) > 1 and low[-2] not in "aeiou":
         return w[:-1] + "ies"
     return w + "s"
+
+
+# --------------------------------------------------------------------------- #
+# clean_label — normalize raw issue/snippet text into a short, clean human label
+# --------------------------------------------------------------------------- #
+_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")          # [text](url) -> text
+_TAG = re.compile(r"<[^>]+>")                          # html tags
+_MD = re.compile(r"[`*_>#~]+")                         # md emphasis/headers/quotes/code
+_WS2 = re.compile(r"\s+")
+_BOILERPLATE = re.compile(
+    r"\b(solve|feature request|bug report|enhancement|checklist|prerequisites"
+    r"|is your feature request related to a problem"
+    r"|please\s+descr\w*|describe the (solution|alternatives?|bug|feature)"
+    r"|additional context|steps to reproduce|to reproduce"
+    r"|expected behaviou?r|actual behaviou?r|current behaviou?r"
+    r"|hey\s+hn|show\s+hn|ask\s+hn|hi\s+(all|everyone|there|folks)|hello"
+    r"|i\s+(built|made|created|wrote)|we\s+(built|made|created))\b[:.,\s\-]*",
+    re.I,
+)
+_CLAUSE = re.compile(r"(?<=[.!?])\s|[\n;…—–]| - ")  # sentence / newline / ellipsis / dash
+
+
+def clean_label(text: str, max_words: int = 8, max_chars: int = 64) -> str:
+    """Turn raw issue/snippet text into a short, clean label.
+
+    Strips markdown/HTML and issue-template boilerplate ('Solve:', '## Feature Request:',
+    'Please describe…'), takes the first clause, and truncates at a WORD boundary (never
+    mid-word, so 'Please descr' can't become a 'Descr' entity). Deterministic; falls back to
+    a trimmed snippet if nothing meaningful survives.
+    """
+    raw = text or ""
+    s = _LINK.sub(r"\1", raw)
+    s = _TAG.sub(" ", s)
+    s = _MD.sub(" ", s)
+    s = _BOILERPLATE.sub(" ", s)
+    s = _WS2.sub(" ", s).strip(" -–—:•|.\t")
+    parts = _CLAUSE.split(s)
+    s = next((p.strip() for p in parts if any(c.isalpha() for c in p)), "").strip()
+    if not s:
+        s = _WS2.sub(" ", raw).strip()
+    words = s.split()
+    if len(words) > max_words:
+        s = " ".join(words[:max_words])
+    if len(s) > max_chars:
+        s = (s[:max_chars].rsplit(" ", 1)[0] or s[:max_chars])
+    s = s.strip(" -–—:•|.,").strip()
+    if not s:
+        return _WS2.sub(" ", raw).strip()[:max_chars]
+    return s[0].upper() + s[1:]

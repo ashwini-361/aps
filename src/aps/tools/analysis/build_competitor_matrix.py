@@ -22,6 +22,15 @@ _RESEARCH_HOSTS = (
     "wikipedia.org", "arxiv.org", "pypi.org", "npmjs.com", "stackexchange.com",
     "stackoverflow.com", "google.com", "example.com", "producthunt.com",
 )
+# Registrable names that are integrations / dev-or-source platforms / generic category or
+# page words — never a competitor (this is what let Github, Zapier, Productivity slip in).
+_DENY_NAMES = {
+    "zapier", "ifttt", "make", "github", "gitlab", "bitbucket", "sourceforge",
+    "npmjs", "pypi", "readthedocs", "gist",
+    "productivity", "tools", "tool", "apps", "app", "software", "platform", "platforms",
+    "solutions", "solution", "blog", "docs", "doc", "help", "support", "about", "home",
+    "index", "pricing", "features", "download", "downloads", "wiki",
+}
 _FEATURE_CUES = ("support", "integrat", "offer", "feature", "allow", "enable",
                  "provide", "export", "import", "sync", "automat", "dashboard",
                  "api", "real-time", "collaborat", "template", "analytics", "search")
@@ -40,7 +49,9 @@ def _competitor_name(url: str) -> str | None:
     label = host.split(":")[0].split(".")
     # registrable label: second-to-last segment for normal domains
     name = label[-2] if len(label) >= 2 else label[0]
-    return name.replace("-", " ").title() if name else None
+    if not name or name.lower() in _DENY_NAMES:
+        return None
+    return name.replace("-", " ").title()
 
 
 class Args(BaseModel):
