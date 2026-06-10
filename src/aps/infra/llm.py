@@ -20,18 +20,41 @@ from aps.config.settings import get_settings, resolved_provider, nvidia_key, gem
 
 _LOG = get_logger("aps.llm")
 _LIMITER: RateLimiter | None = None
+_CONFIGURED: set[str] = set()   # provider buckets whose per-provider rpm has been applied
 
 
 def _limiter() -> RateLimiter:
     global _LIMITER
     if _LIMITER is None:
-        _LIMITER = RateLimiter(rpm=get_settings().llm_rpm)
+        _LIMITER = RateLimiter(rpm=get_settings().llm_rpm)   # default for non-provider sources
     return _LIMITER
 
 
+def _provider_rpm(source: str) -> int | None:
+    """Per-provider RPM: an APS_<PROVIDER>_RPM override, else the registry's free-tier rpm.
+    None for the generic "llm" source → it uses the default bucket (settings.llm_rpm)."""
+    env = (os.environ.get(f"APS_{source.upper()}_RPM") or "").strip()
+    if env.isdigit():
+        return int(env)
+    from aps.config.providers import REGISTRY
+    spec = REGISTRY.get(source)
+    return spec.rpm if spec else None
+
+
 def acquire_llm(source: str = "llm") -> float:
-    """Block to honor the LLM RPM cap before a model call. Returns seconds waited."""
-    waited = _limiter().acquire(source)
+    """Block to honor the RPM cap before a model call (multipleAPIplan P3).
+
+    Each provider gets its OWN bucket sized to its free-tier rpm (Gemini 15, Groq 30, …), so
+    one provider's cap can't throttle another and the research fan-out can spread across
+    providers without 429-ing the head one. The generic "llm" source keeps the global cap.
+    """
+    lim = _limiter()
+    if source not in _CONFIGURED:
+        rpm = _provider_rpm(source)
+        if rpm is not None:
+            lim.configure(source, rpm)
+        _CONFIGURED.add(source)
+    waited = lim.acquire(source)
     if waited > 0:
         _LOG.debug("llm_rate_limit_wait", seconds=round(waited, 2), source=source)
     return waited
