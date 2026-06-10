@@ -62,7 +62,7 @@ Legend — effort: **S** ≤½ day · **M** 1–2 days · **L** 3+ days. Impact:
 - [ ] **T1.3 — Artifact viewer with clickable citations** · M · ⭐⭐⭐⭐
   - [ ] Render each artifact (use `?format=md` or the typed JSON); every requirement links to its source
   - [ ] Download buttons (JSON + Markdown — already supported by the API)
-- [ ] **T1.4 — Startup Score** · M · ⭐⭐⭐⭐⭐
+- [x] **T1.4 — Startup Score** · M · ⭐⭐⭐⭐⭐ — ✅ done (`src/aps/scoring/`, `GET /runs/{id}/score[?format=md]`, demo prints it)
   - [ ] New analysis/scoring step: Market Opportunity, Competition, Technical Difficulty, Monetization, Founder Velocity → 0–10 each + overall, **each grounded in evidence**
   - [ ] Reuse `estimate_market_size` / `rank_opportunities` / `sentiment_breakdown` / competitor matrix
   - [ ] Render as a scorecard (badges) — "people love scores, judges love benchmarks"

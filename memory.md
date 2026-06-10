@@ -224,3 +224,17 @@ production framing in `docs/PRODUCTION_PLAN.md`. Workstreams:
 - [x] W5 E11 feature-floor regression scorer + eval report column
 - [x] W6 `?format=md` API endpoint (JSON path unchanged) + demo md drop
 - Decisions this round: decision.md **D16–D20**. Whole `src`+`tests` `ruff`-clean.
+
+### Round 5 (remaining.md Tier 1 → "winning product" layer; frontend still excluded)
+Plan + percentages in [`remaining.md`](remaining.md). Engine ~90% done; winning-product
+~45%. Implementing the **backend-only, high-demo-impact** items first (no React dependency),
+one cohesive PR each, sequentially merged:
+- [x] **Startup Score** (T1.4) — grade the idea 0–10 across 5 evidence-grounded dimensions
+  (Market Opportunity · Competitive Whitespace · Technical Feasibility · Monetization ·
+  Founder Velocity) + overall + verdict. A **derived** artifact (like the renderer): NOT a
+  registry tool (52 count stays honest), NOT in the frozen `StudioState`. Computed on-demand
+  from the run's stored research/PRD; exposed at `GET /runs/{id}/score[?format=md]`; rendered
+  to a scorecard; printed by `demo_run.py`. ← *this PR*
+- [ ] Architecture-diagram Mermaid renderer (T2.2) — next
+- [ ] Autonomous Debate / Risk agent (T2.3) · GitHub Launch Mode (T2.4) · Explain-Why (T2.5)
+- **Invariant kept:** JSON-native pipeline, frozen `state/models.py`, 52-tool count, 201 tests.

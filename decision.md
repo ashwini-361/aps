@@ -298,6 +298,28 @@ compatibility, the hermetic fake-model loop, the deterministic 8-idea eval).
 via `pytest -m live` / the smoke scripts; the offline guards keep the path from regressing
 in the meantime.
 
+---
+
+## D21 — Startup Score is a *derived* artifact, not a tool and not in the frozen state
+
+**Context (remaining.md T1.4):** the score grades an idea 0–10 across five dimensions.
+
+**Decisions:**
+1. **Not a registry tool.** It lives in `src/aps/scoring/` and is computed on demand (like
+   the renderer), so the **52-tool count stays honest** — it's a derived view, not a 53rd
+   model-callable tool.
+2. **Not in `StudioState`.** `state/models.py` is frozen, so `StartupScore`/`Dimension` are
+   defined in the scoring module and computed at request time from the run's stored
+   research/PRD (`GET /runs/{id}/score`), never persisted into the typed state.
+3. **Dimensions renamed so "higher is always better."** The raw analysis labels
+   "Competition" and "Technical Difficulty" are ambiguous (is a high number good or bad?).
+   Renamed to **Competitive Whitespace** (more room ⇒ higher) and **Technical Feasibility**
+   (easier to build ⇒ higher) so the overall average is meaningful and a reader never has to
+   wonder which direction is good.
+
+**Why it's better:** demo-valuable scorecard with zero damage to the frozen contract or the
+Req-1 tool count; every dimension carries a rationale (the seed for Explain-Why, T2.5).
+
 ## What did NOT change (guardrails honored)
 
 - `src/aps/state/models.py` — frozen contract, untouched through every round.
