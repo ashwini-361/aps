@@ -37,6 +37,11 @@ def _no_throttle(monkeypatch):
     # keep tests instant + deterministic (don't exercise the real rate limiter here)
     import aps.infra.llm as llm
     monkeypatch.setattr(llm, "acquire_llm", lambda *a, **k: 0.0)
+    # reset the global circuit breaker so chain order isn't reordered by prior tests' trips
+    from aps.config import quota
+    quota.BREAKER.reset()
+    yield
+    quota.BREAKER.reset()
 
 
 def _fail(msg):

@@ -40,7 +40,13 @@ def unit_providers(n: int) -> list[str | None]:
     chain = resolved_provider_chain()
     if len(chain) < 2:
         return [None] * n
-    return [chain[i % len(chain)] for i in range(n)]
+    # P8 router: order the pool best-fit-first for a tool-using research task, weighted by
+    # remaining quota headroom (least-used first) — then round-robin so the units still spread
+    # across DISTINCT providers. Deterministic.
+    from aps.config.router import route, RESEARCH
+    from aps.config.quota import LEDGER
+    pool = route(RESEARCH, chain, LEDGER.snapshot())
+    return [pool[i % len(pool)] for i in range(n)]
 
 # Default decomposition when planning fails — exactly 3 angles to match the concurrency
 # cap (max_concurrent_researchers), so no load-bearing angle (e.g. market size) is

@@ -105,24 +105,38 @@ class FailoverChatModel:
 
     def invoke(self, messages, **kwargs):
         from aps.infra.llm import acquire_llm   # lazy: avoids an import cycle at module load
+        from aps.infra.metrics import record_llm_call
+        from aps.config.quota import LEDGER, BREAKER
+        from aps.config.portable import normalize_history
+
+        # P9 circuit breaker: providers that are NOT cooling down go first, benched ones last
+        # (stable sort preserves chain order within each group; if all are open we still try).
+        runtimes = sorted(self._runtimes, key=lambda r: BREAKER.is_open(r.name))
         last_exc: Exception | None = None
-        n = len(self._runtimes)
-        for i, rt in enumerate(self._runtimes):
+        n = len(runtimes)
+        for i, rt in enumerate(runtimes):
             try:
                 acquire_llm(rt.name)            # per-provider throttle (P3 gives each its own rpm)
                 model = rt.chat_model()
                 if self._bound_tools is not None:
                     model = model.bind_tools(self._bound_tools, **self._bind_kwargs)
-                out = model.invoke(messages, **kwargs)
+                # P7 portable context: canonicalize tool_call ids so this provider accepts a
+                # history a previous provider may have started (no-op when there are no tools).
+                out = model.invoke(normalize_history(messages, getattr(rt, "spec", None)), **kwargs)
                 self.last_provider = rt.name
+                LEDGER.record(rt.name)          # P9 load signal for the router
+                record_llm_call(rt.name, ok=True)   # P5 metric
                 _LOG.debug("llm_provider_used", provider=rt.name)
                 return out
             except Exception as e:             # noqa: BLE001 — classified by _is_retryable
                 last_exc = e
-                if i < n - 1 and _is_retryable(e):
-                    _LOG.warning("llm_provider_failover", provider=rt.name,
-                                 next=self._runtimes[i + 1].name, error=str(e)[:160])
-                    continue
+                if _is_retryable(e):
+                    BREAKER.trip(rt.name)       # P9: bench it so the chain routes around it
+                    record_llm_call(rt.name, ok=False)   # P5: count the failover
+                    if i < n - 1:
+                        _LOG.warning("llm_provider_failover", provider=rt.name,
+                                     next=runtimes[i + 1].name, error=str(e)[:160])
+                        continue
                 raise
         assert last_exc is not None            # unreachable (n>=1 guaranteed by builder)
         raise last_exc
