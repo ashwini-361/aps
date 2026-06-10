@@ -28,6 +28,7 @@ from aps.infra.logging import get_logger
 from aps.infra import artifact_store
 from aps.render import render_artifact
 from aps.render import score_md
+from aps.render import architecture_mmd
 from aps.scoring import score_startup
 
 _LOG = get_logger("aps.api")
@@ -142,6 +143,13 @@ def artifact(run_id: str, name: str,
     # ?format=md → on-demand Markdown render (W6); the default JSON path is unchanged.
     # Rendering is a pure transform over the already-stored typed object; nothing new is
     # persisted (the artifact store still holds JSON only).
+    if format_ == "mermaid":
+        # interactive architecture diagrams (T2.2) — TRD only
+        if name != "trd":
+            raise HTTPException(404, "mermaid is only available for the 'trd' artifact")
+        from aps.state.models import TRD
+        trd = obj if isinstance(obj, TRD) else TRD.model_validate(obj)
+        return PlainTextResponse(architecture_mmd.render(trd), media_type="text/markdown")
     if format_ == "md":
         return PlainTextResponse(render_artifact(name, obj), media_type="text/markdown")
     return obj.model_dump() if hasattr(obj, "model_dump") else obj

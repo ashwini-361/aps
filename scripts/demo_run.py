@@ -65,6 +65,11 @@ def main() -> int:
     for name in produced:
         (path / f"{name}.md").write_text(
             render_artifact(name, getattr(state, name)), encoding="utf-8")
+    # T2.2: drop the TRD's Mermaid architecture diagrams alongside the JSON/MD
+    if state.trd is not None:
+        from aps.render import architecture_mmd
+        (path / "trd.mermaid.md").write_text(
+            architecture_mmd.render(state.trd), encoding="utf-8")
     r, prd, trd, ex = state.research, state.prd, state.trd, state.execution
 
     print(f"status        : {state.status.value}")

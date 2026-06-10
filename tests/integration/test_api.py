@@ -79,6 +79,13 @@ def test_full_run_via_api(client):
     assert scmd.status_code == 200 and scmd.headers["content-type"].startswith("text/markdown")
     assert "Startup Score" in scmd.text
 
+    # Architecture Mermaid (T2.2): TRD only
+    mm = client.get(f"/runs/{run_id}/artifacts/trd?format=mermaid", headers=HDR)
+    assert mm.status_code == 200 and mm.headers["content-type"].startswith("text/markdown")
+    assert "```mermaid" in mm.text and "flowchart TD" in mm.text
+    # mermaid is not offered for non-trd artifacts
+    assert client.get(f"/runs/{run_id}/artifacts/prd?format=mermaid", headers=HDR).status_code == 404
+
 
 def test_unknown_artifact_and_run(client):
     assert client.get("/runs/does_not_exist", headers=HDR).status_code == 404

@@ -320,6 +320,22 @@ in the meantime.
 **Why it's better:** demo-valuable scorecard with zero damage to the frozen contract or the
 Req-1 tool count; every dimension carries a rationale (the seed for Explain-Why, T2.5).
 
+## D22 — Architecture diagrams: Mermaid-in-Markdown, TRD-only, another derived view
+
+**Context (remaining.md T2.2):** turn the TRD into visual diagrams.
+
+**Decisions:**
+- `render/architecture_mmd.py` emits a **Markdown doc with two ```mermaid fences** (a system
+  flowchart from components/data-flow + an ER diagram from entities). Markdown-with-fences
+  renders natively on GitHub **and** a frontend can lift the raw blocks for mermaid.js — one
+  artifact serves both.
+- Exposed as `?format=mermaid` **only on the `trd` artifact** (the others have no diagrammable
+  structure); a non-TRD mermaid request is a clean 404.
+- Like the renderer and the score, it's a **derived view** — pure, deterministic, not a
+  registry tool, not stored, computed on demand.
+
+**Why:** maximum demo payoff (a real architecture picture) with zero pipeline/contract change.
+
 ## What did NOT change (guardrails honored)
 
 - `src/aps/state/models.py` — frozen contract, untouched through every round.
