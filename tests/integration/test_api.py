@@ -26,7 +26,7 @@ def client():
 def _wait_complete(client, run_id, tries=100):
     for _ in range(tries):
         r = client.get(f"/runs/{run_id}", headers=HDR)
-        if r.json().get("status") in ("complete", "failed"):
+        if r.json().get("status") in ("complete", "degraded", "failed"):
             return r.json()
         time.sleep(0.05)
     raise AssertionError("run did not finish in time")
@@ -46,7 +46,8 @@ def test_full_run_via_api(client):
     assert r.json()["status"] == "running"
 
     done = _wait_complete(client, run_id)
-    assert done["status"] == "complete"
+    # No LLM key in CI -> honest "degraded" (ran on fixture), still all five artifacts.
+    assert done["status"] == "degraded"
     assert set(done["artifacts"]) >= {"research", "prd", "trd", "execution", "pitch"}
 
     # artifact endpoint returns a real PRD

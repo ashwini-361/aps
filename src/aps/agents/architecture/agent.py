@@ -17,7 +17,7 @@ def run_architecture(prd: PRD) -> TRD:
     t = scoped("architecture")
 
     data_model = call(t, "design_data_model",
-                      features=prd.features, personas=prd.personas)
+                      idea=prd.idea, features=prd.features, personas=prd.personas)
     api_spec = call(t, "design_api_contract", data_model=data_model, idea=prd.idea)
     scale = call(t, "estimate_scale",
                  idea=prd.idea, features=prd.features, personas=prd.personas)

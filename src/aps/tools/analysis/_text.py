@@ -42,3 +42,19 @@ def as_evidence_list(items):
             except Exception:
                 pass
     return out
+
+
+def pluralize(word: str) -> str:
+    """English pluralization good enough for REST collection names — never a bare double-s.
+
+    'Resume'->'Resumes', 'Category'->'Categories', 'Class'->'Classes', 'Box'->'Boxes'.
+    """
+    w = (word or "").strip()
+    if not w:
+        return "items"
+    low = w.lower()
+    if low.endswith(("s", "x", "z", "ch", "sh")):
+        return w + "es"
+    if low.endswith("y") and len(w) > 1 and low[-2] not in "aeiou":
+        return w[:-1] + "ies"
+    return w + "s"

@@ -67,6 +67,12 @@ no keys at all the run degrades to a fixture brief and still completes end-to-en
    implemented as threaded units faithful to ODR's `asyncio.gather` (our stack is sync),
    **not** the LangGraph `Send` API — so a reviewer grepping for `Send`/`create_supervisor`
    won't find them by design; the fan-out/collect lives in the supervisor module.
+6. **Honest degradation over silent "complete".** A run with no/invalid LLM key never
+   masquerades as real: an *invalid* key fails fast (preflight ping → `status: failed`),
+   a *keyless* run completes on an idea-agnostic, clearly-labeled fixture and is reported
+   `status: degraded` (not `complete`). A confident, complete-looking but contradictory
+   package is worse than a visible failure — making the failure loud is itself the Req-1
+   judgment ("does anything *real* happen?").
 
 ## What more time would add
 Real Architecture/Execution/Presentation depth; an iterative multi-round research

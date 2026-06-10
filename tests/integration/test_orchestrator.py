@@ -21,7 +21,9 @@ def _run():
 
 def test_full_pipeline_produces_all_artifacts():
     _, state = _run()
-    assert state.status == RunStatus.COMPLETE
+    # No LLM key in the test env -> research degrades to the fixture, so the run is honestly
+    # DEGRADED (not COMPLETE) but still produces all five downstream artifacts.
+    assert state.status == RunStatus.DEGRADED
     assert state.idea == IDEA
     assert isinstance(state.prd, PRD)
     assert isinstance(state.trd, TRD)
