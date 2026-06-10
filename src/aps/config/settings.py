@@ -147,14 +147,14 @@ def get_chat_model(temperature: float = 0.2, *, role: str = "default"):
         )
 
     # NIM — OpenAI-compatible endpoint
-    from langchain_openai import ChatOpenAI
-
     api_key = nvidia_key()
     if not api_key:
         raise RuntimeError(
             "No NVIDIA_API_KEY for APS_MODEL_PROVIDER=nim. Set it (non-empty) in .env — "
             "an empty value is treated as unset, never sent as a placeholder."
         )
+    from langchain_openai import ChatOpenAI
+
     return ChatOpenAI(
         model=s.nim_model,
         base_url=s.nim_base_url,
