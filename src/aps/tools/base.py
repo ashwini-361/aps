@@ -73,5 +73,13 @@ def fixture_or_error(msg: str, evidence=None, payload=None) -> ToolResult:
     from aps.config.settings import get_settings
 
     if get_settings().allow_fixture_fallback:
-        return ToolResult(ok=True, payload=payload, evidence=list(evidence or []))
+        evs = list(evidence or [])
+        # Stamp every fixture so compression can exclude it from a real brief — placeholder
+        # data must never ground real research (this is what let resume/ATS fixtures bleed
+        # into unrelated ideas when a keyed tool fell back).
+        for e in evs:
+            title = e.title or ""
+            if not title.startswith("[fixture]"):
+                e.title = ("[fixture] " + title).strip()
+        return ToolResult(ok=True, payload=payload, evidence=evs)
     return ToolResult(ok=False, error=msg)

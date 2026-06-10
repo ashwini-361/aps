@@ -10,6 +10,28 @@
 - A **52-tool registry scoped per subagent**; no agent's model sees more than ~20.
 - Production scaffolding: LangGraph, FastAPI+SSE, Pydantic, Structlog, Tenacity, Prometheus, Pytest.
 
+## What's live vs deterministic vs fallback (the honest map)
+Where the intelligence actually is — stated plainly so nothing is oversold:
+
+- **LLM-driven (the "real agent" parts).** Research **tool selection** — the model chooses
+  which of its scoped retrieval/analysis tools to call, per Req 1. Research **fan-out** — a
+  lead-researcher model call decomposes the idea into sub-topics, each run by a parallel
+  sub-researcher. These are the only places a model makes decisions.
+- **Deterministic (real logic over real data, no LLM).** **Compression** (dedupe / validate /
+  pain-points / competitor matrix / market size) — pure functions over gathered `Evidence`.
+  The **Product, Architecture, Execution, Presentation** agents are deterministic pipelines
+  (decision D2): they assemble/validate typed artifacts from upstream data. The OpenAPI spec,
+  backlog, sprints, and pitch are real outputs, not model prose. This is a deliberate
+  depth-over-breadth choice (the model-driven depth is concentrated in Research).
+- **Fallback (clearly labeled, never silent).** **No LLM key** → a deterministic **keyless
+  research** path runs the no-key tools (HN/StackExchange/Wikipedia/arXiv/jobs) directly and
+  returns real grounded evidence → `status: complete`. **Invalid key (401)** → fail fast,
+  `status: failed`, no fabricated package. **Keyless yields nothing** → idea-agnostic labeled
+  stub → `status: degraded`. A fixture-backed run is *never* reported as `complete`.
+
+A coherent demo `state.json` (good-key run on "a privacy-first habit tracker for couples")
+is committed at `docs/demo_state.json`.
+
 ## Eval results (live g01, NIM nemotron-nano)
 Full vertical `Idea → Research(fan-out) → Product → Architecture → Execution → Presentation`:
 

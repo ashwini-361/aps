@@ -110,6 +110,11 @@ def _compress(idea: str, evidence: list[Evidence]) -> ResearchReturn:
     from aps.tools.analysis import estimate_market_size as ms
     from aps.tools.analysis import build_competitor_matrix as cm
 
+    # Drop fixture-fallback evidence: tools that failed (no key/network) return labeled
+    # placeholder data, which must not ground a real brief (it's what let resume/ATS fixtures
+    # bleed into unrelated ideas). If nothing real remains, the caller degrades honestly.
+    evidence = [e for e in evidence if not (getattr(e, "title", "") or "").startswith("[fixture]")]
+
     ranked = dd.TOOL.run(evidence=[e.model_dump() for e in evidence]).payload or evidence
     valid = vs.TOOL.run(evidence=ranked).payload or ranked
     pains = pp.TOOL.run(evidence=valid).payload or []
