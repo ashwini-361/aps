@@ -223,6 +223,30 @@ Every token-gated tool runs **live with its key** and otherwise returns `[fixtur
 
 ---
 
+## Multi-provider failover (never rely on one API)
+
+Free LLM tiers rate-limit hard (Gemini is 15 RPM) and a single key can 429 mid-demo. So APS
+can run over a **priority chain of providers** with **automatic failover** — set
+`APS_PROVIDER_CHAIN` and the keys you have:
+
+```bash
+APS_PROVIDER_CHAIN="groq,cerebras,gemini,nim,openrouter"   # try in order, fail over on 429/5xx/timeout/auth
+```
+
+- **14 providers** supported by just setting a key (Gemini · NVIDIA NIM · Groq · Cerebras ·
+  SambaNova · Mistral · OpenRouter · GitHub Models · DeepSeek · Together · xAI · OpenAI ·
+  Anthropic · local Ollama) — most are OpenAI-compatible, so it's one client + a base URL.
+- **Parallel diversification:** the research fan-out runs each sub-researcher on a *different*
+  provider → combine free quotas, ~3× throughput, and any single 429 is covered by that
+  unit's own failover chain.
+- **Per-provider rate limits**, **key rotation** (`GROQ_API_KEY_2`…), all **deterministic**.
+- Verify your keys: `python scripts/live_providers_smoke.py "<idea>"` prints a provider ×
+  tool-calling matrix. Full design: [`multipleAPIplan.md`](multipleAPIplan.md).
+- **Back-compat:** unset `APS_PROVIDER_CHAIN` → the original single `gemini`/`nim` path,
+  unchanged.
+
+---
+
 ## Output: JSON-native, human-readable on demand
 
 The pipeline is **JSON-native and JSON-only-persisted**. Any artifact flips to a polished Markdown document — persona tables, cited requirements, an endpoint table + the full OpenAPI — via a pure, request-time render. Nothing in the pipeline changes; the renderer is infra, not a tool.
