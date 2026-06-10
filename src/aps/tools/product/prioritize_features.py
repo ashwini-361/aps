@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult, PainPoint, Competitor, Feature, Severity
+from aps.tools.analysis._text import clean_label
 
 _PRI = {Severity.HIGH: "Must", Severity.MED: "Should", Severity.LOW: "Could"}
 
@@ -34,9 +35,10 @@ class PrioritizeFeatures(BaseTool):
     def _run(self, args: Args) -> ToolResult:
         feats: list[Feature] = []
         for p in args.pain_points:
+            label = clean_label(p.text)               # clean capability phrase, no "Solve: <raw issue body>"
             feats.append(Feature(
-                title=f"Solve: {p.text[:60]}",
-                description=f"Directly addresses the pain: '{p.text}'.",
+                title=label,
+                description=f"Addresses the user pain: '{p.text}'.",
                 priority=_PRI.get(p.severity, "Should"),
             ))
             if len(feats) >= args.max_features:

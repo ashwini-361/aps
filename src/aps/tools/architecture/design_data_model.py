@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult, Feature, Persona
 from aps.tools.analysis._text import tokenize
+from aps.tools.analysis._inflect import singularize
 
 # Tokens that must never become a database entity. Feature titles are often raw pain/issue
 # text ("Solve: this is a great app...", "Inconvenient, annoying..."), so the leading token
@@ -45,19 +46,15 @@ _STOP_ENTITY = {
     "missing", "limited", "lacking", "native", "mobile", "online", "offline", "local",
     "cloud", "open", "full", "partial", "high", "many", "some", "very", "really", "super",
     "extremely", "qualified", "valid", "existing", "poor", "time",
+    # issue-template / feature-phrase / plumbing fragments that leak as entities
+    "descr", "scheduled", "schedule", "external", "internal", "tool", "tools",
+    "integration", "integrations", "auto", "additional", "context", "current",
+    "solution", "solutions", "alternative", "alternatives", "behaviour", "behavior",
+    "enhancement", "reproduce", "steps", "expected", "actual", "export", "import",
+    # time / narrative words that leak from conversational forum snippets
+    "year", "years", "month", "months", "week", "weeks", "day", "days", "hour", "hours",
+    "ago", "response", "responses", "today", "yesterday", "tomorrow",
 }
-
-
-def _singularize(noun: str) -> str:
-    """Best-effort singular so REST pluralization stays sane (Teams -> Team -> /teams)."""
-    low = noun.lower()
-    if low.endswith("ies") and len(noun) > 4:
-        return noun[:-3] + "y"
-    if low.endswith(("ses", "xes", "zes", "ches", "shes")) and len(noun) > 4:
-        return noun[:-2]
-    if low.endswith("s") and not low.endswith("ss") and len(noun) > 3:
-        return noun[:-1]
-    return noun
 
 
 def _candidate_nouns(text: str) -> list[str]:
@@ -91,15 +88,10 @@ class DesignDataModel(BaseTool):
                                  "created_at": "datetime"}}
         }
         seen = {"user"}
-        # Domain-noun sources in priority order: the IDEA (clean) first, then feature titles
-        # (often raw/truncated pain text), then persona goals. Verbs/adjectives/fragments are
-        # filtered; names are singularized so pluralization can't produce '/teamses'.
-        texts = [args.idea]
-        texts += [f.title for f in args.features]
-        texts += [g for p in args.personas for g in (p.goals or [])]
-        for text in texts:
+
+        def _add(text: str) -> None:
             for noun in _candidate_nouns(text):
-                name = _singularize(noun).capitalize()
+                name = singularize(noun).capitalize()
                 if len(name) < 4 or name.lower() in seen:
                     continue
                 seen.add(name.lower())
@@ -108,9 +100,25 @@ class DesignDataModel(BaseTool):
                     "status": "string", "created_at": "datetime", "updated_at": "datetime",
                 }}
                 if len(entities) >= args.max_entities:
+                    return
+
+        # The IDEA is the clean domain-noun source (e.g. "habit tracker for couples" ->
+        # Habit, Tracker, Couple). Feature titles / persona goals are noisier (forum prose),
+        # so we only fall back to mining them when the idea alone is too thin (< 4 entities).
+        # This keeps adjectives/verbs from clean-but-prosey feature labels (Right, Numeric,
+        # Locked, Lose) out of the data model.
+        _add(args.idea)
+        if len(entities) < 4:
+            for f in args.features:
+                _add(f.title)
+                if len(entities) >= 4 or len(entities) >= args.max_entities:
                     break
-            if len(entities) >= args.max_entities:
-                break
+        if len(entities) < 4:
+            for p in args.personas:
+                for g in (p.goals or []):
+                    _add(g)
+                if len(entities) >= 4 or len(entities) >= args.max_entities:
+                    break
         # Guarantee a non-trivial model even when nothing clean was found, rather than
         # minting a verb/adjective/fragment entity to pad the count.
         if len(entities) < 2:
