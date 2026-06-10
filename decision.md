@@ -414,6 +414,25 @@ content/validation error raises immediately so bugs aren't masked by trying ever
 The registry is pure data (keys from env, with `*_API_KEY_2` rotation), so enabling a provider
 is just setting a key.
 
+## D27 — Parallel provider diversification + per-unit `prefer` (no double-throttle)
+
+**Context (multipleAPIplan P10):** make one run use several providers' free quotas at once.
+
+**Decisions:**
+- The research fan-out assigns each sub-researcher a **different** provider, round-robin over
+  the chain (`unit_providers(n)` — deterministic). N units → N providers' RPM in parallel →
+  ~N× throughput, and any unit's 429 is covered by *its own* failover chain.
+- A per-unit `prefer` moves that provider to the **head** of the FailoverChatModel's chain
+  (primary), keeping the others as backups — so diversification and resilience compose.
+- **No double-throttle:** in chain mode the FailoverChatModel throttles each provider's bucket
+  itself, so `gather_evidence` skips the generic `acquire_llm("llm")` it still uses on the
+  single-provider path. One throttle per call, on the right per-provider bucket.
+- Diversification only engages when `APS_PROVIDER_CHAIN` is set with ≥2 available providers;
+  otherwise every unit uses the default model (back-compat, single-provider unchanged).
+
+**Why:** directly delivers "one run does more / save quota" — three free tiers behave as one
+fast, resilient pool — while staying deterministic and fully offline-testable.
+
 ## What did NOT change (guardrails honored)
 
 - `src/aps/state/models.py` — frozen contract, untouched through every round.
