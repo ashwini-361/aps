@@ -14,15 +14,33 @@ implemented as threaded units faithful to ODR's gather (not the LangGraph `Send`
 """
 from __future__ import annotations
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from aps.config.settings import get_chat_model, get_settings
+from aps.config.providers import resolved_provider_chain
 from aps.state.models import Evidence, ResearchReturn
 from aps.agents.research.agent import gather_evidence, _compress
 from aps.infra.llm import acquire_llm
+
+
+def unit_providers(n: int) -> list[str | None]:
+    """Assign a provider to each of N sub-researchers (multipleAPIplan P10 — diversification).
+
+    In multi-provider mode (APS_PROVIDER_CHAIN set) with ≥2 available providers, round-robin
+    the chain across the units so they run on DIFFERENT providers' quotas in parallel —
+    ~N× effective throughput and no single-provider 429. Otherwise every unit uses the default
+    model (returns None per unit). Deterministic → reproducible runs and tests.
+    """
+    if not (os.environ.get("APS_PROVIDER_CHAIN") or "").strip():
+        return [None] * n
+    chain = resolved_provider_chain()
+    if len(chain) < 2:
+        return [None] * n
+    return [chain[i % len(chain)] for i in range(n)]
 
 # Default decomposition when planning fails — exactly 3 angles to match the concurrency
 # cap (max_concurrent_researchers), so no load-bearing angle (e.g. market size) is
@@ -98,22 +116,29 @@ def run_research_fanout(idea: str, on_event: Callable | None = None) -> Research
     # orchestrator only sees a generic "no evidence" and can't classify WHY it degraded.
     last_error: list[str] = []
 
-    def _unit(topic: str) -> tuple[list[Evidence], int]:
-        _emit(on_event, "research_unit_start", {"focus": topic})
+    def _unit(topic: str, provider: str | None) -> tuple[list[Evidence], int]:
+        _emit(on_event, "research_unit_start", {"focus": topic, "provider": provider})
         try:
-            ev, n = gather_evidence(idea, focus=topic)
+            ev, n = gather_evidence(idea, focus=topic, provider=provider)
         except Exception as e:  # degrade this unit, keep the fan-out alive
             last_error.append(str(e))
             _emit(on_event, "error",
-                  {"agent": "research_unit", "focus": topic, "error": str(e)[:200]})
+                  {"agent": "research_unit", "focus": topic, "provider": provider,
+                   "error": str(e)[:200]})
             ev, n = [], 0
-        _emit(on_event, "research_unit_end", {"focus": topic, "evidence": len(ev)})
+        _emit(on_event, "research_unit_end",
+              {"focus": topic, "provider": provider, "evidence": len(ev)})
         return ev, n
+
+    # P10: spread the units across providers (different free-tier quotas, in parallel).
+    assigned = unit_providers(len(units))
+    if any(assigned):
+        _emit(on_event, "research_diversified", {"providers": assigned})
 
     merged: list[Evidence] = []
     total_calls = 0
     with ThreadPoolExecutor(max_workers=max(1, s.max_concurrent_researchers)) as pool:
-        for ev, n in pool.map(_unit, units):
+        for ev, n in pool.map(_unit, units, assigned):
             merged.extend(ev)
             total_calls += n
 

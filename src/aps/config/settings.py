@@ -119,7 +119,7 @@ def resolved_provider() -> str:
 
 # ── model factory ────────────────────────────────────────────────────────────
 
-def get_chat_model(temperature: float = 0.2, *, role: str = "default"):
+def get_chat_model(temperature: float = 0.2, *, role: str = "default", prefer: str | None = None):
     """Return a LangChain chat model for the resolved provider.
 
     role: "default" | "compression"  — mirrors ODR's per-role model separation.
@@ -131,11 +131,12 @@ def get_chat_model(temperature: float = 0.2, *, role: str = "default"):
     s = get_settings()
 
     # Multi-provider opt-in (multipleAPIplan P2): when APS_PROVIDER_CHAIN is set, return a
-    # FailoverChatModel over the chain. Unset → the existing single gemini/nim path below,
-    # byte-for-byte unchanged (so all single-provider behavior + tests are preserved).
+    # FailoverChatModel over the chain. `prefer` (P10) puts one provider at the head of the
+    # chain — the fan-out passes a different provider per sub-researcher to diversify load.
+    # Unset → the existing single gemini/nim path below, byte-for-byte unchanged.
     if (os.environ.get("APS_PROVIDER_CHAIN") or "").strip():
         from aps.config.failover import build_failover_model
-        return build_failover_model(temperature, role=role)
+        return build_failover_model(temperature, role=role, prefer=prefer)
 
     provider = resolved_provider()
 

@@ -1,0 +1,68 @@
+"""Parallel diversification (multipleAPIplan P10) — fan-out units spread across providers."""
+from __future__ import annotations
+
+import pytest
+
+from aps.agents.research.supervisor import unit_providers
+from aps.config.failover import build_failover_model, FailoverChatModel
+from aps.config.settings import get_chat_model
+
+_CHAIN_KEYS = ("APS_PROVIDER_CHAIN", "GROQ_API_KEY", "CEREBRAS_API_KEY",
+               "GEMINI_API_KEY", "NVIDIA_API_KEY")
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch):
+    for v in _CHAIN_KEYS:
+        monkeypatch.delenv(v, raising=False)
+
+
+# ── unit_providers (the round-robin assignment) ───────────────────────────────
+def test_no_diversification_without_chain():
+    assert unit_providers(3) == [None, None, None]
+
+
+def test_no_diversification_with_single_provider(monkeypatch):
+    monkeypatch.setenv("APS_PROVIDER_CHAIN", "groq,gemini")
+    monkeypatch.setenv("GROQ_API_KEY", "k")          # only groq available → 1-provider pool
+    assert unit_providers(3) == [None, None, None]
+
+
+def test_three_units_get_three_distinct_providers(monkeypatch):
+    monkeypatch.setenv("APS_PROVIDER_CHAIN", "groq,cerebras,gemini")
+    for k in ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY"):
+        monkeypatch.setenv(k, "k")
+    assigned = unit_providers(3)
+    assert assigned == ["groq", "cerebras", "gemini"]
+    assert len(set(assigned)) == 3                   # genuinely distinct → 3 quotas in parallel
+
+
+def test_more_units_than_providers_round_robin(monkeypatch):
+    monkeypatch.setenv("APS_PROVIDER_CHAIN", "groq,gemini")
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    assert unit_providers(5) == ["groq", "gemini", "groq", "gemini", "groq"]
+
+
+# ── prefer (the per-unit head-of-chain) ───────────────────────────────────────
+def test_prefer_moves_provider_to_head(monkeypatch):
+    monkeypatch.setenv("APS_PROVIDER_CHAIN", "groq,gemini,cerebras")
+    for k in ("GROQ_API_KEY", "GEMINI_API_KEY", "CEREBRAS_API_KEY"):
+        monkeypatch.setenv(k, "k")
+    m = build_failover_model(prefer="gemini")
+    assert m.providers == ["gemini", "groq", "cerebras"]   # preferred first, rest as backup
+
+
+def test_prefer_not_in_chain_is_ignored(monkeypatch):
+    monkeypatch.setenv("APS_PROVIDER_CHAIN", "groq,gemini")
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    assert build_failover_model(prefer="nim").providers == ["groq", "gemini"]
+
+
+def test_get_chat_model_prefer_threads_through(monkeypatch):
+    monkeypatch.setenv("APS_PROVIDER_CHAIN", "groq,gemini")
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    m = get_chat_model(prefer="gemini")
+    assert isinstance(m, FailoverChatModel) and m.providers[0] == "gemini"

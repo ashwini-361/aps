@@ -16,6 +16,8 @@ end. That separation IS the Req-3 long-horizon context strategy.
 """
 from __future__ import annotations
 
+import os
+
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 
 from aps.config.settings import get_chat_model, get_settings
@@ -35,7 +37,8 @@ when you can name a repo, subreddit, or package. Stop when you have enough groun
 evidence to characterize the market. Do not write a report — just gather."""
 
 
-def gather_evidence(idea: str, *, focus: str | None = None) -> tuple[list[Evidence], int]:
+def gather_evidence(idea: str, *, focus: str | None = None,
+                    provider: str | None = None) -> tuple[list[Evidence], int]:
     """The research tool-loop: bind the scoped tools, let the model select+call them,
     feed compact results back, loop until done or capped.
 
@@ -53,7 +56,11 @@ def gather_evidence(idea: str, *, focus: str | None = None) -> tuple[list[Eviden
     # evidence the loop already holds — the model never calls them, so their nested
     # list[Evidence] schemas never reach the provider and can't break Gemini tool-calling.
     tools = tools_for("retrieval")
-    model = get_chat_model()
+    # `provider` (P10) pins this sub-researcher's preferred provider in multi-provider mode;
+    # ignored on the single-provider path. In chain mode the FailoverChatModel throttles each
+    # provider's bucket itself, so we DON'T also throttle the generic "llm" bucket here.
+    chain_mode = bool((os.environ.get("APS_PROVIDER_CHAIN") or "").strip())
+    model = get_chat_model(prefer=provider)
     bound, lc_by_name = bind(model, tools)
 
     system = _SYSTEM
@@ -72,8 +79,9 @@ def gather_evidence(idea: str, *, focus: str | None = None) -> tuple[list[Eviden
     invoke = with_retry(attempts=3)(bound.invoke)
 
     for _ in range(s.max_tool_calls_per_agent):           # recursion cap (TRD C2)
-        acquire_llm()                                     # throttle under the free RPM cap
-        ai = invoke(messages)
+        if not chain_mode:
+            acquire_llm()                                 # single-provider: throttle here
+        ai = invoke(messages)                             # chain mode: failover throttles per provider
         messages.append(ai)
         calls = getattr(ai, "tool_calls", None)
         if not calls:                                     # model is done gathering

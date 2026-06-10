@@ -119,15 +119,23 @@ class FailoverChatModel:
         raise last_exc
 
 
-def build_failover_model(temperature: float = 0.2, *, role: str = "default") -> FailoverChatModel:
+def build_failover_model(temperature: float = 0.2, *, role: str = "default",
+                         prefer: str | None = None) -> FailoverChatModel:
     """Build a FailoverChatModel over the resolved provider chain. Raises (like the single-
-    provider factory) when no provider is available, so the orchestrator's degrade path fires."""
+    provider factory) when no provider is available, so the orchestrator's degrade path fires.
+
+    `prefer` (P10 diversification) moves one provider to the HEAD of the chain so this model
+    primarily uses it, while keeping the rest as failover backups. The research fan-out passes
+    a different `prefer` per sub-researcher so N units spread across N providers' quotas.
+    """
     chain = resolved_provider_chain()
     if not chain:
         raise RuntimeError(
             "No LLM provider available for APS_PROVIDER_CHAIN — set at least one provider key "
             "(see multipleAPIplan.md appendix) or unset APS_PROVIDER_CHAIN to use the single "
             "gemini/nim path.")
+    if prefer and prefer in chain:
+        chain = [prefer] + [p for p in chain if p != prefer]
     runtimes = []
     for name in chain:
         keys = provider_keys(name)
