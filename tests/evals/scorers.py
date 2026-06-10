@@ -77,3 +77,15 @@ def prd_schema_valid(prd) -> bool:  # E6
     except Exception:
         return False
     return bool(obj.idea) and bool(obj.features) and bool(obj.requirements)
+
+
+def prd_feature_count(prd) -> int:  # E11 (W3/W5 regression guard)
+    """Number of features in the PRD. The eval guards `>= 3` on rich-signal ideas so the
+    thin-PRD problem (a one-feature doc) can't regress unnoticed."""
+    features = _prd_field(prd, "features") or []
+    return len(features)
+
+
+def meets_feature_floor(prd, floor: int = 3) -> bool:
+    """Whether the PRD clears the feature floor (W3). Reported per gold idea by run_eval."""
+    return prd_feature_count(prd) >= floor

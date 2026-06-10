@@ -33,8 +33,12 @@ Four layers, each with its own check:
 | E8 | Tool calls per run | count per run (long-horizon proof, Req 3) | 25–35 | event trace |
 | E9 | Latency | wall-clock for Idea→PRD on free tier | ≤ ~5 min | harness timing |
 | E10 | Cost | tokens/credits per run within free budget | within free tier | provider usage |
+| E11 | PRD feature floor | features per PRD on rich-signal ideas (anti-thin-PRD guard, W3) | ≥ 3 | `scorers.prd_feature_count` |
 
-A run "passes" when E1, E4, E6, E7 meet target; E2/E3/E5/E8/E9/E10 are reported.
+A run "passes" when E1, E4, E6, E7 meet target; E2/E3/E5/E8/E9/E10/E11 are reported.
+E11 guards the thin-PRD regression: the feature floor (W3) promotes real competitive signal
+so a rich-signal idea never ships a one-feature PRD; a genuinely sparse idea stays honestly
+short (reported as `<3`, not failed).
 
 ---
 

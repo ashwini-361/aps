@@ -20,6 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.5", "pytest-asyncio>=0.23"]
+trends = ["pytrends>=4.9"]   # unlocks live Google Trends in trends_interest (W4)
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -34,3 +35,4 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-q"
 asyncio_default_fixture_loop_scope = "function"
+markers = ["live: needs a live LLM key; skipped by default and never run in CI"]

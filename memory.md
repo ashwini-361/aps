@@ -195,3 +195,46 @@ an LLM loop) by design — see decision.md D2.
   the `api/mock.py` replay server are the only things left untouched.)
 - Suite now **142 passing**; whole `src`+`tests` tree is `ruff`-clean; CI runs the real
   stack (LangGraph + FastAPI). See decision.md D12–D15.
+
+### Follow-up round 4 (plan.md — renderer, PRD depth, eval, tool hardening, Gemini)
+Implementing **all of `docs/plan.md` (W1–W6)** on top of the merged `main` (which already
+has fan-out research, keyless path, honest degradation, artifact store — 150 tests). Full
+production framing in `docs/PRODUCTION_PLAN.md`. Workstreams:
+- **W1 — Renderer layer** (`src/aps/render/`): typed artifact → Markdown, on-demand,
+  **pure / total / deterministic / graceful**, **infra-not-a-tool** (never in the registry,
+  never counted in the 52). `base.py` helpers + research/prd/trd/execution/pitch + registry.
+- **W2 — Gemini tool-calling**: harden the default model path (bind_tools/schema), smoke
+  assertion + skipped live test; live numbers need a key (documented).
+- **W3 — Thin-PRD fix**: a **feature floor** that promotes real lower-signal pains/competitor
+  features (never fabricates) so the PRD isn't a 1-feature doc when richer signal exists.
+- **W4 — Tool hardening**: `pytrends` optional extra; Reddit OAuth path; every fixture
+  fallback logs loudly; README **key → env-var → unlocks** table.
+- **W5 — Broaden eval**: `prd_feature_count ≥ 3` regression scorer; eval across ≥4 gold
+  ideas; aggregate numbers in MEMO/EVALUATION.
+- **W6 — Wire renderer**: `GET …/artifacts/{name}?format=md` → `text/markdown` (a
+  `contract:` change); JSON path unchanged; `demo_run.py` drops rendered docs beside JSON.
+- **Invariant:** JSON stays the source of truth & the only thing persisted; `state/models.py`
+  frozen; renderer is infra. Don't break the existing 150 tests.
+
+**Round 4 status — all of plan.md W1–W6 DONE (201 passing, +1 skipped live):**
+- [x] W1 renderer layer (`src/aps/render/`, 20 tests) — infra, not a tool
+- [x] W2 Gemini-safe binding (retrieval-only) + schema guard + key-gated live test
+- [x] W3 feature floor (promotes real competitor signal, never fabricates)
+- [x] W4 loud fixture fallback + `pytrends` extra + README key→capability table
+- [x] W5 E11 feature-floor regression scorer + eval report column
+- [x] W6 `?format=md` API endpoint (JSON path unchanged) + demo md drop
+- Decisions this round: decision.md **D16–D20**. Whole `src`+`tests` `ruff`-clean.
+
+### Round 5 (remaining.md Tier 1 → "winning product" layer; frontend still excluded)
+Plan + percentages in [`remaining.md`](remaining.md). Engine ~90% done; winning-product
+~45%. Implementing the **backend-only, high-demo-impact** items first (no React dependency),
+one cohesive PR each, sequentially merged:
+- [x] **Startup Score** (T1.4) — grade the idea 0–10 across 5 evidence-grounded dimensions
+  (Market Opportunity · Competitive Whitespace · Technical Feasibility · Monetization ·
+  Founder Velocity) + overall + verdict. A **derived** artifact (like the renderer): NOT a
+  registry tool (52 count stays honest), NOT in the frozen `StudioState`. Computed on-demand
+  from the run's stored research/PRD; exposed at `GET /runs/{id}/score[?format=md]`; rendered
+  to a scorecard; printed by `demo_run.py`. ← *this PR*
+- [ ] Architecture-diagram Mermaid renderer (T2.2) — next
+- [ ] Autonomous Debate / Risk agent (T2.3) · GitHub Launch Mode (T2.4) · Explain-Why (T2.5)
+- **Invariant kept:** JSON-native pipeline, frozen `state/models.py`, 52-tool count, 201 tests.

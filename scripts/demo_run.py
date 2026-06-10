@@ -58,6 +58,13 @@ def main() -> int:
     ev_types = [e.type for e in bus.history(run_id)]
     produced = [a for a in ("research", "prd", "trd", "execution", "pitch")
                 if getattr(state, a) is not None]
+
+    # W6: drop a human-readable Markdown render of each artifact beside its JSON, so a judge
+    # running the demo gets readable documents (the pipeline still persists JSON only).
+    from aps.render import render_artifact
+    for name in produced:
+        (path / f"{name}.md").write_text(
+            render_artifact(name, getattr(state, name)), encoding="utf-8")
     r, prd, trd, ex = state.research, state.prd, state.trd, state.execution
 
     print(f"status        : {state.status.value}")
@@ -77,6 +84,14 @@ def main() -> int:
     if ex:
         print(f"execution     : {len(ex.backlog)} backlog items, {len(ex.sprints)} sprints")
     print(f"pitch         : {'yes' if state.pitch else 'no'}")
+
+    if state.research:
+        from aps.scoring import score_startup
+        sc = score_startup(state.research, state.prd)
+        print(f"\nStartup Score : {sc.overall}/10 — {sc.verdict}")
+        for d in sc.dimensions:
+            print(f"  {d.name:24} {d.score:>4}/10  ({d.rationale})")
+
     print(f"\nartifacts saved to: {path}")
 
     ok = state.status.value == "complete" and len(produced) == 5

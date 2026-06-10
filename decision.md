@@ -4,9 +4,11 @@
 > (memory.md / the repo's docs) was changed during implementation, the **reason**, and
 > **what improved**. If a decision in memory.md caused a problem, the fix is recorded here.
 
-Scope reminder: we implemented everything **except `frontend/` and `orchestrator/`**
-(left untouched on request), plus we never edited the frozen contract
-`src/aps/state/models.py`, nor `config/`, `api/`, or `agents/research/` (P1/P3).
+Scope reminder (evolved across rounds): rounds 1–2 covered tools/agents/infra; round 3
+brought in the **orchestrator, API backend, and research loop**; round 4 implemented all of
+`docs/plan.md` (renderer, PRD depth, eval, tool hardening, Gemini). The **only** area left
+untouched is the React `frontend/` (+ its `api/mock.py` replay server). The frozen contract
+`src/aps/state/models.py` was never edited.
 
 ---
 
@@ -239,6 +241,84 @@ degrades offline) and runs `ruff check src tests` over the **entire** tree (now 
 plus the full `pytest` (142 tests).
 
 ---
+
+## D16 — TRD OpenAPI renders as a JSON fence, not YAML
+
+**Plan said (W1):** render the OpenAPI spec in a fenced ```yaml block.
+
+**Decision:** render it in a fenced ```json block (`json.dumps(..., sort_keys=True)`).
+
+**Why:** YAML would add a `pyyaml` dependency for zero correctness gain; JSON is
+dependency-free and deterministic. The human-friendly **endpoint summary table**
+(method · path · summary) above the fence is what a reviewer actually reads; the fence is
+the full machine spec. Swappable to YAML later if a consumer needs it.
+
+## D17 — `?format=md` added without changing the JSON artifact response
+
+**Context (W6):** `docs/API_CONTRACT.md` documents both `?format=md` **and** a
+`{name, schema, body}` JSON wrapper — but the shipped endpoint (and `test_api.py`) return
+the **raw** typed body.
+
+**Decision:** add only the `?format=md` branch; leave the default JSON response exactly as
+it is (raw body). The contract's wrapper is **not** retrofitted.
+
+**Why:** retrofitting the wrapper would break the existing API test and any current
+consumer ("don't break the other things"). `?format=md` is purely additive. Reconciling
+the JSON wrapper is a separate `contract:` change for whoever owns the frontend.
+
+## D18 — Feature floor promotes real signal, never fabricates (W3)
+
+**Decision:** `prioritize_features` lifts a thin PRD toward `min_features` (3) only by
+promoting **single-competitor capabilities already present in the evidence**; if no such
+signal exists, the PRD stays honestly short (1–2 features) and the eval records it.
+
+**Why:** the depth story must be *real*. A floor that invented filler features would be
+exactly the dishonesty the MEMO warns against. E11 (`prd_feature_count`) reports the
+floor per gold idea so regressions surface without faking success.
+
+## D19 — Research binds retrieval-only to the model (W2)
+
+**Decision:** `gather_evidence` binds **only the retrieval tools** to the model; the
+analysis tools run deterministically in `_compress`.
+
+**Why:** analysis tools take `list[Evidence]` (a nested schema with `$defs`) which Gemini's
+strict function-calling can reject — and the model was never meant to call them (it gathers;
+compression analyzes). Binding retrieval-only removes the Gemini risk, sharpens selection,
+and matches how the smoke scripts already frame it ("distinct **retrieval** tools" selected,
+"analysis tools fired (compress)"). Guarded by an offline schema-compat test so it can't
+regress. NIM behavior is unaffected (the model already collected evidence via retrieval).
+
+## D20 — Live provider validation is key-gated, not run in CI (W2/W5)
+
+**Decision:** the Gemini/NIM live checks are `@pytest.mark.live` (skipped without a key) and
+the multi-idea live eval is a documented manual step; CI runs the offline guards (schema
+compatibility, the hermetic fake-model loop, the deterministic 8-idea eval).
+
+**Why:** CI must stay hermetic and keyless. A judge with a key reproduces the live numbers
+via `pytest -m live` / the smoke scripts; the offline guards keep the path from regressing
+in the meantime.
+
+---
+
+## D21 — Startup Score is a *derived* artifact, not a tool and not in the frozen state
+
+**Context (remaining.md T1.4):** the score grades an idea 0–10 across five dimensions.
+
+**Decisions:**
+1. **Not a registry tool.** It lives in `src/aps/scoring/` and is computed on demand (like
+   the renderer), so the **52-tool count stays honest** — it's a derived view, not a 53rd
+   model-callable tool.
+2. **Not in `StudioState`.** `state/models.py` is frozen, so `StartupScore`/`Dimension` are
+   defined in the scoring module and computed at request time from the run's stored
+   research/PRD (`GET /runs/{id}/score`), never persisted into the typed state.
+3. **Dimensions renamed so "higher is always better."** The raw analysis labels
+   "Competition" and "Technical Difficulty" are ambiguous (is a high number good or bad?).
+   Renamed to **Competitive Whitespace** (more room ⇒ higher) and **Technical Feasibility**
+   (easier to build ⇒ higher) so the overall average is meaningful and a reader never has to
+   wonder which direction is good.
+
+**Why it's better:** demo-valuable scorecard with zero damage to the frozen contract or the
+Req-1 tool count; every dimension carries a rationale (the seed for Explain-Why, T2.5).
 
 ## What did NOT change (guardrails honored)
 

@@ -55,6 +55,17 @@ Full vertical `Idea → Research(fan-out) → Product → Architecture → Execu
 Reproduce: `python scripts/eval_g01_live.py` (live, one idea); the full 8-idea gold set runs
 offline/deterministic in CI via `tests/integration/test_eval_runner.py`.
 
+## Provider validation (W2)
+NIM (`nemotron-nano-9b-v2`) is verified live (numbers above). Gemini is the documented
+default; to keep its stricter function-calling reliable, the research loop **binds only the
+retrieval tools to the model** — their arg schemas are flat (`str`/`int`/`list[str]`), which
+Gemini accepts — while the analysis tools run deterministically in `_compress` and never
+reach the provider. An offline guard (`test_research_loop.py::
+test_retrieval_tool_schemas_are_gemini_safe`) asserts every model-bound tool stays
+Gemini-safe so this can't regress. Live Gemini numbers reproduce with a key via
+`APS_MODEL_PROVIDER=gemini python scripts/live_research_smoke.py "<idea>"` or
+`pytest -m live`.
+
 ## Reproduce (judge, free keys)
 ```bash
 pip install -e ".[dev]"

@@ -15,8 +15,8 @@ import threading
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.responses import StreamingResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from aps.config.settings import get_settings, describe_runtime
@@ -26,6 +26,9 @@ from aps.orchestrator.graph import run_sync
 from aps.infra.metrics import setup_metrics
 from aps.infra.logging import get_logger
 from aps.infra import artifact_store
+from aps.render import render_artifact
+from aps.render import score_md
+from aps.scoring import score_startup
 
 _LOG = get_logger("aps.api")
 
@@ -118,18 +121,43 @@ def stream(run_id: str):
 
 
 @app.get("/runs/{run_id}/artifacts/{name}")
-def artifact(run_id: str, name: str, x_aps_key: str | None = Header(default=None)):
+def artifact(run_id: str, name: str,
+             format_: str | None = Query(default=None, alias="format"),
+             x_aps_key: str | None = Header(default=None)):
     _auth(x_aps_key)
     if name not in _ARTIFACTS:
         raise HTTPException(404, f"unknown artifact '{name}'")
+
+    # resolve the artifact as a model (in-memory) or dict (file store read-through)
     state = _STATES.get(run_id)
     if state is not None:
         obj = getattr(state, name)
         if obj is None:
             raise HTTPException(404, f"artifact '{name}' not produced")
-        return obj.model_dump()
-    # read-through: serve from the file store (run finished in a previous process)
-    obj = artifact_store.load_artifact(run_id, name)
-    if obj is None:
-        raise HTTPException(404, "run not finished or unknown")
-    return obj
+    else:
+        obj = artifact_store.load_artifact(run_id, name)
+        if obj is None:
+            raise HTTPException(404, "run not finished or unknown")
+
+    # ?format=md → on-demand Markdown render (W6); the default JSON path is unchanged.
+    # Rendering is a pure transform over the already-stored typed object; nothing new is
+    # persisted (the artifact store still holds JSON only).
+    if format_ == "md":
+        return PlainTextResponse(render_artifact(name, obj), media_type="text/markdown")
+    return obj.model_dump() if hasattr(obj, "model_dump") else obj
+
+
+@app.get("/runs/{run_id}/score")
+def score(run_id: str,
+          format_: str | None = Query(default=None, alias="format"),
+          x_aps_key: str | None = Header(default=None)):
+    """Startup Score — a derived 0–10 scorecard computed on demand from the run's research
+    (+ PRD). Not stored, not part of StudioState; ?format=md returns a Markdown scorecard."""
+    _auth(x_aps_key)
+    state = _STATES.get(run_id) or artifact_store.load_state(run_id)
+    if state is None or state.research is None:
+        raise HTTPException(404, "run not finished or has no research")
+    sc = score_startup(state.research, state.prd)
+    if format_ == "md":
+        return PlainTextResponse(score_md.render(sc), media_type="text/markdown")
+    return sc.model_dump()
