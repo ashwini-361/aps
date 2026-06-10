@@ -1,0 +1,70 @@
+"""demo_run.py — clean full-vertical demo on any idea (Phase 6 defense / repro entry point).
+
+Runs Idea -> Research(fan-out) -> Product -> Architecture -> Execution -> Presentation,
+persists every artifact to the file store (.artifacts/<run_id>/), and prints a human
+summary. With an LLM key + free source keys it runs fully live; with no keys it degrades to
+the fixture brief and still completes end-to-end (so a judge can reproduce either way).
+
+    python scripts/demo_run.py "a privacy-first personal finance tracker for couples"
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+
+def main() -> int:
+    idea = sys.argv[1] if len(sys.argv) > 1 else \
+        "a privacy-first personal finance tracker for couples"
+
+    from aps.orchestrator.events import EventBus
+    from aps.orchestrator.graph import run_sync
+    from aps.infra import artifact_store
+    from aps.config.settings import get_settings
+
+    s = get_settings()
+    run_id = "demo"
+    print(f"provider={s.model_provider} fanout={os.getenv('APS_RESEARCH_FANOUT', 'true')}")
+    print(f">>> {idea!r}\n")
+
+    bus = EventBus()
+    state = run_sync(idea, bus, run_id=run_id)
+    path = artifact_store.save_run(run_id, state)
+
+    ev_types = [e.type for e in bus.history(run_id)]
+    produced = [a for a in ("research", "prd", "trd", "execution", "pitch")
+                if getattr(state, a) is not None]
+    r, prd, trd, ex = state.research, state.prd, state.trd, state.execution
+
+    print(f"status        : {state.status.value}")
+    print(f"artifacts     : {', '.join(produced)}")
+    print(f"events        : {len(ev_types)}  (fan-out: "
+          f"{ev_types.count('research_unit_start')} sub-researchers)")
+    if r:
+        print(f"research      : {len(r.evidence)} evidence, {len(r.competitors)} competitors, "
+              f"{len(r.pain_points)} pains")
+        print(f"market_size   : {(r.market_size or '')[:90]}")
+    if prd:
+        print(f"prd           : {len(prd.personas)} personas, {len(prd.features)} features, "
+              f"{len(prd.requirements)} requirements, {len(prd.sources)} sources")
+    if trd:
+        print(f"trd           : OpenAPI {trd.api_spec.get('openapi')}, "
+              f"{len(trd.api_spec.get('paths', {}))} paths, stack {trd.stack[:4]}")
+    if ex:
+        print(f"execution     : {len(ex.backlog)} backlog items, {len(ex.sprints)} sprints")
+    print(f"pitch         : {'yes' if state.pitch else 'no'}")
+    print(f"\nartifacts saved to: {path}")
+
+    ok = state.status.value == "complete" and len(produced) == 5
+    print("\n" + ("PASS — full vertical reproduced end-to-end." if ok else "INCOMPLETE"))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

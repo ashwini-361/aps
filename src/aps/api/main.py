@@ -23,6 +23,7 @@ from aps.state.models import StudioState, RunStatus, Event
 from aps.orchestrator.events import EventBus
 from aps.orchestrator.graph import run_sync
 from aps.infra.metrics import setup_metrics
+from aps.infra import artifact_store
 
 app = FastAPI(title="Autonomous Product Studio")
 setup_metrics(app)   # mounts /metrics when prometheus_client is installed (no-op otherwise)
@@ -52,6 +53,7 @@ def _run_in_background(run_id: str, idea: str) -> None:
         _STATES[run_id] = state
         _RUNS[run_id]["status"] = RunStatus.COMPLETE.value
         _RUNS[run_id]["artifacts"] = [a for a in _ARTIFACTS if getattr(state, a) is not None]
+        artifact_store.save_run(run_id, state)   # durable: survives restart, inspectable on disk
     except Exception as e:  # never leave a run hanging
         _RUNS[run_id]["status"] = RunStatus.FAILED.value
         _RUNS[run_id]["error"] = str(e)[:300]
@@ -72,9 +74,12 @@ def start_run(req: StartReq, x_aps_key: str | None = Header(default=None)):
 @app.get("/runs/{run_id}")
 def get_run(run_id: str, x_aps_key: str | None = Header(default=None)):
     _auth(x_aps_key)
-    if run_id not in _RUNS:
-        raise HTTPException(404, "no such run")
-    return _RUNS[run_id]
+    if run_id in _RUNS:
+        return _RUNS[run_id]
+    meta = artifact_store.load_meta(run_id)   # read-through: run from a previous process
+    if meta is not None:
+        return meta
+    raise HTTPException(404, "no such run")
 
 
 @app.get("/runs/{run_id}/events")
@@ -105,9 +110,13 @@ def artifact(run_id: str, name: str, x_aps_key: str | None = Header(default=None
     if name not in _ARTIFACTS:
         raise HTTPException(404, f"unknown artifact '{name}'")
     state = _STATES.get(run_id)
-    if state is None:
-        raise HTTPException(404, "run not finished or unknown")
-    obj = getattr(state, name)
+    if state is not None:
+        obj = getattr(state, name)
+        if obj is None:
+            raise HTTPException(404, f"artifact '{name}' not produced")
+        return obj.model_dump()
+    # read-through: serve from the file store (run finished in a previous process)
+    obj = artifact_store.load_artifact(run_id, name)
     if obj is None:
-        raise HTTPException(404, f"artifact '{name}' not produced")
-    return obj.model_dump()
+        raise HTTPException(404, "run not finished or unknown")
+    return obj

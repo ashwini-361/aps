@@ -71,3 +71,19 @@ def test_chain_works_for_a_different_idea():
     s = _run_chain("A marketplace for freelance illustrators")
     assert isinstance(s.pitch, PitchPackage)
     assert s.trd.api_spec["openapi"].startswith("3.")
+
+
+def test_typed_handoff_research_to_prd():
+    """Req-5 (3c): research's typed pains/competitors flow INTO the PRD as typed objects,
+    never via a re-prompt. assemble_prd validates/assembles over what upstream produced."""
+    research = stub_research(IDEA)
+    assert research.pain_points and research.competitors  # upstream actually has signal
+
+    prd = run_product(research)
+
+    # the PRD is grounded in the research object, not regenerated from the idea string
+    assert prd.idea == research.idea
+    assert prd.features          # pains + competitors -> prioritized features
+    assert prd.requirements      # user stories + acceptance criteria
+    # evidence is carried through verbatim as the PRD's sources (typed arrow, by URL)
+    assert [s.url for s in prd.sources] == [e.url for e in research.evidence]

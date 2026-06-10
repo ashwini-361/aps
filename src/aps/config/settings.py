@@ -8,9 +8,27 @@ Their provider switch lived in Configuration.research_model etc.; ours lives her
 from __future__ import annotations
 
 import os
+import sys
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Load .env into os.environ once, at first import of config. pydantic-settings only
+# maps its own APS_* fields; the model factory and every source-key tool read raw
+# os.getenv("NVIDIA_API_KEY" / "TAVILY_API_KEY" / ...), so they need the real env
+# populated. override=False ⇒ a real OS env var still wins over the .env file.
+#
+# Skipped under pytest: the suite must stay hermetic/offline (conftest.py), so it must
+# never pick up real provider keys from a local .env — that would turn unit tests into
+# live network calls and break the "degrades to stub without keys" contract.
+try:
+    if "pytest" not in sys.modules:
+        from dotenv import load_dotenv
+        _ENV_PATH = Path(__file__).resolve().parents[3] / ".env"  # aps/.env
+        load_dotenv(_ENV_PATH if _ENV_PATH.exists() else None, override=False)
+except Exception:  # python-dotenv absent or unreadable .env — fall back to real env
+    pass
 
 
 class Settings(BaseSettings):
@@ -28,8 +46,10 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.0-flash"          # main agent model
     gemini_compression_model: str = "gemini-2.0-flash"   # ODR: separate compression model
 
-    # NIM fallback — OpenAI-compatible endpoint
-    nim_model: str = "meta/llama-3.3-70b-instruct"
+    # NIM fallback — OpenAI-compatible endpoint.
+    # nemotron-nano-9b-v2: small, free endpoint, tagged for reasoning+agentic tasks —
+    # cheap enough to run the 30-call loop dozens of times while developing (recommended dev model).
+    nim_model: str = "nvidia/nvidia-nemotron-nano-9b-v2"
     nim_base_url: str = "https://integrate.api.nvidia.com/v1"
 
     # ── recursion / concurrency limits (TRD C1-C5) ─────────────────────────
@@ -37,6 +57,7 @@ class Settings(BaseSettings):
     max_tool_calls_per_agent: int = 12   # ODR: max_react_tool_calls = 10
     max_concurrent_researchers: int = 3  # ODR: max_concurrent_research_units = 5
     tools_visible_per_agent: int = 20    # ADR-0005
+    llm_rpm: int = 30                    # throttle model calls under NIM's ~40 RPM free cap
 
     # ── demo resilience ─────────────────────────────────────────────────────
     allow_fixture_fallback: bool = True

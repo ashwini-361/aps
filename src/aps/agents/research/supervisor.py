@@ -1,0 +1,126 @@
+"""aps.agents.research.supervisor — research fan-out/collect (the CEO's research delegate).
+
+Forks ODR's supervisor pattern: a lead-researcher LLM call decomposes the idea into a few
+distinct research angles, then fans out one sub-researcher per angle IN PARALLEL — each an
+isolated `gather_evidence` run with its own focus-scoped context and the scoped tool set —
+and collects their typed partials into ONE compressed `ResearchReturn`.
+
+ODR runs its sub-researchers with `asyncio.gather` inside a node; our stack is synchronous
+(`requests` + `bound.invoke`), so the faithful analog is a `ThreadPoolExecutor` over the
+same I/O-bound work — real parallelism without rewriting the sync tool layer.
+
+A subagent here = isolated context + scoped tools + typed return. That is the contract,
+implemented as threaded units faithful to ODR's gather (not the LangGraph `Send` API).
+"""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from typing import Callable
+
+from langchain_core.messages import HumanMessage, SystemMessage
+
+from aps.config.settings import get_chat_model, get_settings
+from aps.state.models import Evidence, ResearchReturn
+from aps.agents.research.agent import gather_evidence, _compress
+from aps.infra.llm import acquire_llm
+
+# Default decomposition when planning fails — exactly 3 angles to match the concurrency
+# cap (max_concurrent_researchers), so no load-bearing angle (e.g. market size) is
+# silently dropped at truncation.
+_FALLBACK_SUBTOPICS = [
+    "user pain points & complaints with existing solutions",
+    "competitors, their features & pricing",
+    "market size & demand signals",
+]
+
+_PLAN_SYSTEM = (
+    "You are a lead research strategist. Given a product idea, split the research into "
+    "distinct, non-overlapping angles that separate junior researchers could each own "
+    "(e.g. user pain points, competitors & pricing, market size & demand). "
+    "Reply with ONE angle per line, at most {k} lines, no numbering and no extra prose."
+)
+
+
+def _emit(on_event: Callable | None, type_: str, data: dict) -> None:
+    if on_event:
+        try:
+            on_event(type_, data)
+        except Exception:
+            pass
+
+
+def plan_subtopics(idea: str, *, k: int | None = None) -> list[str]:
+    """Decompose the idea into <=k distinct research angles via one LLM call.
+
+    Falls back to a fixed 3-angle decomposition on any failure / junk output. The result
+    is de-duped and capped to k so the fan-out never exceeds the concurrency budget; a
+    model returning more than k angles is a deliberate, capped cut (not silent truncation).
+    """
+    s = get_settings()
+    k = k or s.max_concurrent_researchers
+    try:
+        acquire_llm()                                     # throttle under the free RPM cap
+        resp = get_chat_model().invoke([
+            SystemMessage(_PLAN_SYSTEM.format(k=k)),
+            HumanMessage(f"Product idea: {idea}"),
+        ])
+        text = resp.content if hasattr(resp, "content") else str(resp)
+        lines = [ln.strip(" -*•\t").strip() for ln in str(text).splitlines()]
+        seen: set[str] = set()
+        out: list[str] = []
+        for ln in lines:
+            if len(ln) < 6:
+                continue
+            key = ln.lower()
+            if key not in seen:
+                seen.add(key)
+                out.append(ln)
+        out = out[:k]
+        return out or _FALLBACK_SUBTOPICS[:k]
+    except Exception:
+        return _FALLBACK_SUBTOPICS[:k]
+
+
+def run_research_fanout(idea: str, on_event: Callable | None = None) -> ResearchReturn:
+    """Plan → parallel sub-researchers → single compression. Returns a typed brief.
+
+    Each unit is an isolated `gather_evidence(idea, focus=topic)` run, executed in parallel
+    via a ThreadPoolExecutor (sync analog of ODR's asyncio.gather), capped at
+    `max_concurrent_researchers`. A per-unit failure degrades to `[]` and never kills the
+    run; compression then dedupes/ranks over the union (cross-unit duplicates collapse).
+    """
+    s = get_settings()
+    units = plan_subtopics(idea)
+    _emit(on_event, "research_plan", {"subtopics": units})
+
+    def _unit(topic: str) -> list[Evidence]:
+        _emit(on_event, "research_unit_start", {"focus": topic})
+        try:
+            ev = gather_evidence(idea, focus=topic)
+        except Exception as e:  # degrade this unit, keep the fan-out alive
+            _emit(on_event, "error",
+                  {"agent": "research_unit", "focus": topic, "error": str(e)[:200]})
+            ev = []
+        _emit(on_event, "research_unit_end", {"focus": topic, "evidence": len(ev)})
+        return ev
+
+    merged: list[Evidence] = []
+    with ThreadPoolExecutor(max_workers=max(1, s.max_concurrent_researchers)) as pool:
+        for ev in pool.map(_unit, units):
+            merged.extend(ev)
+
+    # Empty-merge guard: if every unit came back empty (e.g. all 429'd), retry once on the
+    # single-unit path; if STILL empty, return empty and let the orchestrator's no-evidence
+    # guard degrade to the fixture brief — never a schema-valid-but-hollow PRD.
+    if not merged:
+        _emit(on_event, "error",
+              {"agent": "research", "error": "fan-out produced no evidence; retrying single-unit"})
+        try:
+            merged = gather_evidence(idea)
+        except Exception as e:
+            _emit(on_event, "error", {"agent": "research", "error": str(e)[:200]})
+        if not merged:
+            _emit(on_event, "error",
+                  {"agent": "research", "error": "no evidence after single-unit retry"})
+
+    return _compress(idea, merged)

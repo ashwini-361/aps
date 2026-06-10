@@ -72,9 +72,14 @@ pip install -e ".[dev]"          # or: pip install -r requirements.txt
 
 # 2. Keys (free tiers — see docs/TRD.md §Free-tier mapping)
 cp .env.example .env             # fill GEMINI_API_KEY, GITHUB_PAT, TAVILY_API_KEY, ...
+# Provider switch: APS_MODEL_PROVIDER=gemini|nim. The cheap agentic dev default on NIM is
+# nvidia/nvidia-nemotron-nano-9b-v2 — the no-key retrieval tools (HN/arXiv/Wikipedia/PyPI/
+# npm/StackExchange/jobs) return real data with only an LLM key set.
 
 # 3. Run the core vertical from the CLI
 python -m aps.orchestrator.run "Build an AI SaaS for resume screening"
+python scripts/run_research.py "Build an AI SaaS for resume screening"   # research only, typed brief
+python scripts/live_research_smoke.py "..."   # assert the live loop selects >=2 real tools
 
 # 4. Run the API (Person 3 develops against this)
 uvicorn aps.api.main:app --reload
@@ -93,3 +98,10 @@ cd frontend && npm install && npm run dev
 3. Be honest in `docs/MEMO.md`: what's deep, what's stubbed, and why.
 
 > One finished vertical beats ten agents at 40%.
+
+**Status (2026-06-10):** full pipeline wired (52 tools, all 6 agents), 145 tests green. The
+live research tool-loop is validated against a real model (NIM nemotron), and research
+**fan-out** (parallel sub-researchers → one merged brief, behind `APS_RESEARCH_FANOUT`) is
+live. Production scaffolding done (LLM rate-limit, file artifact store). Eval scored live on
+g01: e2e, schema-valid PRD, coverage 1.0, 8/8 competitors/pains with GitHub PAT + Tavily.
+Live state + restore protocol live in `CLAUDE.md` (git-ignored).

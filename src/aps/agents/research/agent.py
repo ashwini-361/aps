@@ -22,6 +22,8 @@ from aps.config.settings import get_chat_model, get_settings
 from aps.state.models import Evidence, ResearchReturn
 from aps.tools.registry import tools_for
 from aps.tools.binding import bind, drain_results
+from aps.infra.retry import with_retry
+from aps.infra.llm import acquire_llm
 
 _SYSTEM = """You are a market-research agent for a startup studio.
 Given a product idea, investigate it using the tools available. Find:
@@ -33,17 +35,36 @@ when you can name a repo, subreddit, or package. Stop when you have enough groun
 evidence to characterize the market. Do not write a report — just gather."""
 
 
-def run_research(idea: str) -> ResearchReturn:
+def gather_evidence(idea: str, *, focus: str | None = None) -> list[Evidence]:
+    """The research tool-loop: bind the scoped tools, let the model select+call them,
+    feed compact results back, loop until done or capped. Returns the raw Evidence the
+    loop captured out-of-band (the model never sees the structured dumps — Req-3).
+
+    `focus` augments the system prompt so a fan-out unit steers toward a distinct angle
+    and source set; the research supervisor passes one focus per parallel sub-researcher.
+    """
     s = get_settings()
     tools = tools_for("retrieval") + tools_for("analysis")  # scoped to THIS agent (<=30)
     model = get_chat_model()
     bound, lc_by_name = bind(model, tools)
 
-    messages = [SystemMessage(_SYSTEM), HumanMessage(f"Product idea: {idea}")]
+    system = _SYSTEM
+    task = f"Product idea: {idea}"
+    if focus:
+        system = (f"{_SYSTEM}\n\nFocus this investigation specifically on: {focus}. "
+                  f"Prefer the tools/sources most likely to surface evidence for that angle.")
+        task = f"Product idea: {idea}\nResearch focus: {focus}"
+    messages = [SystemMessage(system), HumanMessage(task)]
     collected: list[Evidence] = []
 
+    # The LLM call is the only unguarded I/O in the loop (retrieval tools already retry
+    # transport errors via infra.http). Wrap it so a transient error / 429 backs off and
+    # recovers; if it still fails the exception propagates to the supervisor's per-unit guard.
+    invoke = with_retry(attempts=3)(bound.invoke)
+
     for _ in range(s.max_tool_calls_per_agent):           # recursion cap (TRD C2)
-        ai = bound.invoke(messages)
+        acquire_llm()                                     # throttle under the free RPM cap
+        ai = invoke(messages)
         messages.append(ai)
         calls = getattr(ai, "tool_calls", None)
         if not calls:                                     # model is done gathering
@@ -65,7 +86,17 @@ def run_research(idea: str) -> ResearchReturn:
             if result.ok:
                 collected.extend(result.evidence)
 
-    return _compress(idea, collected)
+    return collected
+
+
+def run_research(idea: str) -> ResearchReturn:
+    """Single-unit research: gather evidence, then compress to a typed brief.
+
+    Backward-compatible entrypoint — `scripts/run_research.py` and the single-unit path
+    call this directly. The fan-out supervisor (research/supervisor.py) reuses
+    `gather_evidence` per sub-topic and compresses over the union instead.
+    """
+    return _compress(idea, gather_evidence(idea))
 
 
 def _compress(idea: str, evidence: list[Evidence]) -> ResearchReturn:
