@@ -34,12 +34,15 @@ pip install -e ".[dev]"
 cp .env.example .env        # set NVIDIA_API_KEY (free NIM) or GEMINI_API_KEY (free tier)
                             # optional, richer competitors/pains: APS_GITHUB_PAT + TAVILY_API_KEY
 python scripts/demo_run.py "your idea here"     # full vertical on any idea, live
-pytest tests/unit tests/integration -q          # 146 green, offline/hermetic (no keys needed)
+pytest tests/unit tests/integration -q          # 150 green, offline/hermetic (no keys needed)
 python scripts/eval_g01_live.py                 # scored gold-g01 run -> tests/evals/report.md
 ```
 Provider is one switch (`APS_MODEL_PROVIDER=nim|gemini`). With only an LLM key, the no-key
-retrieval tools (HN/arXiv/Wikipedia/PyPI/npm/StackExchange/jobs) still return real data; with
-no keys at all the run degrades to a fixture brief and still completes end-to-end.
+retrieval tools (HN/arXiv/Wikipedia/PyPI/npm/StackExchange/jobs) still return real data.
+**With no keys at all**, a deterministic **keyless research path** (`agents/research/keyless.py`)
+calls the no-key tools directly on the idea and compresses real evidence into the brief — so a
+judge with zero credentials still gets a genuine, grounded package (verified live: ~19 evidence,
+coherent end-to-end), not a fixture. An *invalid* key still fails fast (preflight).
 
 ## What I cut (on purpose)
 - Architecture/Execution/Presentation are **thin-but-real** deterministic pipelines, not

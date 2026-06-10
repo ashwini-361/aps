@@ -16,6 +16,7 @@ run on Day 1; the deterministic downstream agents always run for real.
 from __future__ import annotations
 
 import os
+import sys
 
 from langgraph.graph import StateGraph, START, END
 
@@ -29,6 +30,10 @@ USE_STUBS = os.getenv("APS_USE_STUBS", "false").lower() == "true"
 FANOUT = os.getenv("APS_RESEARCH_FANOUT", "true").lower() == "true"
 # Fail fast on an invalid (present-but-broken) LLM key instead of degrading silently.
 PREFLIGHT = os.getenv("APS_PREFLIGHT", "true").lower() == "true"
+# Phase C: when there's no LLM key, try a deterministic keyless research path (real no-key
+# tools) before the labeled stub. Off under pytest so the suite stays hermetic (no live calls).
+KEYLESS = (os.getenv("APS_KEYLESS_FALLBACK", "true").lower() == "true"
+           and "pytest" not in sys.modules)
 
 
 # --------------------------------------------------------------------------- #
@@ -170,9 +175,24 @@ def _research(idea: str, bus: EventBus, run_id: str):
         if not research.evidence and not research.pain_points:
             raise RuntimeError("research produced no evidence")
         return research
-    except Exception as e:  # no key / dep / empty — degrade to fixture, keep the run alive
-        _emit(bus, run_id, "error",
-              {"agent": "research", "error": str(e)[:200], "fallback": "stub"})
+    except Exception as e:  # no key / dep / empty
+        _emit(bus, run_id, "error", {"agent": "research", "error": str(e)[:200]})
+        # Phase C: try a deterministic keyless research path (real no-key tools) before the
+        # stub — turns "no LLM key" into a genuine grounded brief instead of a fixture.
+        if KEYLESS:
+            try:
+                from aps.agents.research.keyless import keyless_research
+                kl = keyless_research(idea)
+                if kl.evidence:
+                    _emit(bus, run_id, "research_keyless",
+                          {"evidence": len(kl.evidence),
+                           "note": "no LLM key — deterministic no-key retrieval"})
+                    return kl
+            except Exception as e2:
+                _emit(bus, run_id, "error",
+                      {"agent": "research", "error": f"keyless: {str(e2)[:180]}"})
+        # last resort: the labeled stub (run is marked DEGRADED upstream)
+        _emit(bus, run_id, "error", {"agent": "research", "fallback": "stub"})
         return stub_research(idea)
 
 

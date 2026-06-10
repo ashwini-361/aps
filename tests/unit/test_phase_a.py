@@ -40,3 +40,26 @@ def test_api_contract_pluralization_has_no_double_s():
     assert "/classes" in paths and "/categories" in paths
     assert not any(p.endswith("ss") for p in paths)
     assert doc["paths"]["/classes"]["get"]["operationId"] == "listClasses"
+
+
+def test_keyless_research_returns_real_evidence_not_stub(monkeypatch):
+    # Phase C: with no LLM key, the no-key tools are called directly and compressed into a
+    # REAL ResearchReturn (degraded=False) — not the labeled stub. Tools are monkeypatched
+    # so the unit test stays offline/hermetic.
+    import importlib
+    from aps.agents.research import keyless
+    from aps.state.models import ToolResult, Evidence
+
+    def fake_run(**kwargs):
+        return ToolResult(ok=True, evidence=[Evidence(
+            source="hackernews", url="https://news.ycombinator.com/item?id=1",
+            title="habit tracker friction",
+            snippet="people say existing habit trackers are broken and hard to stick with")])
+
+    for mod_path, _extra in keyless._KEYLESS_TOOLS:
+        monkeypatch.setattr(importlib.import_module(mod_path).TOOL, "run", fake_run)
+
+    r = keyless.keyless_research("a privacy-first habit tracker")
+    assert r.idea == "a privacy-first habit tracker"
+    assert r.degraded is False     # genuine evidence, not the stub fallback
+    assert r.evidence              # compressed from the no-key tools' output
