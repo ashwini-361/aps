@@ -1,9 +1,14 @@
 """extract_pain_points — mine user complaints/frustrations from evidence.
 
-Scans evidence text for pain cues, emits typed PainPoint objects with a severity and
-the source Evidence attached. Deterministic lexicon pass — no LLM, no network.
+Finds the actual *complaint sentence* in each evidence item (a sentence carrying a pain cue
+AND not dominated by page-chrome), emits typed PainPoint objects with severity + source.
+A deterministic noise filter rejects nav/CTA chrome ("Log in · Get Started · Book a Demo"),
+forum greetings ("Hi …"), and issue-template scaffolding ("Documentation Request", "Steps to
+reproduce") so they can't become the PRD's headline feature. No LLM, no network.
 """
 from __future__ import annotations
+
+import re
 
 from pydantic import BaseModel, Field
 
@@ -16,6 +21,65 @@ _HIGH = ("unusable", "broken", "crash", "terrible", "awful", "hate", "waste",
 _MED = ("annoying", "slow", "confusing", "missing", "lacks", "lack of", "wish",
         "frustrat", "difficult", "painful", "pain point", "cumbersome", "tedious",
         "can't", "cannot", "doesn't work", "no way to", "hard to")
+_CUES = _HIGH + _MED
+
+_SENT = re.compile(r"[.!?\n]+")
+# unambiguous marketing CTAs (rarely part of a genuine complaint sentence)
+_CTA = ("book a demo", "get a demo", "request a demo", "schedule a demo", "watch demo",
+        "get started", "start free", "start for free", "start your free", "free trial",
+        "try for free", "contact sales", "view pricing", "see pricing", "add to cart",
+        "sign up free", "learn more", "request access", "join the waitlist")
+# forum / conversational openers and issue-template scaffolding that pollute the pain text.
+# These are SPECIFIC multi-word phrases (safe to substring-match near the start) — generic
+# single words like "description" are intentionally NOT here (they appear in real complaints).
+_GREETING = {"hi", "hey", "hello", "dear", "greetings", "hiya", "yo"}
+_NOISE_PREFIX = (
+    "i was looking", "i noticed", "i am trying", "i'm trying", "just wanted", "thanks for",
+    "thank you", "documentation request", "feature request", "bug report", "describe the bug",
+    "steps to reproduce", "expected behavior", "actual behavior", "is your feature request",
+    "describe the solution", "describe alternatives", "additional context",
+    "acceptance criteria", "read more",
+)
+
+
+def _strip_lead(text: str) -> str:
+    return re.sub(r"^[^\w]+", "", text or "").strip()
+
+
+def _looks_like_noise(sentence: str) -> bool:
+    """True if a candidate sentence is page-chrome / greeting / issue-template scaffolding
+    rather than a genuine complaint — even if it happens to contain a pain cue."""
+    s = _strip_lead(sentence)
+    low = s.lower()
+    if len(low) < 8:
+        return True
+    words = low.split()
+    if words and words[0].strip(",.!:;") in _GREETING:
+        return True
+    if any(p in low[:60] for p in _NOISE_PREFIX):    # template/opener near the start (after a title)
+        return True
+    if sum(1 for c in _CTA if c in low) >= 2:                 # jammed nav CTAs
+        return True
+    if len(re.findall(r"[A-Z][a-z]+", s)) >= 4 and s.count(" ") <= len(s) / 12:  # CamelCase chrome
+        return True
+    return False
+
+
+def _pick_pain(text: str) -> tuple[str, Severity] | None:
+    """The first genuine complaint sentence (cue-bearing, not noise) + its severity."""
+    for seg in _SENT.split(text or ""):
+        s = seg.strip()
+        if not (8 <= len(s) <= 220):
+            continue
+        low = s.lower()
+        sev = (Severity.HIGH if any(c in low for c in _HIGH)
+               else Severity.MED if any(c in low for c in _MED) else None)
+        if sev is None or _looks_like_noise(s):
+            continue
+        cleaned = clean_label(s)
+        if cleaned:
+            return cleaned, sev
+    return None
 
 
 class Args(BaseModel):
@@ -38,18 +102,12 @@ class ExtractPainPoints(BaseTool):
         points: list[PainPoint] = []
         seen: set[str] = set()
         for e in ev:
-            text = evidence_text(e)
-            low = text.lower()
-            sev = None
-            if any(c in low for c in _HIGH):
-                sev = Severity.HIGH
-            elif any(c in low for c in _MED):
-                sev = Severity.MED
-            if sev is None:
+            picked = _pick_pain(evidence_text(e))   # complaint sentence, noise rejected
+            if picked is None:
                 continue
-            summary = clean_label(e.snippet or e.title or "")
+            summary, sev = picked
             key = summary.lower()[:60]
-            if not summary or key in seen:
+            if key in seen:
                 continue
             seen.add(key)
             points.append(PainPoint(text=summary, severity=sev, source_evidence=[e]))

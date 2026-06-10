@@ -1,0 +1,66 @@
+"""Pain noise filter — the contributor's exact polluted snippets must NOT become pains.
+
+Closes finding (a): nav/CTA chrome, greetings, and issue-template scaffolding were ending up
+as the PRD's headline 'Must' feature on noisy ideas (PR-review/security idea).
+"""
+from __future__ import annotations
+
+from aps.state.models import Evidence
+from aps.tools.analysis.extract_pain_points import TOOL, _pick_pain, _looks_like_noise
+
+
+# the exact junk the contributor reported (each contains a cue further in, so it slipped through)
+_NOISE = [
+    "Log inGet StartedBook a Demo. Honestly the whole thing is broken.",
+    "📚 Documentation Request Description I noticed that some features are missing here.",
+    "Hi Claude autonomous plugin maintainer, I was looking but it doesn't work for me.",
+]
+_REAL = [
+    "The resume parser is broken and keeps dropping valid PDFs.",
+    "Candidate ranking is slow and confusing, I can't trust it.",
+]
+
+
+def test_noise_sentences_are_rejected():
+    for snippet in _NOISE:
+        # the leading chrome sentence is flagged; the whole item yields no clean pain
+        ev = Evidence(source="web", url="https://x.com/a", title="", snippet=snippet)
+        out = TOOL.run(evidence=[ev.model_dump()])
+        for p in out.payload:
+            # whatever (if anything) is extracted must NOT be the nav/greeting/template chrome
+            low = p.text.lower()
+            assert not low.startswith(("log in", "documentation request", "hi ", "📚"))
+            assert "book a demo" not in low and "get started" not in low
+
+
+def test_pure_chrome_yields_no_pain():
+    ev = Evidence(source="web", url="https://x.com/a", title="Home",
+                  snippet="Log in · Get Started · Book a Demo · View Pricing · Contact Sales")
+    assert TOOL.run(evidence=[ev.model_dump()]).payload == []
+
+
+def test_real_complaints_still_extracted():
+    evs = [Evidence(source="reddit", url=f"https://reddit.com/{i}", title="rant", snippet=s)
+           for i, s in enumerate(_REAL)]
+    pains = TOOL.run(evidence=[e.model_dump() for e in evs]).payload
+    assert len(pains) == 2
+    assert any(p.severity.value == "high" for p in pains)
+    assert all(not _looks_like_noise(p.text) for p in pains)
+
+
+def test_complaint_after_chrome_extracts_the_complaint_not_chrome():
+    # a real complaint sentence AFTER nav chrome → the complaint is what's kept
+    snippet = ("Home Features Pricing Login. The export feature is completely broken and "
+               "I waste hours every week.")
+    ev = Evidence(source="web", url="https://acme.io/x", title="", snippet=snippet)
+    pains = TOOL.run(evidence=[ev.model_dump()]).payload
+    assert pains and "export" in pains[0].text.lower()
+    assert "pricing" not in pains[0].text.lower()
+
+
+def test_helper_classifies_examples():
+    assert _looks_like_noise("Hi there, just wondering about this")
+    assert _looks_like_noise("Documentation Request: add more")
+    assert _looks_like_noise("Get Started Book a Demo today")
+    assert not _looks_like_noise("the dashboard is painfully slow to load")
+    assert _pick_pain("The app is broken and crashes constantly.")[1].value == "high"

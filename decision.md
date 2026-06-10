@@ -472,6 +472,25 @@ portable context.
 zero risk to the single-provider path and the existing suite. All opt-in behind
 `APS_PROVIDER_CHAIN`.
 
+## D30 — Pain extraction: pick the complaint sentence, reject chrome (I own this, not Ashwini)
+
+**Context:** the contributor's review showed polluted PRD features on noisy ideas (a navbar as
+the headline "Must" feature). The owner chose for me to take the `extract_pain_points` fix
+(piece (a)) directly rather than wait for a parallel effort.
+
+**Decision:** rewrote `extract_pain_points` to extract the first genuine **complaint sentence**
+(cue-bearing AND not noise) instead of the snippet's leading text, with `_looks_like_noise`
+rejecting: greetings ("Hi …"), conversational/issue-template openers ("Documentation Request",
+"Steps to reproduce", "I noticed …" within the first ~60 chars), ≥2 jammed marketing CTAs
+("Get Started", "Book a Demo"), and CamelCase page-chrome. Generic single words ("description")
+are deliberately NOT denylisted (they occur in real complaints).
+
+**Why it's better:** the real complaint *after* the chrome still becomes the pain (we extract
+the right sentence, not just reject the item), so we fix the pollution without dropping signal.
+Verified end-to-end by `test_noisy_idea_quality` (the contributor's exact noise → a clean PRD)
+plus unit tests on the reported strings. With this + the competitor denylist (D28), the
+"complete vs credible" gap the contributor flagged is closed.
+
 ## What did NOT change (guardrails honored)
 
 - `src/aps/state/models.py` — frozen contract, untouched through every round.
