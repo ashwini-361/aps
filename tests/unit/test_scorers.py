@@ -51,6 +51,17 @@ def test_evidence_coverage_in_unit_range():
     assert 0.0 <= cov <= 1.0
 
 
+def test_prd_feature_count_and_floor():
+    from aps.state.models import PRD, Feature
+    prd = PRD(idea="x", requirements=["r"],
+              features=[Feature(title=f"f{i}", description="d") for i in range(3)])
+    assert scorers.prd_feature_count(prd) == 3
+    assert scorers.meets_feature_floor(prd) is True
+    assert scorers.meets_feature_floor(PRD(idea="x")) is False
+    # works on a plain dict too (artifact-store JSON)
+    assert scorers.prd_feature_count(prd.model_dump()) == 3
+
+
 def test_evidence_coverage_detects_overlap():
     from aps.state.models import PRD, Feature
     prd = PRD(idea="x",
