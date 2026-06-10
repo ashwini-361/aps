@@ -240,5 +240,9 @@ one cohesive PR each, sequentially merged:
 - [x] Autonomous Debate / Risk agent (T2.3) — `src/aps/debate/`: a skeptic builds the case
   AGAINST; `run_debate` weighs it vs the build case + Startup Score → Build/Pivot/Don't
   verdict. `GET /runs/{id}/debate[?format=md]`; demo prints the verdict. ← *this PR*
-- [ ] GitHub Launch Mode (T2.4) · Explain-Why (T2.5)
+- [x] GitHub Launch Mode (T2.4) — `src/aps/launch/`: **real** GitHub REST API creates a repo
+  + README + milestones + issues from the execution package; no-token → safe preview (no
+  network). `POST /runs/{id}/launch/github`; `scripts/live_github_launch_smoke.py` for the
+  real run. ← *this PR*
+- [ ] Explain-Why (T2.5)
 - **Invariant kept:** JSON-native pipeline, frozen `state/models.py`, 52-tool count, 201 tests.

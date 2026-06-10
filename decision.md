@@ -354,6 +354,29 @@ Build/Pivot/Don't verdict.
 count impact, and stays reproducible. (Streaming the debate as a live timeline agent is a
 follow-up once the frontend lands.)
 
+## D24 — GitHub Launch is a REAL action, preview-by-default, not a tool
+
+**Context (remaining.md T2.4):** the tangible "✓ GitHub Repository Generated" moment.
+
+**Decisions:**
+1. **Genuinely real infrastructure** (per the explicit instruction): `launch_github` makes
+   live GitHub REST API calls (`POST /user/repos`, `PUT contents/README.md`, `POST
+   /milestones`, `POST /issues`) via `infra.http` (retry + rate-limit). With a `repo`-scoped
+   PAT it **actually creates** the repo, README, milestones and issues and returns live URLs.
+   Mocking exists **only in tests**; the production path is real (verified end-to-end via
+   `scripts/live_github_launch_smoke.py`).
+2. **Preview-by-default safety.** No token (or `dry_run=true`) → a clearly-labeled preview
+   that makes **zero** network calls — so a demo/CI never creates a repo by accident. The
+   demo prints the preview; the real action is an explicit `POST /runs/{id}/launch/github`.
+3. **Plan vs action split.** `build_launch_plan` is pure/deterministic (repo name, README,
+   issues, milestones); `launch_github` is the side-effecting half — so the plan is unit-
+   testable offline and the action is isolated.
+4. **An action, not a research tool** → not in the registry, not counted in the 52, not in
+   `StudioState` (consistent with score/debate, D21/D23).
+
+**Why:** delivers the un-fakeable "it took a real action" wow factor while staying safe to
+run keyless and honest about the 52-tool count.
+
 ## What did NOT change (guardrails honored)
 
 - `src/aps/state/models.py` — frozen contract, untouched through every round.
