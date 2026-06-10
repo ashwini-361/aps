@@ -433,6 +433,25 @@ is just setting a key.
 **Why:** directly delivers "one run does more / save quota" — three free tiers behave as one
 fast, resilient pool — while staying deterministic and fully offline-testable.
 
+## D28 — Artifact-quality: competitor denylist for directories/social (not data-model)
+
+**Context:** a contributor's quality review found noisy outputs on noisy ideas — polluted PRD
+features (Ashwini owns that, via an `extract_pain_points` noise filter), entity over-splitting,
+and **directories/social sites flagged as competitors** (Dev, LinkedIn, Crozdesk, Automateed).
+
+**Decision (deliberately scoped to avoid collision):**
+- I took **only the competitor fix**: expanded `build_competitor_matrix._DENY_NAMES` to cover
+  social/community/content platforms, review/listing/aggregator sites, and news/category words,
+  so listing/discussion domains stop masquerading as rivals while real products (Zeropath,
+  Greptile, Latio) still surface.
+- I **did not** touch `design_data_model` (entity over-splitting): it's a teammate's heavily-
+  tuned file (idea-first domain nouns + a large stop-word list, with `request` already filtered)
+  AND the splitting is mostly an upstream symptom that Ashwini's pain-filter cleans — editing it
+  would collide with two people's work for little marginal gain.
+
+**Why:** closes the visible "directories shown as competitors" gap on the file I own, with no
+overlap with the in-flight pain-filter or the data-model owner. Deterministic, offline-tested.
+
 ## What did NOT change (guardrails honored)
 
 - `src/aps/state/models.py` — frozen contract, untouched through every round.

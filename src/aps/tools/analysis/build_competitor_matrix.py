@@ -25,11 +25,26 @@ _RESEARCH_HOSTS = (
 # Registrable names that are integrations / dev-or-source platforms / generic category or
 # page words — never a competitor (this is what let Github, Zapier, Productivity slip in).
 _DENY_NAMES = {
+    # integrations / dev / source platforms
     "zapier", "ifttt", "make", "github", "gitlab", "bitbucket", "sourceforge",
     "npmjs", "pypi", "readthedocs", "gist",
+    # generic category / page / chrome words
     "productivity", "tools", "tool", "apps", "app", "software", "platform", "platforms",
     "solutions", "solution", "blog", "docs", "doc", "help", "support", "about", "home",
     "index", "pricing", "features", "download", "downloads", "wiki",
+    # social / community / content platforms — discussion ABOUT products, not products
+    "linkedin", "twitter", "facebook", "instagram", "youtube", "tiktok", "medium",
+    "dev", "hashnode", "substack", "quora", "discord", "slack", "telegram",
+    "indiehackers", "hackernoon", "vimeo", "slideshare", "wordpress", "blogspot", "tumblr",
+    # review / listing / directory / aggregator sites — they RANK products, aren't one
+    "g2", "capterra", "getapp", "trustpilot", "trustradius", "crozdesk", "saashub",
+    "alternativeto", "slant", "softwareadvice", "financesonline", "goodfirms", "clutch",
+    "betalist", "appsumo", "stackshare", "crunchbase", "owler", "similarweb", "builtwith",
+    "automateed", "toolify", "futurepedia", "futuretools", "theresanaiforthat", "aitools",
+    # news / generic category-page words
+    "techcrunch", "forbes", "wired", "venturebeat", "review", "reviews", "compare",
+    "comparison", "best", "top", "alternatives", "list", "category", "directory",
+    "marketplace", "news",
 }
 _FEATURE_CUES = ("support", "integrat", "offer", "feature", "allow", "enable",
                  "provide", "export", "import", "sync", "automat", "dashboard",
