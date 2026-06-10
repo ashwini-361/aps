@@ -336,6 +336,24 @@ Req-1 tool count; every dimension carries a rationale (the seed for Explain-Why,
 
 **Why:** maximum demo payoff (a real architecture picture) with zero pipeline/contract change.
 
+## D23 — Autonomous Debate is deterministic and derived (not an LLM, not stored)
+
+**Context (remaining.md T2.3):** a Risk agent argues against building; a synthesizer issues a
+Build/Pivot/Don't verdict.
+
+**Decisions:**
+- **Deterministic, not an LLM loop** — consistent with the downstream agents (D2): the risk
+  flags and verdict are transparent rules over the real research/PRD + Startup Score, so the
+  opinion is reproducible and defensible (no nondeterministic model take a judge can't re-run).
+- **Derived, on-demand** (like the score, D21): lives in `src/aps/debate/`, exposed at
+  `GET /runs/{id}/debate[?format=md]`, never a registry tool and never stored in `StudioState`.
+- Verdict thresholds combine **Startup Score** (favorability) and **Risk Score** (severity-
+  weighted flags) so the two features reinforce each other in the demo.
+
+**Why:** delivers the "multi-agent reasoning, not a pipeline" moment with zero contract/tool-
+count impact, and stays reproducible. (Streaming the debate as a live timeline agent is a
+follow-up once the frontend lands.)
+
 ## What did NOT change (guardrails honored)
 
 - `src/aps/state/models.py` — frozen contract, untouched through every round.

@@ -79,9 +79,9 @@ Legend — effort: **S** ≤½ day · **M** 1–2 days · **L** 3+ days. Impact:
 - [x] **T2.2 — Architecture Visualizer** · M · ⭐⭐⭐⭐ — ✅ done
   - [x] `render/architecture_mmd.py`: TRD → **Mermaid** system flowchart + ER diagram
   - [x] `?format=mermaid` on the TRD artifact endpoint; demo drops `trd.mermaid.md`
-- [ ] **T2.3 — Autonomous Debate (Risk agent)** · M · ⭐⭐⭐⭐⭐
-  - [ ] New skeptic agent: argues *against* building, grounded in the same evidence (weak market, strong incumbents, high tech risk)
-  - [ ] A verdict synthesizer: Build / Pivot / Don't — with reasons. *Demonstrates real multi-agent behavior, not a pipeline.*
+- [x] **T2.3 — Autonomous Debate (Risk agent)** · M · ⭐⭐⭐⭐⭐ — ✅ done
+  - [x] Skeptic agent (`run_risk`) argues *against*, grounded in the same evidence
+  - [x] Verdict synthesizer (`run_debate`): Build / Pivot / Don't + confidence; `GET /runs/{id}/debate[?format=md]`
 - [ ] **T2.4 — GitHub "Launch Mode"** · M–L · ⭐⭐⭐⭐⭐
   - [ ] New tool `github_create_project`: from `repo_plan` + `backlog`, create a repo, push a README, open issues + milestones (GitHub API; needs a PAT)
   - [ ] Run-complete shows: `✓ GitHub Repository Generated` with a live link — *tangible, un-fakeable*

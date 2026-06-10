@@ -86,6 +86,14 @@ def test_full_run_via_api(client):
     # mermaid is not offered for non-trd artifacts
     assert client.get(f"/runs/{run_id}/artifacts/prd?format=mermaid", headers=HDR).status_code == 404
 
+    # Autonomous Debate (T2.3): verdict + both sides, JSON + Markdown
+    db = client.get(f"/runs/{run_id}/debate", headers=HDR)
+    assert db.status_code == 200
+    dbody = db.json()
+    assert dbody["verdict"] and dbody["build_case"] and dbody["risk_case"]
+    dbmd = client.get(f"/runs/{run_id}/debate?format=md", headers=HDR)
+    assert dbmd.status_code == 200 and "Verdict" in dbmd.text
+
 
 def test_unknown_artifact_and_run(client):
     assert client.get("/runs/does_not_exist", headers=HDR).status_code == 404

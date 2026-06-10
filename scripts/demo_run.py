@@ -79,6 +79,11 @@ def main() -> int:
         for d in sc.dimensions:
             print(f"  {d.name:24} {d.score:>4}/10  ({d.rationale})")
 
+        from aps.debate import run_debate
+        dbt = run_debate(state.research, state.prd)
+        print(f"\nDebate verdict: {dbt.verdict}  (confidence {int(dbt.confidence * 100)}%)")
+        print(f"  FOR : {len(dbt.build_case)} point(s) · AGAINST: {len(dbt.risk_case)} risk(s)")
+
     print(f"\nartifacts saved to: {path}")
 
     ok = state.status.value == "complete" and len(produced) == 5
