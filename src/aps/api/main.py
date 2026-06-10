@@ -25,6 +25,8 @@ from aps.orchestrator.graph import run_sync
 from aps.infra.metrics import setup_metrics
 from aps.infra import artifact_store
 from aps.render import render_artifact
+from aps.render import score_md
+from aps.scoring import score_startup
 
 app = FastAPI(title="Autonomous Product Studio")
 setup_metrics(app)   # mounts /metrics when prometheus_client is installed (no-op otherwise)
@@ -130,3 +132,19 @@ def artifact(run_id: str, name: str,
     if format_ == "md":
         return PlainTextResponse(render_artifact(name, obj), media_type="text/markdown")
     return obj.model_dump() if hasattr(obj, "model_dump") else obj
+
+
+@app.get("/runs/{run_id}/score")
+def score(run_id: str,
+          format_: str | None = Query(default=None, alias="format"),
+          x_aps_key: str | None = Header(default=None)):
+    """Startup Score — a derived 0–10 scorecard computed on demand from the run's research
+    (+ PRD). Not stored, not part of StudioState; ?format=md returns a Markdown scorecard."""
+    _auth(x_aps_key)
+    state = _STATES.get(run_id) or artifact_store.load_state(run_id)
+    if state is None or state.research is None:
+        raise HTTPException(404, "run not finished or has no research")
+    sc = score_startup(state.research, state.prd)
+    if format_ == "md":
+        return PlainTextResponse(score_md.render(sc), media_type="text/markdown")
+    return sc.model_dump()

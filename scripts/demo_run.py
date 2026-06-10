@@ -66,6 +66,14 @@ def main() -> int:
     if ex:
         print(f"execution     : {len(ex.backlog)} backlog items, {len(ex.sprints)} sprints")
     print(f"pitch         : {'yes' if state.pitch else 'no'}")
+
+    if state.research:
+        from aps.scoring import score_startup
+        sc = score_startup(state.research, state.prd)
+        print(f"\nStartup Score : {sc.overall}/10 — {sc.verdict}")
+        for d in sc.dimensions:
+            print(f"  {d.name:24} {d.score:>4}/10  ({d.rationale})")
+
     print(f"\nartifacts saved to: {path}")
 
     ok = state.status.value == "complete" and len(produced) == 5
