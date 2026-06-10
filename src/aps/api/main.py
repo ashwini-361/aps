@@ -51,7 +51,7 @@ def _run_in_background(run_id: str, idea: str) -> None:
     try:
         state = run_sync(idea, bus, run_id=run_id)
         _STATES[run_id] = state
-        _RUNS[run_id]["status"] = RunStatus.COMPLETE.value
+        _RUNS[run_id]["status"] = state.status.value   # complete | degraded | failed (honest)
         _RUNS[run_id]["artifacts"] = [a for a in _ARTIFACTS if getattr(state, a) is not None]
         artifact_store.save_run(run_id, state)   # durable: survives restart, inspectable on disk
     except Exception as e:  # never leave a run hanging

@@ -18,7 +18,15 @@ def main() -> None:
 
     produced = [a for a in ("research", "prd", "trd", "execution", "pitch")
                 if getattr(state, a) is not None]
-    print(f"\n# Run complete - status={state.status.value}", file=sys.stderr)
+    status = state.status.value
+    print(f"\n# Run finished - status={status}", file=sys.stderr)
+    if status == "degraded":
+        print("# [DEGRADED] no live evidence -- ran on the stub fixture. Set an LLM key "
+              "(APS_MODEL_PROVIDER + NVIDIA_API_KEY / GEMINI_API_KEY) for real research.",
+              file=sys.stderr)
+    elif status == "failed":
+        print("# [FAILED] LLM preflight/auth failed -- check the run_failed event "
+              "(likely a wrong/expired key).", file=sys.stderr)
     print(f"# Artifacts: {', '.join(produced)}", file=sys.stderr)
     print(f"# Events: {len(state.events)}", file=sys.stderr)
     if state.trd:

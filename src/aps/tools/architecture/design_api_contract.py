@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult
+from aps.tools.analysis._text import pluralize
 
 _TYPE_MAP = {"uuid": "string", "string": "string", "datetime": "string",
              "int": "integer", "integer": "integer", "bool": "boolean",
@@ -55,11 +56,12 @@ class DesignApiContract(BaseTool):
         for name, spec in entities.items():
             fields = spec.get("fields", {"id": "uuid"})
             schemas[name] = _schema_for(fields)
-            coll = "/" + name.lower() + "s"
+            plural = pluralize(name)                 # 'Reject'->'Rejects', never '/rejectss'
+            coll = "/" + plural.lower()
             item = coll + "/{id}"
             ref = {"$ref": f"#/components/schemas/{name}"}
             paths[coll] = {
-                "get": {"summary": f"List {name}s", "operationId": f"list{name}s",
+                "get": {"summary": f"List {plural}", "operationId": f"list{plural}",
                         "responses": {"200": {"description": "OK",
                             "content": {"application/json": {"schema": {"type": "array", "items": ref}}}}}},
                 "post": {"summary": f"Create {name}", "operationId": f"create{name}",

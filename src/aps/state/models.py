@@ -74,6 +74,7 @@ class ResearchReturn(BaseModel):
     competitors: list[Competitor] = []
     pain_points: list[PainPoint] = []
     evidence: list[Evidence] = []
+    degraded: bool = False  # True when this is the stub fixture (no live research ran)
 
 
 class PRD(BaseModel):
@@ -124,6 +125,7 @@ class RunStatus(str, Enum):
     QUEUED = "queued"
     RUNNING = "running"
     COMPLETE = "complete"
+    DEGRADED = "degraded"   # ran to the end but on the stub fixture (no live evidence)
     FAILED = "failed"
 
 

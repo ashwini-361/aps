@@ -21,11 +21,14 @@ from langgraph.graph import StateGraph, START, END
 
 from aps.state.models import StudioState, RunStatus, Event
 from aps.orchestrator.events import EventBus
+from aps.infra.llm import preflight_check, has_llm_key
 
 USE_STUBS = os.getenv("APS_USE_STUBS", "false").lower() == "true"
 # Research fan-out (Phase 3a): plan sub-topics -> parallel sub-researchers -> merge.
 # Default on; set APS_RESEARCH_FANOUT=false to use the single-unit research path.
 FANOUT = os.getenv("APS_RESEARCH_FANOUT", "true").lower() == "true"
+# Fail fast on an invalid (present-but-broken) LLM key instead of degrading silently.
+PREFLIGHT = os.getenv("APS_PREFLIGHT", "true").lower() == "true"
 
 
 # --------------------------------------------------------------------------- #
@@ -119,13 +122,30 @@ def build_graph(bus: EventBus, run_id: str):
 
 
 def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli") -> StudioState:
+    _emit(bus, run_id, "run_start", {"idea": idea})
+
+    # A2: fail fast on an invalid (present-but-broken) key rather than running all five agents
+    # on a silent stub fallback. A genuinely keyless run is allowed through — it degrades
+    # loudly (A1). Skipped when stubs are forced; the preflight makes no network call without
+    # a key, so the offline suite stays hermetic.
+    if not USE_STUBS and PREFLIGHT and has_llm_key():
+        ok, err = preflight_check()
+        if not ok:
+            _emit(bus, run_id, "run_failed", {"error": f"LLM preflight failed: {err}"})
+            failed = StudioState(idea=idea, status=RunStatus.FAILED)
+            failed.events = bus.history(run_id)
+            return failed
+
     app = build_graph(bus, run_id)
     state = StudioState(idea=idea, status=RunStatus.RUNNING)
-    _emit(bus, run_id, "run_start", {"idea": idea})
     out = app.invoke(state)
     final = StudioState(**out) if isinstance(out, dict) else out
-    final.status = RunStatus.COMPLETE
-    _emit(bus, run_id, "run_complete", {"status": "complete"})
+
+    # A1: a run that fell back to the stub fixture is DEGRADED, not COMPLETE — never let a
+    # fixture-backed run masquerade as real, idea-specific output.
+    degraded = bool(final.research and final.research.degraded)
+    final.status = RunStatus.DEGRADED if degraded else RunStatus.COMPLETE
+    _emit(bus, run_id, "run_complete", {"status": final.status.value, "degraded": degraded})
     final.events = bus.history(run_id)   # carry the full trace for CLI/no-loop consumers
     return final
 
