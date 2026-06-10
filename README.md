@@ -6,7 +6,7 @@
 
 *An organization of AI subagents — CEO → Research → Product → Architecture → Execution → Presentation — that turns* `"Build an AI SaaS for resume screening"` *into market research, a cited PRD, a real OpenAPI spec, a sprint plan, and an investor pitch. The output is **not code** — it's the execution package a founder would pay an agency for.*
 
-![tests](https://img.shields.io/badge/tests-244%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-319%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![stack](https://img.shields.io/badge/stack-LangGraph%20·%20FastAPI%20·%20Pydantic-555)
 ![tools](https://img.shields.io/badge/model--driven%20tools-52-orange)
@@ -202,7 +202,7 @@ uvicorn aps.api.main:app --reload
 #   GET /runs/{id}/artifacts/{name}[?format=md] · GET /metrics
 
 # 5. Tests (offline, hermetic — no keys, no network)
-pytest            # 244 passing, 1 live test skipped without a key
+pytest            # 319 passing, 1 live test skipped without a key
 ```
 
 ---
@@ -281,9 +281,11 @@ A fixture-backed run is **never** reported `complete`; fixture evidence is `[fix
 
 ## Status (2026-06-11)
 
-Full pipeline wired — **52 tools, all 6 agents, real LangGraph orchestrator, FastAPI backend with SSE + on-demand Markdown**, **plus the reasoning/action layer** (Startup Score · Autonomous Debate · Explain-Why · Architecture diagrams · real GitHub Launch). **244 tests green** (offline/hermetic; 1 live test skipped without a key), whole tree `ruff`-clean. The live research tool-loop is verified against a real model (NIM nemotron); research **fan-out** (parallel sub-researchers → one merged brief) is live; Gemini's default path is schema-guarded (binds retrieval-only) with a key-gated live test. Eval scored live on `g01` (e2e ✅, schema-valid PRD ✅, coverage 1.0); the 8-idea gold set runs offline in CI. A coherent demo run is committed at `docs/demo_state.json`.
+Full pipeline wired — **52 tools, all 6 agents, real LangGraph orchestrator, FastAPI backend with SSE + on-demand Markdown**, **plus the reasoning/action layer** (Startup Score · Autonomous Debate · Explain-Why · Architecture diagrams · real GitHub Launch). **319 tests green** (offline/hermetic; 1 live test skipped without a key), whole tree `ruff`-clean. The live research tool-loop is verified against a real model (NIM nemotron); research **fan-out** (parallel sub-researchers → one merged brief) is live; Gemini's default path is schema-guarded (binds retrieval-only) with a key-gated live test. Eval scored live on `g01` (e2e ✅, schema-valid PRD ✅, coverage 1.0); the 8-idea gold set runs offline in CI. A coherent demo run is committed at `docs/demo_state.json`.
 
-**Every backend differentiator is done.** Only the **React `frontend/`** remains (the deliberately-deferred area) — and the backend already exposes everything it needs: SSE events, persisted run state, and the `/score` · `/debate` · `/explain` · `/launch` · `?format=mermaid` endpoints. The win-roadmap and progress live in [`remaining.md`](remaining.md).
+**Output stays credible on noisy ideas:** a deterministic noise filter keeps page-chrome ("Log in · Get Started · Book a Demo"), greetings, and issue-template scaffolding out of the pains/features, and a denylist stops directories/social (LinkedIn, G2, Crozdesk) from posing as competitors — so the headline feature is a real pain, not a navbar.
+
+**Every backend differentiator is done.** Only the **React `frontend/`** remains (the deliberately-deferred area) — and the backend already exposes everything it needs: SSE events, persisted run state, and the `/score` · `/debate` · `/explain` · `/launch` · `?format=mermaid` endpoints. Full hand-off: [`HANDOFF.md`](HANDOFF.md); win-roadmap: [`remaining.md`](remaining.md).
 
 ---
 
@@ -300,7 +302,7 @@ Full pipeline wired — **52 tools, all 6 agents, real LangGraph orchestrator, F
 | `src/aps/scoring/` · `debate/` · `explain/` · `launch/` | the reasoning/action layer (Startup Score · Debate · Explain-Why · real GitHub Launch) — derived, not tools |
 | `src/aps/infra/` | http · retry · metrics · rate_limiter · llm rate-limit · artifact_store · logging |
 | `src/aps/api/` | FastAPI surface (runs · SSE · artifacts · `?format=md\|mermaid` · `/score` · `/debate` · `/explain` · `/launch` · `/metrics`) |
-| `tests/` | 244 unit + integration + eval tests; gold set + scorers |
+| `tests/` | 319 unit + integration + eval tests; gold set + scorers |
 | `docs/` | PRD · TRD · HLD · ADRs · EVALUATION · API_CONTRACT · MEMO · plan · PRODUCTION_PLAN |
 | `frontend/` | React UI (deferred) |
 
