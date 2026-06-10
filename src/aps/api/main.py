@@ -27,7 +27,9 @@ from aps.infra import artifact_store
 from aps.render import render_artifact
 from aps.render import score_md
 from aps.render import architecture_mmd
+from aps.render import debate_md
 from aps.scoring import score_startup
+from aps.debate import run_debate
 
 app = FastAPI(title="Autonomous Product Studio")
 setup_metrics(app)   # mounts /metrics when prometheus_client is installed (no-op otherwise)
@@ -156,3 +158,19 @@ def score(run_id: str,
     if format_ == "md":
         return PlainTextResponse(score_md.render(sc), media_type="text/markdown")
     return sc.model_dump()
+
+
+@app.get("/runs/{run_id}/debate")
+def debate(run_id: str,
+           format_: str | None = Query(default=None, alias="format"),
+           x_aps_key: str | None = Header(default=None)):
+    """Autonomous Debate — the studio argues build-vs-don't and returns a verdict. Derived,
+    computed on demand from the run's research/PRD; ?format=md returns the debate transcript."""
+    _auth(x_aps_key)
+    state = _STATES.get(run_id) or artifact_store.load_state(run_id)
+    if state is None or state.research is None:
+        raise HTTPException(404, "run not finished or has no research")
+    d = run_debate(state.research, state.prd)
+    if format_ == "md":
+        return PlainTextResponse(debate_md.render(d), media_type="text/markdown")
+    return d.model_dump()

@@ -237,5 +237,8 @@ one cohesive PR each, sequentially merged:
   to a scorecard; printed by `demo_run.py`. ← *this PR*
 - [x] Architecture-diagram Mermaid renderer (T2.2) — TRD → system flowchart + ER diagram;
   `GET /runs/{id}/artifacts/trd?format=mermaid`; demo drops `trd.mermaid.md`. ← *this PR*
-- [ ] Autonomous Debate / Risk agent (T2.3) · GitHub Launch Mode (T2.4) · Explain-Why (T2.5)
+- [x] Autonomous Debate / Risk agent (T2.3) — `src/aps/debate/`: a skeptic builds the case
+  AGAINST; `run_debate` weighs it vs the build case + Startup Score → Build/Pivot/Don't
+  verdict. `GET /runs/{id}/debate[?format=md]`; demo prints the verdict. ← *this PR*
+- [ ] GitHub Launch Mode (T2.4) · Explain-Why (T2.5)
 - **Invariant kept:** JSON-native pipeline, frozen `state/models.py`, 52-tool count, 201 tests.
