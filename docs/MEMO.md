@@ -20,13 +20,26 @@ Full vertical `Idea → Research(fan-out) → Product → Architecture → Execu
 | **E4 evidence coverage** (PRD features overlapping a cited source) | **1.0** |
 | **E3 source diversity** (distinct evidence sources) | **7** |
 | **E1 selection validity** (emitted tool names that are real, registered tools) | **1.0** (binding only exposes registered tools) |
-| Evidence gathered (merged, deduped) | **75** (min 5 required ✅) |
+| Evidence gathered (merged, deduped) | **60–75** (varies per live run; min 5 ✅) |
 | Competitors / pain points extracted | **8 / 8** (with Tavily + GitHub PAT; 1/1 on NVIDIA-only) |
-| Tool calls / distinct tools across the run | **63 / 41** |
+| Tool calls / distinct tools across the run | **~60 / 41** (varies per live run) |
 | Research fan-out | 3 parallel sub-researchers, one merged brief |
 
 Reproduce: `python scripts/eval_g01_live.py` (live, one idea); the full 8-idea gold set runs
 offline/deterministic in CI via `tests/integration/test_eval_runner.py`.
+
+## Reproduce (judge, free keys)
+```bash
+pip install -e ".[dev]"
+cp .env.example .env        # set NVIDIA_API_KEY (free NIM) or GEMINI_API_KEY (free tier)
+                            # optional, richer competitors/pains: APS_GITHUB_PAT + TAVILY_API_KEY
+python scripts/demo_run.py "your idea here"     # full vertical on any idea, live
+pytest tests/unit tests/integration -q          # 146 green, offline/hermetic (no keys needed)
+python scripts/eval_g01_live.py                 # scored gold-g01 run -> tests/evals/report.md
+```
+Provider is one switch (`APS_MODEL_PROVIDER=nim|gemini`). With only an LLM key, the no-key
+retrieval tools (HN/arXiv/Wikipedia/PyPI/npm/StackExchange/jobs) still return real data; with
+no keys at all the run degrades to a fixture brief and still completes end-to-end.
 
 ## What I cut (on purpose)
 - Architecture/Execution/Presentation are **thin-but-real** deterministic pipelines, not
