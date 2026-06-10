@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from aps.config.settings import (
-    nvidia_key, gemini_key, resolved_provider, get_chat_model, describe_runtime,
+    nvidia_key, resolved_provider, get_chat_model, describe_runtime,
 )
 from aps.infra.llm import has_llm_key, key_mismatch
 from aps.agents.research.stub import stub_research
