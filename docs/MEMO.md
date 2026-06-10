@@ -1,12 +1,30 @@
 # MEMO.md — what we built and the decisions we'd defend
 
-> Fill with real numbers from tests/evals/report.md before the demo.
+> Numbers below are from a live run (NIM `nemotron-nano-9b-v2`), gold idea **g01**
+> ("Build an AI SaaS for resume screening"). Full report: `tests/evals/report.md`.
 
 ## What I built
 - A real **Research → PRD** vertical: live retrieval (GitHub/HN/Reddit/...), model-driven
   tool selection, compression to a cited brief, typed handoff into a schema-valid PRD.
 - A **52-tool registry scoped per subagent**; no agent's model sees more than ~20.
 - Production scaffolding: LangGraph, FastAPI+SSE, Pydantic, Structlog, Tenacity, Prometheus, Pytest.
+
+## Eval results (live g01, NIM nemotron-nano)
+Full vertical `Idea → Research(fan-out) → Product → Architecture → Execution → Presentation`:
+
+| Metric | Result |
+|---|---|
+| **E7 end-to-end** (all 5 artifacts produced) | ✅ |
+| **E6 PRD schema-valid** (validates + has idea/features/requirements) | ✅ |
+| **E4 evidence coverage** (PRD features overlapping a cited source) | **1.0** |
+| **E3 source diversity** (distinct evidence sources) | **7** |
+| **E1 selection validity** (emitted tool names that are real, registered tools) | **1.0** (binding only exposes registered tools) |
+| Evidence gathered (merged, deduped) | **60** (min 5 required ✅) |
+| Tool calls / distinct tools across the run | **56 / 39** |
+| Research fan-out | 3 parallel sub-researchers, one merged brief |
+
+Reproduce: `python scripts/eval_g01_live.py` (live, one idea); the full 8-idea gold set runs
+offline/deterministic in CI via `tests/integration/test_eval_runner.py`.
 
 ## What I cut (on purpose)
 - Architecture/Execution/Presentation agents are **thin-but-real** (Architecture emits

@@ -22,6 +22,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from aps.config.settings import get_chat_model, get_settings
 from aps.state.models import Evidence, ResearchReturn
 from aps.agents.research.agent import gather_evidence, _compress
+from aps.infra.llm import acquire_llm
 
 # Default decomposition when planning fails — exactly 3 angles to match the concurrency
 # cap (max_concurrent_researchers), so no load-bearing angle (e.g. market size) is
@@ -58,6 +59,7 @@ def plan_subtopics(idea: str, *, k: int | None = None) -> list[str]:
     s = get_settings()
     k = k or s.max_concurrent_researchers
     try:
+        acquire_llm()                                     # throttle under the free RPM cap
         resp = get_chat_model().invoke([
             SystemMessage(_PLAN_SYSTEM.format(k=k)),
             HumanMessage(f"Product idea: {idea}"),

@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     max_tool_calls_per_agent: int = 12   # ODR: max_react_tool_calls = 10
     max_concurrent_researchers: int = 3  # ODR: max_concurrent_research_units = 5
     tools_visible_per_agent: int = 20    # ADR-0005
+    llm_rpm: int = 30                    # throttle model calls under NIM's ~40 RPM free cap
 
     # ── demo resilience ─────────────────────────────────────────────────────
     allow_fixture_fallback: bool = True
