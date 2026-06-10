@@ -49,20 +49,21 @@ def _product_node(bus: EventBus, run_id: str):
         _emit(bus, run_id, "agent_start", {"agent": "product"})
         from aps.agents.product.agent import run_product
         prd = _safe(bus, run_id, "product", lambda: run_product(state.research))
-        if prd is None:
-            from aps.agents.product.stub import stub_prd
-            prd = stub_prd(state.research)
-        # Composition proof (Req-5): make the typed handoff visible in the trace —
-        # research's pains/competitors flow into the PRD's features/requirements.
-        rsr = state.research
-        _emit(bus, run_id, "composition", {
-            "from": "research", "to": "prd",
-            "research.pain_points": len(rsr.pain_points) if rsr else 0,
-            "research.competitors": len(rsr.competitors) if rsr else 0,
-            "prd.features": len(prd.features),
-            "prd.requirements": len(prd.requirements),
-        })
-        _emit(bus, run_id, "artifact_ready", {"name": "prd"})
+        # run_product is a real deterministic pipeline (decision D2); the old stub_prd
+        # fallback is gone. If it ever fails, _safe already emitted an error — surface the
+        # gap honestly (prd stays None) rather than masking it with a fake PRD.
+        if prd is not None:
+            # Composition proof (Req-5): make the typed handoff visible in the trace —
+            # research's pains/competitors flow into the PRD's features/requirements.
+            rsr = state.research
+            _emit(bus, run_id, "composition", {
+                "from": "research", "to": "prd",
+                "research.pain_points": len(rsr.pain_points) if rsr else 0,
+                "research.competitors": len(rsr.competitors) if rsr else 0,
+                "prd.features": len(prd.features),
+                "prd.requirements": len(prd.requirements),
+            })
+            _emit(bus, run_id, "artifact_ready", {"name": "prd"})
         _emit(bus, run_id, "agent_end", {"agent": "product"})
         return {"prd": prd, "current_agent": "architecture"}
     return node
