@@ -85,6 +85,12 @@ def main() -> int:
         print(f"  FOR : {len(dbt.build_case)} point(s) · AGAINST: {len(dbt.risk_case)} risk(s)")
 
     if state.prd:
+        from aps.explain import explain_prd
+        ex = explain_prd(state.prd, state.research)
+        print(f"\nExplain-Why   : {int(ex.overall_confidence * 100)}% avg confidence "
+              f"across {len(ex.features)} feature(s) (every feature traced to its evidence)")
+
+    if state.prd:
         # GitHub Launch preview (dry-run — creates nothing; set APS_GITHUB_PAT + run the
         # live smoke / POST /launch/github to create the repo for real).
         from aps.launch import build_launch_plan, launch_github

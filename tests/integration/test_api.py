@@ -101,6 +101,14 @@ def test_full_run_via_api(client):
     assert lbody["dry_run"] is True and lbody["created"] is False
     assert "Preview" in lbody["message"]
 
+    # Explain-Why (T2.5): per-feature provenance, JSON + Markdown
+    ex = client.get(f"/runs/{run_id}/explain", headers=HDR)
+    assert ex.status_code == 200
+    ebody = ex.json()
+    assert 0 <= ebody["overall_confidence"] <= 1 and isinstance(ebody["features"], list)
+    exmd = client.get(f"/runs/{run_id}/explain?format=md", headers=HDR)
+    assert exmd.status_code == 200 and "Explain-Why" in exmd.text
+
 
 def test_unknown_artifact_and_run(client):
     assert client.get("/runs/does_not_exist", headers=HDR).status_code == 404

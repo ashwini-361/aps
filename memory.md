@@ -244,5 +244,8 @@ one cohesive PR each, sequentially merged:
   + README + milestones + issues from the execution package; no-token → safe preview (no
   network). `POST /runs/{id}/launch/github`; `scripts/live_github_launch_smoke.py` for the
   real run. ← *this PR*
-- [ ] Explain-Why (T2.5)
+- [x] Explain-Why (T2.5) — `src/aps/explain/`: per PRD feature, the pain/competitor it came
+  from + grounding evidence + a confidence score. `GET /runs/{id}/explain[?format=md]`; demo
+  prints avg confidence. ← *this PR* · **all backend differentiators in remaining.md done**;
+  the rest (live timeline, evidence graph, replay) are frontend (excluded).
 - **Invariant kept:** JSON-native pipeline, frozen `state/models.py`, 52-tool count, 201 tests.
