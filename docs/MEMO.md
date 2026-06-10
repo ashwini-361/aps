@@ -40,7 +40,7 @@ Full vertical `Idea → Research(fan-out) → Product → Architecture → Execu
 | **E7 end-to-end** (all 5 artifacts produced) | ✅ |
 | **E6 PRD schema-valid** (validates + has idea/features/requirements) | ✅ |
 | **E4 evidence coverage** (PRD features overlapping a cited source) | **1.0** |
-| **E3 source diversity** (distinct evidence sources) | **7** |
+| **E3 source diversity** (distinct evidence sources) | **6–8** (≥6 floor met every run) |
 | **E1 selection validity** (emitted tool names that are real, registered tools) | **1.0** (binding only exposes registered tools) |
 | Evidence gathered (merged, deduped) | **60–75** (varies per live run; min 5 ✅) |
 | Competitors / pain points extracted | **8 / 8** (with Tavily + GitHub PAT; 1/1 on NVIDIA-only) |

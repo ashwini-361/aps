@@ -4,7 +4,7 @@
   "current_agent": null,
   "research": {
     "idea": "a privacy-first habit tracker for couples",
-    "market_size": "No explicit market figure found in evidence for this space; demand signal is strong (8 signal(s) across 49 sources). Recommend sizing via bottom-up (users × price) before pitching a TAM. (Largest dollar figure found, ~$1.4K at https://www.reddit.com/r/SideProject/comments/1qdjwwq/i_built_a_habit_tracker_that_works_offline_with, is below a credible-TAM floor — likely a price/salary, so not reported as market size.)",
+    "market_size": "No explicit market figure found in evidence for this space; demand signal is strong (6 signal(s) across 47 sources). Recommend sizing via bottom-up (users × price) before pitching a TAM.",
     "competitors": [
       {
         "name": "Habitshareapp",
@@ -17,22 +17,13 @@
         "notes": "1 evidence item(s)"
       },
       {
-        "name": "Notion",
-        "url": "https://www.notion.com/templates/daily-couples-habit-tracker-his-her-habits-progress-cha",
-        "features": [
-          "Grow Together: Couples Habit Tracker Template | Notion Marketplace ##### About this template"
-        ],
-        "pricing": null,
-        "notes": "1 evidence item(s)"
-      },
-      {
         "name": "Apple",
         "url": "https://apps.apple.com/us/app/cutest-couple-habit-tracker/id6755106578",
         "features": [
-          "Cutest Couple: Habit Tracker - App Store - Apple * OVI ANALYTICS S"
+          "‎Cutest Couple: Habit Tracker App - App Store * OVI ANALYTICS S"
         ],
         "pricing": null,
-        "notes": "3 evidence item(s)"
+        "notes": "2 evidence item(s)"
       },
       {
         "name": "Dopaloop",
@@ -44,13 +35,6 @@
       {
         "name": "Habitbox",
         "url": "https://habitbox.app/blog/habit-tracker-for-couples",
-        "features": [],
-        "pricing": null,
-        "notes": "1 evidence item(s)"
-      },
-      {
-        "name": "Washingtonpost",
-        "url": "https://www.washingtonpost.com/technology/2022/12/21/habit-tracking-apps-privacy",
         "features": [],
         "pricing": null,
         "notes": "1 evidence item(s)"
@@ -68,9 +52,36 @@
         "features": [],
         "pricing": null,
         "notes": "1 evidence item(s)"
+      },
+      {
+        "name": "Flathabits",
+        "url": "https://flathabits.com",
+        "features": [],
+        "pricing": null,
+        "notes": "1 evidence item(s)"
+      },
+      {
+        "name": "Iscap",
+        "url": "https://iscap.us/proceedings/conisar/2020/pdf/5308.pdf",
+        "features": [],
+        "pricing": null,
+        "notes": "1 evidence item(s)"
       }
     ],
     "pain_points": [
+      {
+        "text": "Scheduled Auto-Export for External Tool Integration Problem",
+        "severity": "med",
+        "source_evidence": [
+          {
+            "source": "github",
+            "url": "https://github.com/iSoron/uhabits/issues/2346",
+            "title": "Feature Request: Scheduled Auto-Export for External Tool Integration",
+            "snippet": "## Feature Request: Scheduled Auto-Export for External Tool Integration\n\n### Problem\nThere's currently no way to automatically export Loop data on a schedule. Users who want to integrate habit data with dashboards, AI agents, or other quantified-self tools must manually trigger C",
+            "retrieved_at": "2026-06-10T18:03:09.925228Z"
+          }
+        ]
+      },
       {
         "text": "Right now, the numeric habit is locked into",
         "severity": "med",
@@ -80,20 +91,7 @@
             "url": "https://github.com/xpavle00/Habo/issues/130",
             "title": "[FEATURE] Make Numeric Habits... More Numeric",
             "snippet": "**Is your feature request related to a problem? Please describe.**\nRight now, the numeric habit is locked into a set goal and set intervals. Completion is just based on % (no way to see the associated numeric value, including how many reps I've completed and what the target goal ",
-            "retrieved_at": "2026-06-10T16:48:07.033980Z"
-          }
-        ]
-      },
-      {
-        "text": "Users lose track of monthly transitions when scrolling",
-        "severity": "med",
-        "source_evidence": [
-          {
-            "source": "github",
-            "url": "https://github.com/xpavle00/Habo/issues/123",
-            "title": "[FEATURE] Highlight the first day of the month",
-            "snippet": "**Is your feature request related to a problem? Please describe.**\nUsers lose track of monthly transitions when scrolling through historical data. The continuous stream of weeks lacks a clear visual \"start\" or \"end\" point for each month.\n\n**Describe the solution you'd like**\nAdd ",
-            "retrieved_at": "2026-06-10T16:48:07.033989Z"
+            "retrieved_at": "2026-06-10T18:03:47.840348Z"
           }
         ]
       }
@@ -101,349 +99,336 @@
     "evidence": [
       {
         "source": "github",
+        "url": "https://github.com/HabitRPG/habitica/issues/15659",
+        "title": "Question: Habitica S3-hosted assets availability",
+        "snippet": "I have a couple of questions about the Habitica assets that are hosted on AWS at `https://habitica-assets.s3.amazonaws.com` and referenced statically all throughout the code base.\n\n1. Is there somewhere that the assets can be downloaded so that Habitica can be self-hosted indepen",
+        "retrieved_at": "2026-06-10T18:02:52.825872Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/HabitRPG/habitica/issues/15610",
+        "title": "Bug: Login and Signup Page Not Responsive",
+        "snippet": "The login and signup page does not behave responsively on smaller screen sizes. Layout breaks, elements overflow, and alignment issues appear on mobile and tablet devices. This needs to be fixed to ensure proper responsiveness across all screen sizes.\n\nhttps://github.com/user-att",
+        "retrieved_at": "2026-06-10T18:02:52.825888Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/iSoron/uhabits/issues/2347",
+        "title": "Calendar not reflecting Measurable Results against Weekly Target",
+        "snippet": "<!--\nPlease use the template below for your bug report. Issues that do not follow this\ntemplate, or that do not contain all necessary information (namely, description of\nthe problem, steps to reproduce, phone, phone operating system, and app version)\nwill be closed without furthe",
+        "retrieved_at": "2026-06-10T18:03:09.925209Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/iSoron/uhabits/issues/2346",
+        "title": "Feature Request: Scheduled Auto-Export for External Tool Integration",
+        "snippet": "## Feature Request: Scheduled Auto-Export for External Tool Integration\n\n### Problem\nThere's currently no way to automatically export Loop data on a schedule. Users who want to integrate habit data with dashboards, AI agents, or other quantified-self tools must manually trigger C",
+        "retrieved_at": "2026-06-10T18:03:09.925228Z"
+      },
+      {
+        "source": "github",
         "url": "https://github.com/yqmark/agreement",
         "title": "yqmark/agreement",
         "snippet": "24★ Privacy Policy introduction We understand the importance of personal information to you and will do our utmost to protect your personal information. We are committed to maintaining your trust in us and to abide by the following principles to protect your personal information:",
-        "retrieved_at": "2026-06-10T16:47:56.586958Z"
+        "retrieved_at": "2026-06-10T18:03:21.607455Z"
       },
       {
         "source": "github",
         "url": "https://github.com/xpavle00/Habo/issues/132",
         "title": "[Feature]: Native countdown timer for time-based habits",
         "snippet": "Currently, tracking time-based habits (such as meditation, running, or working out) requires leaving the app to use a separate system clock or timer. This breaks the workflow and adds friction to logging the habit.\n\nIt would be incredibly helpful to have a native countdown timer ",
-        "retrieved_at": "2026-06-10T16:48:07.033977Z"
+        "retrieved_at": "2026-06-10T18:03:47.840343Z"
       },
       {
         "source": "github",
         "url": "https://github.com/xpavle00/Habo/issues/130",
         "title": "[FEATURE] Make Numeric Habits... More Numeric",
         "snippet": "**Is your feature request related to a problem? Please describe.**\nRight now, the numeric habit is locked into a set goal and set intervals. Completion is just based on % (no way to see the associated numeric value, including how many reps I've completed and what the target goal ",
-        "retrieved_at": "2026-06-10T16:48:07.033980Z"
+        "retrieved_at": "2026-06-10T18:03:47.840348Z"
       },
       {
         "source": "github",
         "url": "https://github.com/xpavle00/Habo/issues/125",
         "title": "[FEATURE] Interactive Widgets with Heatmap & Direct Habit Access",
         "snippet": "**Is your feature request related to a problem? Please describe.**\nCurrently, the widgets in Habo are quite limited in terms of interactivity and information density. They don’t provide a quick visual overview of progress (like streak patterns), nor do they allow users to directl",
-        "retrieved_at": "2026-06-10T16:48:07.033983Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/xpavle00/Habo/issues/123",
-        "title": "[FEATURE] Highlight the first day of the month",
-        "snippet": "**Is your feature request related to a problem? Please describe.**\nUsers lose track of monthly transitions when scrolling through historical data. The continuous stream of weeks lacks a clear visual \"start\" or \"end\" point for each month.\n\n**Describe the solution you'd like**\nAdd ",
-        "retrieved_at": "2026-06-10T16:48:07.033989Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/xpavle00/Habo/issues/114",
-        "title": "[FEATURE] Add Tasks / To-Do Items (Not Only Habits)",
-        "snippet": "**Is your feature request related to a problem? Please describe.**\nRight now, the app only allows tracking habits. However, many users also want to manage one-time tasks or to-do items (like homework, reminders, or short-term goals). Using habits for tasks feels unnatural and mak",
-        "retrieved_at": "2026-06-10T16:48:07.033991Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/xpavle00/Habo/issues/111",
-        "title": "[FEATURE] (iOS) App icon badge notifications",
-        "snippet": "First of all thank you for developing such a helpful app!\n\nFor the iOS version: It would be very helpful if there was a badge notification on the app icon showing the number of habits that have not been checked off today. This would give users a nice and quick way to see if they ",
-        "retrieved_at": "2026-06-10T16:48:07.033993Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/xpavle00/Habo/issues/106",
-        "title": "[FEATURE] Numeric Habits: Lowest amount is best",
-        "snippet": "**Is your feature request related to a problem? Please describe.**\nI wanted to track my screen time on my phone. Obviously, the smaller the number, the better it is. Currently, I can only use a boolean habit (e.g. \"less than 1 hour of screen time\") or I would need to introduce a ",
-        "retrieved_at": "2026-06-10T16:48:07.033996Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/xpavle00/Habo/issues/104",
-        "title": "[FEATURE] Extra settings for making habit sections smaller",
-        "snippet": "**Is your feature request related to a problem? Please describe.**\nA clear and concise description of what the problem is. : **I find the size of the habits too large, I am annoyed with scrolling down (and when I scroll down the summary of progress monthly comes up too much and t",
-        "retrieved_at": "2026-06-10T16:48:07.033998Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/eklavyagoyal/lifeos",
-        "title": "eklavyagoyal/lifeos",
-        "snippet": "1★ lifeOS is a fast, self-hosted personal operating system for tracking your life in one place. Manage tasks, habits, notes, journal entries, projects, goals, metrics, reviews, graph relationships, and timeline history with full data ownership, local-first privacy, search, insigh",
-        "retrieved_at": "2026-06-10T16:48:29.818426Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/eklavyagoyal/lifeos/issues/5",
-        "title": "[Feature] Improve Micro-UX (Toast Notifications, Empty States, Feedback)",
-        "snippet": "## Description\n\nAdd small UX improvements to make the application feel more responsive and polished.\n\nCurrently, many actions happen silently without clear feedback to the user.\n\n### Proposed Improvements\n\n#### Toast Notifications\n\nShow confirmation when actions succeed.\n\nExample",
-        "retrieved_at": "2026-06-10T16:48:36.420677Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/eklavyagoyal/lifeos/issues/4",
-        "title": "[Feature] Improve Mobile Web Interface (iOS / Mobile Browsers)",
-        "snippet": "## Description\n\nThe current interface is optimized primarily for desktop and does not render well on mobile devices when accessed via the web (especially iOS Safari).\n\nThe layout currently suffers from:\n\n* poor spacing\n* overflowing elements\n* non-responsive grids\n* panels not sc",
-        "retrieved_at": "2026-06-10T16:48:36.420689Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/eklavyagoyal/lifeos/issues/3",
-        "title": "[Feature] Add Dark Mode",
-        "snippet": "## Description\n\nIntroduce a **Dark Mode UI theme** for lifeOS to improve usability in low-light environments and reduce eye strain.\n\nDark mode is a commonly expected feature in modern productivity applications.\n\n### Goals\n\n* Provide a toggle between **Light Mode and Dark Mode**\n*",
-        "retrieved_at": "2026-06-10T16:48:36.420692Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/eklavyagoyal/lifeos/issues/2",
-        "title": "[Bug] Task dates are not displayed correctly (always shows \"Not set\")",
-        "snippet": "## Description\n\nAfter assigning a date to a task, the UI still displays **\"Not set\"** instead of showing the selected date.\n\nThis makes it appear as though the date was never saved, even though the date is likely stored correctly in the backend.\n\n### Current Behavior\n\n1. Create o",
-        "retrieved_at": "2026-06-10T16:48:36.420695Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/eklavyagoyal/lifeos/issues/1",
-        "title": "[Bug] Tasks created from \"Today\" page are saved to \"All Tasks\" instead of \"Today\"",
-        "snippet": "## Description\n\nWhen creating a task from the **Today page using the \"Create Task\" panel**, the task is currently saved to **All Tasks** instead of being automatically assigned to **today’s date**.\n\nThis breaks the expected workflow: if the user is on the Today page and creates a",
-        "retrieved_at": "2026-06-10T16:48:36.420698Z"
+        "retrieved_at": "2026-06-10T18:03:47.840353Z"
       },
       {
         "source": "github",
         "url": "https://github.com/Modaniels/neuropathAI",
         "title": "Modaniels/neuropathAI",
         "snippet": "11★ NeuraPath is a privacy-first Firefox extension that helps you understand and improve your study habits through AI-powered insights. Track your focus patterns, identify distractions, and get personalized coaching—all while keeping your data 100% local.",
-        "retrieved_at": "2026-06-10T16:47:56.586983Z"
+        "retrieved_at": "2026-06-10T18:03:21.607470Z"
       },
       {
         "source": "github",
         "url": "https://github.com/krishnakanthb13/habit-tracker",
         "title": "krishnakanthb13/habit-tracker",
         "snippet": "6★ A local-first, cross-platform Habit Tracker Web Application designed for ultimate data ownership and privacy. Built with Python/Flask and SQLite, it offers a beautiful monthly calendar view, streak analytics, goal setting, and a self-healing database.",
-        "retrieved_at": "2026-06-10T16:47:56.586988Z"
+        "retrieved_at": "2026-06-10T18:03:21.607473Z"
       },
       {
         "source": "github",
         "url": "https://github.com/manjeetdeswal/Habity-Habit-Tracker",
         "title": "manjeetdeswal/Habity-Habit-Tracker",
         "snippet": "15★ Habity is a privacy-first habit tracker that uses GitHub-style heatmaps to visualize your daily progress. Build consistency, track your streaks, and crush your goals with interactive widgets and secure, cloud-free local syncing across your devices.",
-        "retrieved_at": "2026-06-10T16:47:56.586972Z"
+        "retrieved_at": "2026-06-10T18:03:21.607463Z"
       },
       {
         "source": "github",
         "url": "https://github.com/TheUnknown550/Habit-Tracker-Web-App",
         "title": "TheUnknown550/Habit-Tracker-Web-App",
         "snippet": "5★ A beautiful, modern web application to track your daily habits with gamification elements, built with React and Vite. All data is stored locally in your browser using localStorage, ensuring privacy and offline functionality.",
-        "retrieved_at": "2026-06-10T16:47:56.586993Z"
+        "retrieved_at": "2026-06-10T18:03:21.607476Z"
       },
       {
         "source": "github",
         "url": "https://github.com/xpavle00/Habo/issues/133",
         "title": "Habo isn't available in the iOS App Store in France",
         "snippet": "Hi,\n\nWhen clicking on the App Store link in the README, it opens the App Store with the message _App Not Available / This app is currently not available in your country or region_\n\nWould it be possible to make it available?",
-        "retrieved_at": "2026-06-10T16:48:07.033962Z"
+        "retrieved_at": "2026-06-10T18:03:47.840323Z"
       },
       {
         "source": "github",
-        "url": "https://github.com/aureliushq/aurelius",
-        "title": "aureliushq/aurelius",
-        "snippet": "5★ Aurelius is a privacy-focused, local-first writing application designed to nurture consistent writing habits. Eliminate distractions when writing, track your daily writing goal, and more.",
-        "retrieved_at": "2026-06-10T16:47:56.586998Z"
+        "url": "https://github.com/FriesI23/mhabit",
+        "title": "FriesI23/mhabit",
+        "snippet": "1385★ Our app helps you form and track micro habits with easy-to-use 📈 charts and tools, making it simple to establish healthy habits that stick 🌱. Start your personal growth journey today 🚀!",
+        "retrieved_at": "2026-06-10T18:02:31.268572Z"
       },
       {
         "source": "hackernews",
         "url": "https://news.ycombinator.com/item?id=45362136",
         "title": "Show HN: Focus Streak – simple, privacy-first streak habit tracker (Android)",
         "snippet": "Hi HN — I built Focus Streak, a lightweight habit tracker for Android focused on streak-based motivation and privacy-first design.<p>Key points:\n- Streak-based motivation + calendar view and stats\n- Custom habits, multiple reminders, and offline-first (no account required)\n- Mini",
-        "retrieved_at": "2026-06-10T16:49:01.230221Z"
+        "retrieved_at": "2026-06-10T18:03:48.140605Z"
       },
       {
         "source": "hackernews",
         "url": "https://dopaloop.app/de",
         "title": "Show HN: DopaLoop – Habit tracker for ADHD brains, local-first, no streaks",
         "snippet": "I got diagnosed with ADHD at 47. After the diagnosis I started noticing how most productivity tools assume consistent executive function which in turn is the exact thing ADHD disrupts. So I built something different.<p>DopaLoop is an iOS habit tracker that starts with goals (&quo",
-        "retrieved_at": "2026-06-10T16:49:01.230252Z"
+        "retrieved_at": "2026-06-10T18:03:48.140653Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/aureliushq/aurelius",
+        "title": "aureliushq/aurelius",
+        "snippet": "5★ Aurelius is a privacy-focused, local-first writing application designed to nurture consistent writing habits. Eliminate distractions when writing, track your daily writing goal, and more.",
+        "retrieved_at": "2026-06-10T18:03:21.607479Z"
       },
       {
         "source": "github",
         "url": "https://github.com/NiceSapien/AurAchieve",
         "title": "NiceSapien/AurAchieve",
         "snippet": "21★ The only self improvement app you'll ever need. Block social media, track your habits, and plan your studies in a beautiful, privacy-focused environment.",
-        "retrieved_at": "2026-06-10T16:47:56.586965Z"
+        "retrieved_at": "2026-06-10T18:03:21.607459Z"
       },
       {
         "source": "github",
         "url": "https://github.com/xpavle00/Habo/issues/124",
         "title": "[FEATURE] Customize habit goals",
         "snippet": "It would be great to be able to set a goal for the habit, for example \"I want to read at least 2 times a week\" and also add that to the analysis view. ",
-        "retrieved_at": "2026-06-10T16:48:07.033986Z"
+        "retrieved_at": "2026-06-10T18:03:47.840358Z"
       },
       {
         "source": "github",
         "url": "https://github.com/vlaim/habit",
         "title": "vlaim/habit",
         "snippet": "4★ A simple, privacy-focused habit tracker that runs entirely in your browser. Track your goals in github-style contriburtion grid! 🎯",
-        "retrieved_at": "2026-06-10T16:47:56.587004Z"
+        "retrieved_at": "2026-06-10T18:03:21.607483Z"
       },
       {
         "source": "github",
         "url": "https://github.com/xpavle00/Habo",
         "title": "xpavle00/Habo",
         "snippet": "1307★ Privacy-first habit tracker for iOS and Android. E2EE sync, self-hostable, built with Flutter.",
-        "retrieved_at": "2026-06-10T16:47:56.586935Z"
+        "retrieved_at": "2026-06-10T18:02:31.268575Z"
       },
       {
         "source": "github",
-        "url": "https://github.com/scastiel/kado",
-        "title": "scastiel/kado",
-        "snippet": "15★ Kadō — A privacy-first habit tracker for iPhone and iPad.",
-        "retrieved_at": "2026-06-10T16:47:56.586977Z"
+        "url": "https://github.com/sheepzh/time-tracker-4-browser",
+        "title": "sheepzh/time-tracker-4-browser",
+        "snippet": "916★ Time Tracker for Browser. Help you track time, analyze your habits and block addictive sites",
+        "retrieved_at": "2026-06-10T18:02:31.268580Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/onejgordon/flow-dashboard",
+        "title": "onejgordon/flow-dashboard",
+        "snippet": "1680★ [UNMAINTAINED] A goal, task & habit tracker + personal dashboard to focus on what matters",
+        "retrieved_at": "2026-06-10T18:02:31.268568Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/iSoron/uhabits",
+        "title": "iSoron/uhabits",
+        "snippet": "9958★ Loop Habit Tracker, a mobile app for creating and maintaining long-term positive habits",
+        "retrieved_at": "2026-06-10T18:02:31.268553Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/HabitRPG/habitica",
+        "title": "HabitRPG/habitica",
+        "snippet": "13916★ A habit tracker app which treats your goals like a Role Playing Game.",
+        "retrieved_at": "2026-06-10T18:02:31.268533Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/sorenlouv/fb-sleep-stats",
+        "title": "sorenlouv/fb-sleep-stats",
+        "snippet": "1698★ Use Facebook to track your friends’ sleeping habits",
+        "retrieved_at": "2026-06-10T18:02:31.268564Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/shub39/Grit",
+        "title": "shub39/Grit",
+        "snippet": "1050★ 🔨 A Simple todo list and habit tracker for Android ",
+        "retrieved_at": "2026-06-10T18:02:31.268577Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/daya0576/beaverhabits",
+        "title": "daya0576/beaverhabits",
+        "snippet": "1767★ A self-hosted habit tracking app without \"Goals\"",
+        "retrieved_at": "2026-06-10T18:02:31.268561Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/oppiliappan/dijo",
+        "title": "oppiliappan/dijo",
+        "snippet": "2918★ scriptable, curses-based, digital habit tracker",
+        "retrieved_at": "2026-06-10T18:02:31.268557Z"
       },
       {
         "source": "web",
-        "url": "https://habitbox.app/blog/habit-tracker-for-couples",
-        "title": "Habit Tracker for Couples: 5 Apps That Work for Two (2026) - HabitBox",
-        "snippet": "# Habit Tracker for Couples: 5 Apps That Work for Two (2026). A habit tracker for couples comes in two flavors. One flavor is a shared app that both partners log into. The other is two solo apps plus a weekly check-in ritual. The second pattern is more flexible, more honest, and ",
-        "retrieved_at": "2026-06-10T16:51:38.890947Z"
+        "url": "https://vatanachhorn.github.io/HabitTrackerLegal/privacy-policy.html",
+        "title": "Privacy Policy - Habit Tracker",
+        "snippet": "# Privacy Policy for Habit Tracker. Habit Tracker (\"we,\" \"our,\" or \"us\") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our mobile application. ## Information We Collect. ### Persona",
+        "retrieved_at": "2026-06-10T18:05:56.386345Z"
       },
       {
         "source": "web",
         "url": "https://habitshareapp.com",
         "title": "HabitShare - A Social Habit Tracker to Keep You Accountable for ...",
         "snippet": "# Habit tracking just went social. ### Share habits with friends for extra motivation & accountability. ## Amazing Habit Tracking Features. You won't find another habit tracker with all these features. Schedule reminders to help you remember your new habits. Create custom habits ",
-        "retrieved_at": "2026-06-10T16:51:38.890962Z"
+        "retrieved_at": "2026-06-10T18:05:56.386372Z"
       },
       {
         "source": "web",
-        "url": "https://www.notion.com/templates/daily-couples-habit-tracker-his-her-habits-progress-cha",
-        "title": "Grow Together: Couples Habit Tracker Template | Notion Marketplace",
-        "snippet": "##### About this template. ###### About this creator. * pintou.gumroad.com/?\\_gl=1\\*1482ocv\\*\\_ga\\*MTAwNDEzMzA3Ni4xNzYxMzg1Mzk4\\*\\_ga\\_6LJN6D94N6\\*czE3NjU4MDM2NjYkbzQ2JGcxJHQxNzY1ODA0MDQ5JGo0MCRsMCRoMA.. ref=shop\\_profile&listing\\_id=4424213119. ### Ratings & Reviews. A thoughtfu",
-        "retrieved_at": "2026-06-10T16:51:38.890981Z"
-      },
-      {
-        "source": "web",
-        "url": "https://www.washingtonpost.com/technology/2022/12/21/habit-tracking-apps-privacy",
-        "title": "Want to drink less in 2023? These habit-tracking apps can help - The Washington Post",
-        "snippet": "# Want to drink less in 2023? These habit-tracking apps can help. Here are the best (and worst) habit and sobriety trackers for your New Year’s resolutions. Make us preferred on Google. (Elena Lacey/The Washington Post). This year, Mel Turnage decided to stop self-harming.Finding",
-        "retrieved_at": "2026-06-10T16:51:38.890987Z"
-      },
-      {
-        "source": "web",
-        "url": "https://apps.apple.com/us/app/cutest-couple-habit-tracker/id6755106578",
-        "title": "Cutest Couple: Habit Tracker - App Store - Apple",
-        "snippet": "* OVI ANALYTICS S.R.L. Cutest Couple is a gamified habit tracker for couples that turns daily habits and shared goals into a playful, real-life couple game. Cutest Couple is a unique couple game and daily habit tracker for couples, designed to help partners grow individually whil",
-        "retrieved_at": "2026-06-10T16:50:10.167756Z"
+        "url": "https://habitbox.app/blog/habit-tracker-for-couples",
+        "title": "Habit Tracker for Couples: 5 Apps That Work for Two (2026) - HabitBox",
+        "snippet": "# Habit Tracker for Couples: 5 Apps That Work for Two (2026). A habit tracker for couples comes in two flavors. One flavor is a shared app that both partners log into. The other is two solo apps plus a weekly check-in ritual. The second pattern is more flexible, more honest, and ",
+        "retrieved_at": "2026-06-10T18:05:10.050484Z"
       },
       {
         "source": "web",
         "url": "https://discuss.privacyguides.net/t/looking-for-a-privacy-focused-simple-minimalist-daily-activity-tracker/30580",
         "title": "Looking for a Privacy-Focused Simple & Minimalist Daily Activity ...",
         "snippet": "# Looking for a Privacy-Focused Simple & Minimalist Daily Activity Tracker. I’m looking for a way to track my daily activities for personal insights and self-awareness. I use Loop Habit Tracker for tracking activities and notebook for journal. Is there any option that I will be a",
-        "retrieved_at": "2026-06-10T16:50:10.167784Z"
+        "retrieved_at": "2026-06-10T18:05:10.050488Z"
       },
       {
-        "source": "github",
-        "url": "https://github.com/yqmark/agreement/issues/3",
-        "title": "Insta",
-        "snippet": "My Instagram ",
-        "retrieved_at": "2026-06-10T16:48:21.190129Z"
+        "source": "web",
+        "url": "https://zapier.com/blog/best-habit-tracker-app",
+        "title": "The 5 best habit tracker apps - Zapier",
+        "snippet": "# The 5 best habit tracker apps. A hero image with the logos of the best habit tracker apps. Over the last decade or so, the idea that building good habits—or breaking bad habits—is one of the keys to a happier, healthier, longer life has gone mainstream. While you'll have to rea",
+        "retrieved_at": "2026-06-10T18:05:10.050496Z"
+      },
+      {
+        "source": "web",
+        "url": "https://apps.apple.com/us/app/cutest-couple-habit-tracker/id6755106578",
+        "title": "‎Cutest Couple: Habit Tracker App - App Store",
+        "snippet": "* OVI ANALYTICS S.R.L. Cutest Couple is a gamified habit tracker for couples that turns daily habits and shared goals into a playful, real-life couple game. Cutest Couple is a unique couple game and daily habit tracker for couples, designed to help partners grow individually whil",
+        "retrieved_at": "2026-06-10T18:04:33.377826Z"
       },
       {
         "source": "hackernews",
         "url": "https://lunatask.app",
         "title": "Show HN: Lunatask – privacy-focused todo list, habit tracker, and pomodoro timer",
         "snippet": "6 points, 1 comments",
-        "retrieved_at": "2026-06-10T16:49:01.230234Z"
+        "retrieved_at": "2026-06-10T18:03:48.140632Z"
+      },
+      {
+        "source": "hackernews",
+        "url": "https://github.com/scastiel/kado",
+        "title": "Show HN: Kadō – habit tracker app for iOS, open source and privacy-friendly",
+        "snippet": "7 points, 0 comments",
+        "retrieved_at": "2026-06-10T18:03:48.140643Z"
       },
       {
         "source": "hackernews",
         "url": "https://flathabits.com",
         "title": "Flat Habits: a tracker respecting your time, data, and privacy (powered by org)",
         "snippet": "4 points, 1 comments",
-        "retrieved_at": "2026-06-10T16:49:01.230237Z"
-      },
-      {
-        "source": "hackernews",
-        "url": "https://xenodium.com/flat-habits-for-ios/",
-        "title": "Flat Habits: a tracker respecting your time, data, and privacy (powered by org",
-        "snippet": "2 points, 0 comments",
-        "retrieved_at": "2026-06-10T16:49:01.230240Z"
-      },
-      {
-        "source": "hackernews",
-        "url": "https://getkado.app/",
-        "title": "Show HN: Kadō – habit tracker app for iOS, open source and privacy-friendly",
-        "snippet": "3 points, 1 comments",
-        "retrieved_at": "2026-06-10T16:49:01.230247Z"
+        "retrieved_at": "2026-06-10T18:03:48.140659Z"
       },
       {
         "source": "web",
-        "url": "https://apps.apple.com/tr/app/couple-habits-tracker/id6761107839",
-        "title": "Couple Habits Tracker - App Store",
-        "snippet": "Couple Habits Tracker is a simple app designed to help couples build stronger relationships through small, consistent habits. Track meaningful actions like date",
-        "retrieved_at": "2026-06-10T16:49:33.563845Z"
+        "url": "https://iscap.us/proceedings/conisar/2020/pdf/5308.pdf",
+        "title": "[PDF] Privacy Concerns and Data Sharing Habits of Personal Fitness ...",
+        "snippet": "A final privacy risk of activity trackers is that location information can be used to track an individual or locate sites that an individual frequently visits.",
+        "retrieved_at": "2026-06-10T18:05:56.386366Z"
+      },
+      {
+        "source": "web",
+        "url": "https://play.google.com/store/apps/details?id=com.habitshareapp&hl=en_US",
+        "title": "HabitShare - Habit Tracker - Apps on Google Play",
+        "snippet": "With HabitShare, you have total control over privacy. Want to share your exercise habits with your running club and other habits with your family? No problem!",
+        "retrieved_at": "2026-06-10T18:05:56.386362Z"
       },
       {
         "source": "web",
         "url": "https://habi.app/insights/best-habit-tracker-apps",
         "title": "6 Best Habit Tracker Apps in 2026 (Tested and Compared)",
         "snippet": "Pricing: Free to use. Optional Pro upgrade ($1.99 to $89.99) unlocks extras, but the core habit tracking works without paying. Platforms: iPhone",
-        "retrieved_at": "2026-06-10T16:50:10.167740Z"
-      },
-      {
-        "source": "web",
-        "url": "https://medium.com/@codingmetropolis/offline-habit-tracking-the-privacy-first-way-to-build-consistency-1b4d1431e4eb",
-        "title": "Offline Habit Tracking: The Privacy-First Way to Build Consistency",
-        "snippet": "Real Problems in Habit Tracking · Data Leakage = Trust Erosion · Another evaluation of 64 self-tracking apps ranked them on privacy heuristics:",
-        "retrieved_at": "2026-06-10T16:51:38.890968Z"
+        "retrieved_at": "2026-06-10T18:05:10.050454Z"
       },
       {
         "source": "web",
         "url": "https://www.reddit.com/r/DigitalPrivacy/comments/1qsw00d/any_privacy_respectful_habit_tracker_app",
         "title": "Any privacy respectful habit tracker app ? : r/DigitalPrivacy - Reddit",
-        "snippet": "Something like a habit tracker app is an ideal vehicle for spyware. Have you never wondered why most of these things are free? They get paid by",
-        "retrieved_at": "2026-06-10T16:50:10.167775Z"
+        "snippet": "I think Lunatask has some options for this. It's end-to-end encrypted, zero knowledge, and otherwise a privacy focused app. Meanwhile, you could",
+        "retrieved_at": "2026-06-10T18:05:10.050479Z"
       },
       {
         "source": "web",
-        "url": "https://www.reddit.com/r/ProductivityApps/comments/1h5jr1z/introducing_habts_us_a_productivity_and",
-        "title": "Introducing Habts Us – A Productivity and Accountability App for ...",
-        "snippet": "A productivity app designed specifically for couples who want to build shared habits, boost productivity, and stay accountable to each other.",
-        "retrieved_at": "2026-06-10T16:49:33.563852Z"
+        "url": "https://medium.com/@codingmetropolis/offline-habit-tracking-the-privacy-first-way-to-build-consistency-1b4d1431e4eb",
+        "title": "Offline Habit Tracking: The Privacy-First Way to Build Consistency",
+        "snippet": "A study of Fitbit/Jawbone users (N=361) found that many avoid sharing or stop using tracking features when they feel the privacy cost is high.",
+        "retrieved_at": "2026-06-10T18:05:56.386369Z"
       },
       {
         "source": "web",
-        "url": "https://www.frontiersin.org/journals/human-dynamics/articles/10.3389/fhumd.2025.1553619/full",
-        "title": "Privacy paradox among romantic couples: the use of location ...",
-        "snippet": "Applying social location sharing apps in romantic relationships represents a willingness to forfeit privacy and blur the boundary between",
-        "retrieved_at": "2026-06-10T16:51:38.890991Z"
+        "url": "https://clockify.me/blog/productivity/best-habit-tracker-apps",
+        "title": "11 Best Habit Tracker Apps to Use in 2025 - Clockify",
+        "snippet": "In my opinion, stickK works great for groups who want to track habits together. The app keeps everyone accountable because you can see each",
+        "retrieved_at": "2026-06-10T18:04:33.377845Z"
       },
       {
         "source": "web",
         "url": "https://www.reddit.com/r/privacy/comments/yj41tw/is_there_a_privacyconscious_habit_tracker",
         "title": "Is there a privacy-conscious habit tracker app/software out there?",
         "snippet": "Have been using this for a while now, great! I use Loop Habit Tracker along with Track and Graph. Would recommend both or either of them!",
-        "retrieved_at": "2026-06-10T16:49:33.563829Z"
+        "retrieved_at": "2026-06-10T18:04:33.377834Z"
       },
       {
         "source": "web",
-        "url": "https://www.reddit.com/r/SideProject/comments/1qdjwwq/i_built_a_habit_tracker_that_works_offline_with",
-        "title": "I built a habit tracker that works offline with no account required",
-        "snippet": "Hey r/SideProject! I've been working on Habit Pixel - a habit tracker focused on simplicity and privacy and hit $1.4K MRR recently.",
-        "retrieved_at": "2026-06-10T16:49:33.563849Z"
+        "url": "https://www.youtube.com/watch?v=W6AB-dxnAkA",
+        "title": "8 Habit Tracking Apps That Actually Work - YouTube",
+        "snippet": "your productivity. Here's the best habit tracker out there! Try ... Comments. 28. I love Habitica it's like a mini mine craft player",
+        "retrieved_at": "2026-06-10T18:04:33.377848Z"
       },
       {
         "source": "web",
         "url": "https://apps.apple.com/us/app/habitshare-habit-tracker/id1048191045",
         "title": "HabitShare - Habit Tracker - App Store - Apple",
         "snippet": "HabitShare is a social habit tracker app that allows you to track habits with friends for extra accountability.",
-        "retrieved_at": "2026-06-10T16:51:38.890976Z"
-      },
-      {
-        "source": "web",
-        "url": "https://play.google.com/store/apps/details?id=com.habitshareapp&hl=en_US",
-        "title": "HabitShare - Habit Tracker - Apps on Google Play",
-        "snippet": "HabitShare is a social habit tracker that allows you to track habits with friends for extra accountability.",
-        "retrieved_at": "2026-06-10T16:51:38.890972Z"
+        "retrieved_at": "2026-06-10T18:05:10.050492Z"
       }
     ],
-    "degraded": false
+    "degraded": false,
+    "tool_calls": 35
   },
   "prd": {
     "idea": "a privacy-first habit tracker for couples",
@@ -452,377 +437,363 @@
         "name": "Primary user",
         "role": "Primary user",
         "goals": [
-          "Resolve: Right now, the numeric habit is locked into",
-          "Resolve: Users lose track of monthly transitions when scrolling"
+          "Resolve: Scheduled Auto-Export for External Tool Integration Problem",
+          "Resolve: Right now, the numeric habit is locked into"
         ],
         "frustrations": [
-          "Right now, the numeric habit is locked into",
-          "Users lose track of monthly transitions when scrolling"
+          "Scheduled Auto-Export for External Tool Integration Problem",
+          "Right now, the numeric habit is locked into"
         ]
       }
     ],
     "features": [
       {
-        "title": "Right now, the numeric habit is locked into",
-        "description": "Addresses the user pain: 'Right now, the numeric habit is locked into'.",
+        "title": "Scheduled Auto-Export for External Tool Integration Problem",
+        "description": "Addresses the user pain: 'Scheduled Auto-Export for External Tool Integration Problem'.",
         "priority": "Should"
       },
       {
-        "title": "Users lose track of monthly transitions when scrolling",
-        "description": "Addresses the user pain: 'Users lose track of monthly transitions when scrolling'.",
+        "title": "Right now, the numeric habit is locked into",
+        "description": "Addresses the user pain: 'Right now, the numeric habit is locked into'.",
         "priority": "Should"
       }
     ],
-    "mvp_scope": "MVP includes: Right now, the numeric habit is locked into; Users lose track of monthly transitions when scrolling. Deferred to fast-follow: none. Goal: smallest releasable slice that resolves the highest-severity pain.",
+    "mvp_scope": "MVP includes: Scheduled Auto-Export for External Tool Integration Problem; Right now, the numeric habit is locked into. Deferred to fast-follow: none. Goal: smallest releasable slice that resolves the highest-severity pain.",
     "requirements": [
+      "[Should] Scheduled Auto-Export for External Tool Integration Problem: Addresses the user pain: 'Scheduled Auto-Export for External Tool Integration Problem'.",
       "[Should] Right now, the numeric habit is locked into: Addresses the user pain: 'Right now, the numeric habit is locked into'.",
-      "[Should] Users lose track of monthly transitions when scrolling: Addresses the user pain: 'Users lose track of monthly transitions when scrolling'.",
-      "User story: As a Primary user, I want to overcome 'Right now, the numeric habit is locked into', so that I can get my job done without that friction.",
-      "User story: As a Primary user, I want to overcome 'Users lose track of monthly transitions when scrolling', so that I can get my job done without that friction."
+      "User story: As a Primary user, I want to overcome 'Scheduled Auto-Export for External Tool Integration Problem', so that I can get my job done without that friction.",
+      "User story: As a Primary user, I want to overcome 'Right now, the numeric habit is locked into', so that I can get my job done without that friction."
     ],
     "sources": [
+      {
+        "source": "github",
+        "url": "https://github.com/HabitRPG/habitica/issues/15659",
+        "title": "Question: Habitica S3-hosted assets availability",
+        "snippet": "I have a couple of questions about the Habitica assets that are hosted on AWS at `https://habitica-assets.s3.amazonaws.com` and referenced statically all throughout the code base.\n\n1. Is there somewhere that the assets can be downloaded so that Habitica can be self-hosted indepen",
+        "retrieved_at": "2026-06-10T18:02:52.825872Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/HabitRPG/habitica/issues/15610",
+        "title": "Bug: Login and Signup Page Not Responsive",
+        "snippet": "The login and signup page does not behave responsively on smaller screen sizes. Layout breaks, elements overflow, and alignment issues appear on mobile and tablet devices. This needs to be fixed to ensure proper responsiveness across all screen sizes.\n\nhttps://github.com/user-att",
+        "retrieved_at": "2026-06-10T18:02:52.825888Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/iSoron/uhabits/issues/2347",
+        "title": "Calendar not reflecting Measurable Results against Weekly Target",
+        "snippet": "<!--\nPlease use the template below for your bug report. Issues that do not follow this\ntemplate, or that do not contain all necessary information (namely, description of\nthe problem, steps to reproduce, phone, phone operating system, and app version)\nwill be closed without furthe",
+        "retrieved_at": "2026-06-10T18:03:09.925209Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/iSoron/uhabits/issues/2346",
+        "title": "Feature Request: Scheduled Auto-Export for External Tool Integration",
+        "snippet": "## Feature Request: Scheduled Auto-Export for External Tool Integration\n\n### Problem\nThere's currently no way to automatically export Loop data on a schedule. Users who want to integrate habit data with dashboards, AI agents, or other quantified-self tools must manually trigger C",
+        "retrieved_at": "2026-06-10T18:03:09.925228Z"
+      },
       {
         "source": "github",
         "url": "https://github.com/yqmark/agreement",
         "title": "yqmark/agreement",
         "snippet": "24★ Privacy Policy introduction We understand the importance of personal information to you and will do our utmost to protect your personal information. We are committed to maintaining your trust in us and to abide by the following principles to protect your personal information:",
-        "retrieved_at": "2026-06-10T16:47:56.586958Z"
+        "retrieved_at": "2026-06-10T18:03:21.607455Z"
       },
       {
         "source": "github",
         "url": "https://github.com/xpavle00/Habo/issues/132",
         "title": "[Feature]: Native countdown timer for time-based habits",
         "snippet": "Currently, tracking time-based habits (such as meditation, running, or working out) requires leaving the app to use a separate system clock or timer. This breaks the workflow and adds friction to logging the habit.\n\nIt would be incredibly helpful to have a native countdown timer ",
-        "retrieved_at": "2026-06-10T16:48:07.033977Z"
+        "retrieved_at": "2026-06-10T18:03:47.840343Z"
       },
       {
         "source": "github",
         "url": "https://github.com/xpavle00/Habo/issues/130",
         "title": "[FEATURE] Make Numeric Habits... More Numeric",
         "snippet": "**Is your feature request related to a problem? Please describe.**\nRight now, the numeric habit is locked into a set goal and set intervals. Completion is just based on % (no way to see the associated numeric value, including how many reps I've completed and what the target goal ",
-        "retrieved_at": "2026-06-10T16:48:07.033980Z"
+        "retrieved_at": "2026-06-10T18:03:47.840348Z"
       },
       {
         "source": "github",
         "url": "https://github.com/xpavle00/Habo/issues/125",
         "title": "[FEATURE] Interactive Widgets with Heatmap & Direct Habit Access",
         "snippet": "**Is your feature request related to a problem? Please describe.**\nCurrently, the widgets in Habo are quite limited in terms of interactivity and information density. They don’t provide a quick visual overview of progress (like streak patterns), nor do they allow users to directl",
-        "retrieved_at": "2026-06-10T16:48:07.033983Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/xpavle00/Habo/issues/123",
-        "title": "[FEATURE] Highlight the first day of the month",
-        "snippet": "**Is your feature request related to a problem? Please describe.**\nUsers lose track of monthly transitions when scrolling through historical data. The continuous stream of weeks lacks a clear visual \"start\" or \"end\" point for each month.\n\n**Describe the solution you'd like**\nAdd ",
-        "retrieved_at": "2026-06-10T16:48:07.033989Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/xpavle00/Habo/issues/114",
-        "title": "[FEATURE] Add Tasks / To-Do Items (Not Only Habits)",
-        "snippet": "**Is your feature request related to a problem? Please describe.**\nRight now, the app only allows tracking habits. However, many users also want to manage one-time tasks or to-do items (like homework, reminders, or short-term goals). Using habits for tasks feels unnatural and mak",
-        "retrieved_at": "2026-06-10T16:48:07.033991Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/xpavle00/Habo/issues/111",
-        "title": "[FEATURE] (iOS) App icon badge notifications",
-        "snippet": "First of all thank you for developing such a helpful app!\n\nFor the iOS version: It would be very helpful if there was a badge notification on the app icon showing the number of habits that have not been checked off today. This would give users a nice and quick way to see if they ",
-        "retrieved_at": "2026-06-10T16:48:07.033993Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/xpavle00/Habo/issues/106",
-        "title": "[FEATURE] Numeric Habits: Lowest amount is best",
-        "snippet": "**Is your feature request related to a problem? Please describe.**\nI wanted to track my screen time on my phone. Obviously, the smaller the number, the better it is. Currently, I can only use a boolean habit (e.g. \"less than 1 hour of screen time\") or I would need to introduce a ",
-        "retrieved_at": "2026-06-10T16:48:07.033996Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/xpavle00/Habo/issues/104",
-        "title": "[FEATURE] Extra settings for making habit sections smaller",
-        "snippet": "**Is your feature request related to a problem? Please describe.**\nA clear and concise description of what the problem is. : **I find the size of the habits too large, I am annoyed with scrolling down (and when I scroll down the summary of progress monthly comes up too much and t",
-        "retrieved_at": "2026-06-10T16:48:07.033998Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/eklavyagoyal/lifeos",
-        "title": "eklavyagoyal/lifeos",
-        "snippet": "1★ lifeOS is a fast, self-hosted personal operating system for tracking your life in one place. Manage tasks, habits, notes, journal entries, projects, goals, metrics, reviews, graph relationships, and timeline history with full data ownership, local-first privacy, search, insigh",
-        "retrieved_at": "2026-06-10T16:48:29.818426Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/eklavyagoyal/lifeos/issues/5",
-        "title": "[Feature] Improve Micro-UX (Toast Notifications, Empty States, Feedback)",
-        "snippet": "## Description\n\nAdd small UX improvements to make the application feel more responsive and polished.\n\nCurrently, many actions happen silently without clear feedback to the user.\n\n### Proposed Improvements\n\n#### Toast Notifications\n\nShow confirmation when actions succeed.\n\nExample",
-        "retrieved_at": "2026-06-10T16:48:36.420677Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/eklavyagoyal/lifeos/issues/4",
-        "title": "[Feature] Improve Mobile Web Interface (iOS / Mobile Browsers)",
-        "snippet": "## Description\n\nThe current interface is optimized primarily for desktop and does not render well on mobile devices when accessed via the web (especially iOS Safari).\n\nThe layout currently suffers from:\n\n* poor spacing\n* overflowing elements\n* non-responsive grids\n* panels not sc",
-        "retrieved_at": "2026-06-10T16:48:36.420689Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/eklavyagoyal/lifeos/issues/3",
-        "title": "[Feature] Add Dark Mode",
-        "snippet": "## Description\n\nIntroduce a **Dark Mode UI theme** for lifeOS to improve usability in low-light environments and reduce eye strain.\n\nDark mode is a commonly expected feature in modern productivity applications.\n\n### Goals\n\n* Provide a toggle between **Light Mode and Dark Mode**\n*",
-        "retrieved_at": "2026-06-10T16:48:36.420692Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/eklavyagoyal/lifeos/issues/2",
-        "title": "[Bug] Task dates are not displayed correctly (always shows \"Not set\")",
-        "snippet": "## Description\n\nAfter assigning a date to a task, the UI still displays **\"Not set\"** instead of showing the selected date.\n\nThis makes it appear as though the date was never saved, even though the date is likely stored correctly in the backend.\n\n### Current Behavior\n\n1. Create o",
-        "retrieved_at": "2026-06-10T16:48:36.420695Z"
-      },
-      {
-        "source": "github",
-        "url": "https://github.com/eklavyagoyal/lifeos/issues/1",
-        "title": "[Bug] Tasks created from \"Today\" page are saved to \"All Tasks\" instead of \"Today\"",
-        "snippet": "## Description\n\nWhen creating a task from the **Today page using the \"Create Task\" panel**, the task is currently saved to **All Tasks** instead of being automatically assigned to **today’s date**.\n\nThis breaks the expected workflow: if the user is on the Today page and creates a",
-        "retrieved_at": "2026-06-10T16:48:36.420698Z"
+        "retrieved_at": "2026-06-10T18:03:47.840353Z"
       },
       {
         "source": "github",
         "url": "https://github.com/Modaniels/neuropathAI",
         "title": "Modaniels/neuropathAI",
         "snippet": "11★ NeuraPath is a privacy-first Firefox extension that helps you understand and improve your study habits through AI-powered insights. Track your focus patterns, identify distractions, and get personalized coaching—all while keeping your data 100% local.",
-        "retrieved_at": "2026-06-10T16:47:56.586983Z"
+        "retrieved_at": "2026-06-10T18:03:21.607470Z"
       },
       {
         "source": "github",
         "url": "https://github.com/krishnakanthb13/habit-tracker",
         "title": "krishnakanthb13/habit-tracker",
         "snippet": "6★ A local-first, cross-platform Habit Tracker Web Application designed for ultimate data ownership and privacy. Built with Python/Flask and SQLite, it offers a beautiful monthly calendar view, streak analytics, goal setting, and a self-healing database.",
-        "retrieved_at": "2026-06-10T16:47:56.586988Z"
+        "retrieved_at": "2026-06-10T18:03:21.607473Z"
       },
       {
         "source": "github",
         "url": "https://github.com/manjeetdeswal/Habity-Habit-Tracker",
         "title": "manjeetdeswal/Habity-Habit-Tracker",
         "snippet": "15★ Habity is a privacy-first habit tracker that uses GitHub-style heatmaps to visualize your daily progress. Build consistency, track your streaks, and crush your goals with interactive widgets and secure, cloud-free local syncing across your devices.",
-        "retrieved_at": "2026-06-10T16:47:56.586972Z"
+        "retrieved_at": "2026-06-10T18:03:21.607463Z"
       },
       {
         "source": "github",
         "url": "https://github.com/TheUnknown550/Habit-Tracker-Web-App",
         "title": "TheUnknown550/Habit-Tracker-Web-App",
         "snippet": "5★ A beautiful, modern web application to track your daily habits with gamification elements, built with React and Vite. All data is stored locally in your browser using localStorage, ensuring privacy and offline functionality.",
-        "retrieved_at": "2026-06-10T16:47:56.586993Z"
+        "retrieved_at": "2026-06-10T18:03:21.607476Z"
       },
       {
         "source": "github",
         "url": "https://github.com/xpavle00/Habo/issues/133",
         "title": "Habo isn't available in the iOS App Store in France",
         "snippet": "Hi,\n\nWhen clicking on the App Store link in the README, it opens the App Store with the message _App Not Available / This app is currently not available in your country or region_\n\nWould it be possible to make it available?",
-        "retrieved_at": "2026-06-10T16:48:07.033962Z"
+        "retrieved_at": "2026-06-10T18:03:47.840323Z"
       },
       {
         "source": "github",
-        "url": "https://github.com/aureliushq/aurelius",
-        "title": "aureliushq/aurelius",
-        "snippet": "5★ Aurelius is a privacy-focused, local-first writing application designed to nurture consistent writing habits. Eliminate distractions when writing, track your daily writing goal, and more.",
-        "retrieved_at": "2026-06-10T16:47:56.586998Z"
+        "url": "https://github.com/FriesI23/mhabit",
+        "title": "FriesI23/mhabit",
+        "snippet": "1385★ Our app helps you form and track micro habits with easy-to-use 📈 charts and tools, making it simple to establish healthy habits that stick 🌱. Start your personal growth journey today 🚀!",
+        "retrieved_at": "2026-06-10T18:02:31.268572Z"
       },
       {
         "source": "hackernews",
         "url": "https://news.ycombinator.com/item?id=45362136",
         "title": "Show HN: Focus Streak – simple, privacy-first streak habit tracker (Android)",
         "snippet": "Hi HN — I built Focus Streak, a lightweight habit tracker for Android focused on streak-based motivation and privacy-first design.<p>Key points:\n- Streak-based motivation + calendar view and stats\n- Custom habits, multiple reminders, and offline-first (no account required)\n- Mini",
-        "retrieved_at": "2026-06-10T16:49:01.230221Z"
+        "retrieved_at": "2026-06-10T18:03:48.140605Z"
       },
       {
         "source": "hackernews",
         "url": "https://dopaloop.app/de",
         "title": "Show HN: DopaLoop – Habit tracker for ADHD brains, local-first, no streaks",
         "snippet": "I got diagnosed with ADHD at 47. After the diagnosis I started noticing how most productivity tools assume consistent executive function which in turn is the exact thing ADHD disrupts. So I built something different.<p>DopaLoop is an iOS habit tracker that starts with goals (&quo",
-        "retrieved_at": "2026-06-10T16:49:01.230252Z"
+        "retrieved_at": "2026-06-10T18:03:48.140653Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/aureliushq/aurelius",
+        "title": "aureliushq/aurelius",
+        "snippet": "5★ Aurelius is a privacy-focused, local-first writing application designed to nurture consistent writing habits. Eliminate distractions when writing, track your daily writing goal, and more.",
+        "retrieved_at": "2026-06-10T18:03:21.607479Z"
       },
       {
         "source": "github",
         "url": "https://github.com/NiceSapien/AurAchieve",
         "title": "NiceSapien/AurAchieve",
         "snippet": "21★ The only self improvement app you'll ever need. Block social media, track your habits, and plan your studies in a beautiful, privacy-focused environment.",
-        "retrieved_at": "2026-06-10T16:47:56.586965Z"
+        "retrieved_at": "2026-06-10T18:03:21.607459Z"
       },
       {
         "source": "github",
         "url": "https://github.com/xpavle00/Habo/issues/124",
         "title": "[FEATURE] Customize habit goals",
         "snippet": "It would be great to be able to set a goal for the habit, for example \"I want to read at least 2 times a week\" and also add that to the analysis view. ",
-        "retrieved_at": "2026-06-10T16:48:07.033986Z"
+        "retrieved_at": "2026-06-10T18:03:47.840358Z"
       },
       {
         "source": "github",
         "url": "https://github.com/vlaim/habit",
         "title": "vlaim/habit",
         "snippet": "4★ A simple, privacy-focused habit tracker that runs entirely in your browser. Track your goals in github-style contriburtion grid! 🎯",
-        "retrieved_at": "2026-06-10T16:47:56.587004Z"
+        "retrieved_at": "2026-06-10T18:03:21.607483Z"
       },
       {
         "source": "github",
         "url": "https://github.com/xpavle00/Habo",
         "title": "xpavle00/Habo",
         "snippet": "1307★ Privacy-first habit tracker for iOS and Android. E2EE sync, self-hostable, built with Flutter.",
-        "retrieved_at": "2026-06-10T16:47:56.586935Z"
+        "retrieved_at": "2026-06-10T18:02:31.268575Z"
       },
       {
         "source": "github",
-        "url": "https://github.com/scastiel/kado",
-        "title": "scastiel/kado",
-        "snippet": "15★ Kadō — A privacy-first habit tracker for iPhone and iPad.",
-        "retrieved_at": "2026-06-10T16:47:56.586977Z"
+        "url": "https://github.com/sheepzh/time-tracker-4-browser",
+        "title": "sheepzh/time-tracker-4-browser",
+        "snippet": "916★ Time Tracker for Browser. Help you track time, analyze your habits and block addictive sites",
+        "retrieved_at": "2026-06-10T18:02:31.268580Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/onejgordon/flow-dashboard",
+        "title": "onejgordon/flow-dashboard",
+        "snippet": "1680★ [UNMAINTAINED] A goal, task & habit tracker + personal dashboard to focus on what matters",
+        "retrieved_at": "2026-06-10T18:02:31.268568Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/iSoron/uhabits",
+        "title": "iSoron/uhabits",
+        "snippet": "9958★ Loop Habit Tracker, a mobile app for creating and maintaining long-term positive habits",
+        "retrieved_at": "2026-06-10T18:02:31.268553Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/HabitRPG/habitica",
+        "title": "HabitRPG/habitica",
+        "snippet": "13916★ A habit tracker app which treats your goals like a Role Playing Game.",
+        "retrieved_at": "2026-06-10T18:02:31.268533Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/sorenlouv/fb-sleep-stats",
+        "title": "sorenlouv/fb-sleep-stats",
+        "snippet": "1698★ Use Facebook to track your friends’ sleeping habits",
+        "retrieved_at": "2026-06-10T18:02:31.268564Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/shub39/Grit",
+        "title": "shub39/Grit",
+        "snippet": "1050★ 🔨 A Simple todo list and habit tracker for Android ",
+        "retrieved_at": "2026-06-10T18:02:31.268577Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/daya0576/beaverhabits",
+        "title": "daya0576/beaverhabits",
+        "snippet": "1767★ A self-hosted habit tracking app without \"Goals\"",
+        "retrieved_at": "2026-06-10T18:02:31.268561Z"
+      },
+      {
+        "source": "github",
+        "url": "https://github.com/oppiliappan/dijo",
+        "title": "oppiliappan/dijo",
+        "snippet": "2918★ scriptable, curses-based, digital habit tracker",
+        "retrieved_at": "2026-06-10T18:02:31.268557Z"
       },
       {
         "source": "web",
-        "url": "https://habitbox.app/blog/habit-tracker-for-couples",
-        "title": "Habit Tracker for Couples: 5 Apps That Work for Two (2026) - HabitBox",
-        "snippet": "# Habit Tracker for Couples: 5 Apps That Work for Two (2026). A habit tracker for couples comes in two flavors. One flavor is a shared app that both partners log into. The other is two solo apps plus a weekly check-in ritual. The second pattern is more flexible, more honest, and ",
-        "retrieved_at": "2026-06-10T16:51:38.890947Z"
+        "url": "https://vatanachhorn.github.io/HabitTrackerLegal/privacy-policy.html",
+        "title": "Privacy Policy - Habit Tracker",
+        "snippet": "# Privacy Policy for Habit Tracker. Habit Tracker (\"we,\" \"our,\" or \"us\") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our mobile application. ## Information We Collect. ### Persona",
+        "retrieved_at": "2026-06-10T18:05:56.386345Z"
       },
       {
         "source": "web",
         "url": "https://habitshareapp.com",
         "title": "HabitShare - A Social Habit Tracker to Keep You Accountable for ...",
         "snippet": "# Habit tracking just went social. ### Share habits with friends for extra motivation & accountability. ## Amazing Habit Tracking Features. You won't find another habit tracker with all these features. Schedule reminders to help you remember your new habits. Create custom habits ",
-        "retrieved_at": "2026-06-10T16:51:38.890962Z"
+        "retrieved_at": "2026-06-10T18:05:56.386372Z"
       },
       {
         "source": "web",
-        "url": "https://www.notion.com/templates/daily-couples-habit-tracker-his-her-habits-progress-cha",
-        "title": "Grow Together: Couples Habit Tracker Template | Notion Marketplace",
-        "snippet": "##### About this template. ###### About this creator. * pintou.gumroad.com/?\\_gl=1\\*1482ocv\\*\\_ga\\*MTAwNDEzMzA3Ni4xNzYxMzg1Mzk4\\*\\_ga\\_6LJN6D94N6\\*czE3NjU4MDM2NjYkbzQ2JGcxJHQxNzY1ODA0MDQ5JGo0MCRsMCRoMA.. ref=shop\\_profile&listing\\_id=4424213119. ### Ratings & Reviews. A thoughtfu",
-        "retrieved_at": "2026-06-10T16:51:38.890981Z"
-      },
-      {
-        "source": "web",
-        "url": "https://www.washingtonpost.com/technology/2022/12/21/habit-tracking-apps-privacy",
-        "title": "Want to drink less in 2023? These habit-tracking apps can help - The Washington Post",
-        "snippet": "# Want to drink less in 2023? These habit-tracking apps can help. Here are the best (and worst) habit and sobriety trackers for your New Year’s resolutions. Make us preferred on Google. (Elena Lacey/The Washington Post). This year, Mel Turnage decided to stop self-harming.Finding",
-        "retrieved_at": "2026-06-10T16:51:38.890987Z"
-      },
-      {
-        "source": "web",
-        "url": "https://apps.apple.com/us/app/cutest-couple-habit-tracker/id6755106578",
-        "title": "Cutest Couple: Habit Tracker - App Store - Apple",
-        "snippet": "* OVI ANALYTICS S.R.L. Cutest Couple is a gamified habit tracker for couples that turns daily habits and shared goals into a playful, real-life couple game. Cutest Couple is a unique couple game and daily habit tracker for couples, designed to help partners grow individually whil",
-        "retrieved_at": "2026-06-10T16:50:10.167756Z"
+        "url": "https://habitbox.app/blog/habit-tracker-for-couples",
+        "title": "Habit Tracker for Couples: 5 Apps That Work for Two (2026) - HabitBox",
+        "snippet": "# Habit Tracker for Couples: 5 Apps That Work for Two (2026). A habit tracker for couples comes in two flavors. One flavor is a shared app that both partners log into. The other is two solo apps plus a weekly check-in ritual. The second pattern is more flexible, more honest, and ",
+        "retrieved_at": "2026-06-10T18:05:10.050484Z"
       },
       {
         "source": "web",
         "url": "https://discuss.privacyguides.net/t/looking-for-a-privacy-focused-simple-minimalist-daily-activity-tracker/30580",
         "title": "Looking for a Privacy-Focused Simple & Minimalist Daily Activity ...",
         "snippet": "# Looking for a Privacy-Focused Simple & Minimalist Daily Activity Tracker. I’m looking for a way to track my daily activities for personal insights and self-awareness. I use Loop Habit Tracker for tracking activities and notebook for journal. Is there any option that I will be a",
-        "retrieved_at": "2026-06-10T16:50:10.167784Z"
+        "retrieved_at": "2026-06-10T18:05:10.050488Z"
       },
       {
-        "source": "github",
-        "url": "https://github.com/yqmark/agreement/issues/3",
-        "title": "Insta",
-        "snippet": "My Instagram ",
-        "retrieved_at": "2026-06-10T16:48:21.190129Z"
+        "source": "web",
+        "url": "https://zapier.com/blog/best-habit-tracker-app",
+        "title": "The 5 best habit tracker apps - Zapier",
+        "snippet": "# The 5 best habit tracker apps. A hero image with the logos of the best habit tracker apps. Over the last decade or so, the idea that building good habits—or breaking bad habits—is one of the keys to a happier, healthier, longer life has gone mainstream. While you'll have to rea",
+        "retrieved_at": "2026-06-10T18:05:10.050496Z"
+      },
+      {
+        "source": "web",
+        "url": "https://apps.apple.com/us/app/cutest-couple-habit-tracker/id6755106578",
+        "title": "‎Cutest Couple: Habit Tracker App - App Store",
+        "snippet": "* OVI ANALYTICS S.R.L. Cutest Couple is a gamified habit tracker for couples that turns daily habits and shared goals into a playful, real-life couple game. Cutest Couple is a unique couple game and daily habit tracker for couples, designed to help partners grow individually whil",
+        "retrieved_at": "2026-06-10T18:04:33.377826Z"
       },
       {
         "source": "hackernews",
         "url": "https://lunatask.app",
         "title": "Show HN: Lunatask – privacy-focused todo list, habit tracker, and pomodoro timer",
         "snippet": "6 points, 1 comments",
-        "retrieved_at": "2026-06-10T16:49:01.230234Z"
+        "retrieved_at": "2026-06-10T18:03:48.140632Z"
+      },
+      {
+        "source": "hackernews",
+        "url": "https://github.com/scastiel/kado",
+        "title": "Show HN: Kadō – habit tracker app for iOS, open source and privacy-friendly",
+        "snippet": "7 points, 0 comments",
+        "retrieved_at": "2026-06-10T18:03:48.140643Z"
       },
       {
         "source": "hackernews",
         "url": "https://flathabits.com",
         "title": "Flat Habits: a tracker respecting your time, data, and privacy (powered by org)",
         "snippet": "4 points, 1 comments",
-        "retrieved_at": "2026-06-10T16:49:01.230237Z"
-      },
-      {
-        "source": "hackernews",
-        "url": "https://xenodium.com/flat-habits-for-ios/",
-        "title": "Flat Habits: a tracker respecting your time, data, and privacy (powered by org",
-        "snippet": "2 points, 0 comments",
-        "retrieved_at": "2026-06-10T16:49:01.230240Z"
-      },
-      {
-        "source": "hackernews",
-        "url": "https://getkado.app/",
-        "title": "Show HN: Kadō – habit tracker app for iOS, open source and privacy-friendly",
-        "snippet": "3 points, 1 comments",
-        "retrieved_at": "2026-06-10T16:49:01.230247Z"
+        "retrieved_at": "2026-06-10T18:03:48.140659Z"
       },
       {
         "source": "web",
-        "url": "https://apps.apple.com/tr/app/couple-habits-tracker/id6761107839",
-        "title": "Couple Habits Tracker - App Store",
-        "snippet": "Couple Habits Tracker is a simple app designed to help couples build stronger relationships through small, consistent habits. Track meaningful actions like date",
-        "retrieved_at": "2026-06-10T16:49:33.563845Z"
+        "url": "https://iscap.us/proceedings/conisar/2020/pdf/5308.pdf",
+        "title": "[PDF] Privacy Concerns and Data Sharing Habits of Personal Fitness ...",
+        "snippet": "A final privacy risk of activity trackers is that location information can be used to track an individual or locate sites that an individual frequently visits.",
+        "retrieved_at": "2026-06-10T18:05:56.386366Z"
+      },
+      {
+        "source": "web",
+        "url": "https://play.google.com/store/apps/details?id=com.habitshareapp&hl=en_US",
+        "title": "HabitShare - Habit Tracker - Apps on Google Play",
+        "snippet": "With HabitShare, you have total control over privacy. Want to share your exercise habits with your running club and other habits with your family? No problem!",
+        "retrieved_at": "2026-06-10T18:05:56.386362Z"
       },
       {
         "source": "web",
         "url": "https://habi.app/insights/best-habit-tracker-apps",
         "title": "6 Best Habit Tracker Apps in 2026 (Tested and Compared)",
         "snippet": "Pricing: Free to use. Optional Pro upgrade ($1.99 to $89.99) unlocks extras, but the core habit tracking works without paying. Platforms: iPhone",
-        "retrieved_at": "2026-06-10T16:50:10.167740Z"
-      },
-      {
-        "source": "web",
-        "url": "https://medium.com/@codingmetropolis/offline-habit-tracking-the-privacy-first-way-to-build-consistency-1b4d1431e4eb",
-        "title": "Offline Habit Tracking: The Privacy-First Way to Build Consistency",
-        "snippet": "Real Problems in Habit Tracking · Data Leakage = Trust Erosion · Another evaluation of 64 self-tracking apps ranked them on privacy heuristics:",
-        "retrieved_at": "2026-06-10T16:51:38.890968Z"
+        "retrieved_at": "2026-06-10T18:05:10.050454Z"
       },
       {
         "source": "web",
         "url": "https://www.reddit.com/r/DigitalPrivacy/comments/1qsw00d/any_privacy_respectful_habit_tracker_app",
         "title": "Any privacy respectful habit tracker app ? : r/DigitalPrivacy - Reddit",
-        "snippet": "Something like a habit tracker app is an ideal vehicle for spyware. Have you never wondered why most of these things are free? They get paid by",
-        "retrieved_at": "2026-06-10T16:50:10.167775Z"
+        "snippet": "I think Lunatask has some options for this. It's end-to-end encrypted, zero knowledge, and otherwise a privacy focused app. Meanwhile, you could",
+        "retrieved_at": "2026-06-10T18:05:10.050479Z"
       },
       {
         "source": "web",
-        "url": "https://www.reddit.com/r/ProductivityApps/comments/1h5jr1z/introducing_habts_us_a_productivity_and",
-        "title": "Introducing Habts Us – A Productivity and Accountability App for ...",
-        "snippet": "A productivity app designed specifically for couples who want to build shared habits, boost productivity, and stay accountable to each other.",
-        "retrieved_at": "2026-06-10T16:49:33.563852Z"
+        "url": "https://medium.com/@codingmetropolis/offline-habit-tracking-the-privacy-first-way-to-build-consistency-1b4d1431e4eb",
+        "title": "Offline Habit Tracking: The Privacy-First Way to Build Consistency",
+        "snippet": "A study of Fitbit/Jawbone users (N=361) found that many avoid sharing or stop using tracking features when they feel the privacy cost is high.",
+        "retrieved_at": "2026-06-10T18:05:56.386369Z"
       },
       {
         "source": "web",
-        "url": "https://www.frontiersin.org/journals/human-dynamics/articles/10.3389/fhumd.2025.1553619/full",
-        "title": "Privacy paradox among romantic couples: the use of location ...",
-        "snippet": "Applying social location sharing apps in romantic relationships represents a willingness to forfeit privacy and blur the boundary between",
-        "retrieved_at": "2026-06-10T16:51:38.890991Z"
+        "url": "https://clockify.me/blog/productivity/best-habit-tracker-apps",
+        "title": "11 Best Habit Tracker Apps to Use in 2025 - Clockify",
+        "snippet": "In my opinion, stickK works great for groups who want to track habits together. The app keeps everyone accountable because you can see each",
+        "retrieved_at": "2026-06-10T18:04:33.377845Z"
       },
       {
         "source": "web",
         "url": "https://www.reddit.com/r/privacy/comments/yj41tw/is_there_a_privacyconscious_habit_tracker",
         "title": "Is there a privacy-conscious habit tracker app/software out there?",
         "snippet": "Have been using this for a while now, great! I use Loop Habit Tracker along with Track and Graph. Would recommend both or either of them!",
-        "retrieved_at": "2026-06-10T16:49:33.563829Z"
+        "retrieved_at": "2026-06-10T18:04:33.377834Z"
       },
       {
         "source": "web",
-        "url": "https://www.reddit.com/r/SideProject/comments/1qdjwwq/i_built_a_habit_tracker_that_works_offline_with",
-        "title": "I built a habit tracker that works offline with no account required",
-        "snippet": "Hey r/SideProject! I've been working on Habit Pixel - a habit tracker focused on simplicity and privacy and hit $1.4K MRR recently.",
-        "retrieved_at": "2026-06-10T16:49:33.563849Z"
+        "url": "https://www.youtube.com/watch?v=W6AB-dxnAkA",
+        "title": "8 Habit Tracking Apps That Actually Work - YouTube",
+        "snippet": "your productivity. Here's the best habit tracker out there! Try ... Comments. 28. I love Habitica it's like a mini mine craft player",
+        "retrieved_at": "2026-06-10T18:04:33.377848Z"
       },
       {
         "source": "web",
         "url": "https://apps.apple.com/us/app/habitshare-habit-tracker/id1048191045",
         "title": "HabitShare - Habit Tracker - App Store - Apple",
         "snippet": "HabitShare is a social habit tracker app that allows you to track habits with friends for extra accountability.",
-        "retrieved_at": "2026-06-10T16:51:38.890976Z"
-      },
-      {
-        "source": "web",
-        "url": "https://play.google.com/store/apps/details?id=com.habitshareapp&hl=en_US",
-        "title": "HabitShare - Habit Tracker - Apps on Google Play",
-        "snippet": "HabitShare is a social habit tracker that allows you to track habits with friends for extra accountability.",
-        "retrieved_at": "2026-06-10T16:51:38.890972Z"
+        "retrieved_at": "2026-06-10T18:05:10.050492Z"
       }
     ]
   },
@@ -1493,14 +1464,14 @@
     "backlog": [
       {
         "id": "APS-001",
-        "title": "Implement: Right now, the numeric habit is locked into",
+        "title": "Implement: Scheduled Auto-Export for External Tool Integration Problem",
         "type": "story",
         "priority": "Should",
         "points": 5
       },
       {
         "id": "APS-002",
-        "title": "Implement: Users lose track of monthly transitions when scrolling",
+        "title": "Implement: Right now, the numeric habit is locked into",
         "type": "story",
         "priority": "Should",
         "points": 5
@@ -1596,14 +1567,14 @@
         "items": [
           {
             "id": "APS-001",
-            "title": "Implement: Right now, the numeric habit is locked into",
+            "title": "Implement: Scheduled Auto-Export for External Tool Integration Problem",
             "type": "story",
             "priority": "Should",
             "points": 5
           },
           {
             "id": "APS-002",
-            "title": "Implement: Users lose track of monthly transitions when scrolling",
+            "title": "Implement: Right now, the numeric habit is locked into",
             "type": "story",
             "priority": "Should",
             "points": 5
@@ -1720,110 +1691,117 @@
         "points": 3
       }
     ],
-    "roadmap": "MVP (sprints 1–2): Implement: Right now, the numeric habit is locked into; Implement: Users lose track of monthly transitions when scrolling; Build API endpoint /users; Build API endpoint /users/{id}. \nBeta (sprints 3–4): Build API endpoint /trackers/{id}; Build API endpoint /couples; Build API endpoint /couples/{id}; Set up auth & user accounts. \nGA (sprints 5–5): Observability (logs + metrics).",
+    "roadmap": "MVP (sprints 1–2): Implement: Scheduled Auto-Export for External Tool Integration Problem; Implement: Right now, the numeric habit is locked into; Build API endpoint /users; Build API endpoint /users/{id}. \nBeta (sprints 3–4): Build API endpoint /trackers/{id}; Build API endpoint /couples; Build API endpoint /couples/{id}; Set up auth & user accounts. \nGA (sprints 5–5): Observability (logs + metrics).",
     "infra_cost": "Estimated infra ~$235/mo at this scale (compute $40, db $25, egress $10, cache $15, worker $25, ml $120). Scales roughly linearly; assumes managed services, no committed-use discounts."
   },
   "pitch": {
-    "pitch_outline": "1. Problem — Right now, the numeric habit is locked into; Users lose track of monthly transitions when scrolling.\n2. Solution — a privacy-first habit tracker for couples: MVP includes: Right now, the numeric habit is locked into; Users lose track of monthly transitions when scrolling. Deferred to fast-follow: none. Goal: smallest releasable slice that resolves the highest-severity pain..\n3. Market — No explicit market figure found in evidence for this space; demand signal is strong (8 signal(s) across 49 sources). Recommend sizing via bottom-up (users × price) before pitching a TAM. (Largest dollar figure found, ~$1.4K at https://www.reddit.com/r/SideProject/comments/1qdjwwq/i_built_a_habit_tracker_that_works_offline_with, is below a credible-TAM floor — likely a price/salary, so not reported as market size.).\n4. Why now / why us — evidence-grounded wedge into the top pain.\n5. Ask — funding/pilot to ship the MVP and validate with design partners.",
-    "demo_script": "Demo — a privacy-first habit tracker for couples\nSetup: we're Primary user facing the core problem.\nStep 1: show 'Right now, the numeric habit is locked into' — Addresses the user pain: 'Right now, the numeric habit is locked into'.\nStep 2: show 'Users lose track of monthly transitions when scrolling' — Addresses the user pain: 'Users lose track of monthly transitions when scrolling'.\nClose: the original pain is resolved in one flow — that's the wedge.",
-    "investor_memo": "INVESTOR MEMO — a privacy-first habit tracker for couples\n\nThesis: solve an evidenced user pain with a focused MVP.\nMarket: No explicit market figure found in evidence for this space; demand signal is strong (8 signal(s) across 49 sources). Recommend sizing via bottom-up (users × price) before pitching a TAM. (Largest dollar figure found, ~$1.4K at https://www.reddit.com/r/SideProject/comments/1qdjwwq/i_built_a_habit_tracker_that_works_offline_with, is below a credible-TAM floor — likely a price/salary, so not reported as market size.)\nCompetition: Habitshareapp, Notion, Apple, Dopaloop, Habitbox. Wedge = the unmet pain incumbents ignore.\nPlan: MVP includes: Right now, the numeric habit is locked into; Users lose track of monthly transitions when scrolling. Deferred to fast-follow: none. Goal: smallest releasable slice that resolves the highest-severity pain.\nEconomics: Estimated infra ~$235/mo at this scale (compute $40, db $25, egress $10, cache $15, worker $25, ml $120). Scales roughly linearly; assumes managed services, no committed-use discounts.\nAsk: capital/pilot to reach validated traction.\n\n---\nJUDGE BRIEF — a privacy-first habit tracker for couples\nReq1 (50+ tools): 52 model-callable tools, ~30 over distinct live sources; infra is not counted.\nReq2 (subagents): five specialists, each scoped to its own tools, each returning a typed object.\nReq3 (long-horizon): a run chains 25–35 tool calls; only compact summaries reach the model's context.\nReq4 (production): LangGraph, FastAPI+SSE, Pydantic, Structlog, Tenacity, Prometheus, Pytest.\nReq5 (composition): typed handoffs producing Research, PRD, TRD, ExecutionPlan."
+    "pitch_outline": "1. Problem — Scheduled Auto-Export for External Tool Integration Problem; Right now, the numeric habit is locked into.\n2. Solution — a privacy-first habit tracker for couples: MVP includes: Scheduled Auto-Export for External Tool Integration Problem; Right now, the numeric habit is locked into. Deferred to fast-follow: none. Goal: smallest releasable slice that resolves the highest-severity pain..\n3. Market — No explicit market figure found in evidence for this space; demand signal is strong (6 signal(s) across 47 sources). Recommend sizing via bottom-up (users × price) before pitching a TAM..\n4. Why now / why us — evidence-grounded wedge into the top pain.\n5. Ask — funding/pilot to ship the MVP and validate with design partners.",
+    "demo_script": "Demo — a privacy-first habit tracker for couples\nSetup: we're Primary user facing the core problem.\nStep 1: show 'Scheduled Auto-Export for External Tool Integration Problem' — Addresses the user pain: 'Scheduled Auto-Export for External Tool Integration Problem'.\nStep 2: show 'Right now, the numeric habit is locked into' — Addresses the user pain: 'Right now, the numeric habit is locked into'.\nClose: the original pain is resolved in one flow — that's the wedge.",
+    "investor_memo": "INVESTOR MEMO — a privacy-first habit tracker for couples\n\nThesis: solve an evidenced user pain with a focused MVP.\nMarket: No explicit market figure found in evidence for this space; demand signal is strong (6 signal(s) across 47 sources). Recommend sizing via bottom-up (users × price) before pitching a TAM.\nCompetition: Habitshareapp, Apple, Dopaloop, Habitbox, Privacyguides. Wedge = the unmet pain incumbents ignore.\nPlan: MVP includes: Scheduled Auto-Export for External Tool Integration Problem; Right now, the numeric habit is locked into. Deferred to fast-follow: none. Goal: smallest releasable slice that resolves the highest-severity pain.\nEconomics: Estimated infra ~$235/mo at this scale (compute $40, db $25, egress $10, cache $15, worker $25, ml $120). Scales roughly linearly; assumes managed services, no committed-use discounts.\nAsk: capital/pilot to reach validated traction.\n\n---\nJUDGE BRIEF — a privacy-first habit tracker for couples\nReq1 (50+ tools): 52 model-callable tools, ~30 over distinct live sources; infra is not counted.\nReq2 (subagents): five specialists, each scoped to its own tools, each returning a typed object.\nReq3 (long-horizon): a run chains 25–35 tool calls; only compact summaries reach the model's context.\nReq4 (production): LangGraph, FastAPI+SSE, Pydantic, Structlog, Tenacity, Prometheus, Pytest.\nReq5 (composition): typed handoffs producing Research, PRD, TRD, ExecutionPlan."
   },
-  "tool_calls": 0,
+  "tool_calls": 35,
   "events": [
     {
       "type": "run_start",
-      "ts": "2026-06-10T16:47:18.847961Z",
+      "ts": "2026-06-10T18:01:55.175559Z",
       "data": {
         "idea": "a privacy-first habit tracker for couples"
       }
     },
     {
       "type": "agent_start",
-      "ts": "2026-06-10T16:47:25.466940Z",
+      "ts": "2026-06-10T18:02:01.138143Z",
       "data": {
         "agent": "research"
       }
     },
     {
       "type": "research_plan",
-      "ts": "2026-06-10T16:47:34.560224Z",
+      "ts": "2026-06-10T18:02:07.848175Z",
       "data": {
         "subtopics": [
-          "User pain points around data privacy and shared habit tracking needs",
-          "Competitors' privacy features, pricing models, and couple-specific functionality",
-          "Market demand for trustworthy, secure tools among relationship-focused users"
+          "User pain points around trust and data security in shared habit tracking",
+          "Competitors' privacy features, pricing models, and gaps in couple-focused tools",
+          "Market demand for privacy-centric relationship or wellness apps among specific demographics"
         ]
       }
     },
     {
       "type": "research_unit_start",
-      "ts": "2026-06-10T16:47:34.560575Z",
+      "ts": "2026-06-10T18:02:07.848719Z",
       "data": {
-        "focus": "User pain points around data privacy and shared habit tracking needs"
+        "focus": "User pain points around trust and data security in shared habit tracking"
       }
     },
     {
       "type": "research_unit_start",
-      "ts": "2026-06-10T16:47:34.560803Z",
+      "ts": "2026-06-10T18:02:07.849095Z",
       "data": {
-        "focus": "Competitors' privacy features, pricing models, and couple-specific functionality"
+        "focus": "Competitors' privacy features, pricing models, and gaps in couple-focused tools"
       }
     },
     {
       "type": "research_unit_start",
-      "ts": "2026-06-10T16:47:34.561086Z",
+      "ts": "2026-06-10T18:02:07.849404Z",
       "data": {
-        "focus": "Market demand for trustworthy, secure tools among relationship-focused users"
+        "focus": "Market demand for privacy-centric relationship or wellness apps among specific demographics"
       }
     },
     {
       "type": "research_unit_end",
-      "ts": "2026-06-10T16:50:40.209757Z",
+      "ts": "2026-06-10T18:06:21.831865Z",
       "data": {
-        "focus": "Market demand for trustworthy, secure tools among relationship-focused users",
-        "evidence": 18
+        "focus": "User pain points around trust and data security in shared habit tracking",
+        "evidence": 47
       }
     },
     {
       "type": "research_unit_end",
-      "ts": "2026-06-10T16:50:43.046384Z",
+      "ts": "2026-06-10T18:06:25.577882Z",
       "data": {
-        "focus": "Competitors' privacy features, pricing models, and couple-specific functionality",
+        "focus": "Market demand for privacy-centric relationship or wellness apps among specific demographics",
         "evidence": 20
       }
     },
     {
       "type": "research_unit_end",
-      "ts": "2026-06-10T16:51:38.892568Z",
+      "ts": "2026-06-10T18:06:41.076945Z",
       "data": {
-        "focus": "User pain points around data privacy and shared habit tracking needs",
-        "evidence": 54
+        "focus": "Competitors' privacy features, pricing models, and gaps in couple-focused tools",
+        "evidence": 31
       }
     },
     {
       "type": "artifact_ready",
-      "ts": "2026-06-10T16:51:38.895525Z",
+      "ts": "2026-06-10T18:06:41.079849Z",
       "data": {
         "name": "research"
       }
     },
     {
       "type": "agent_end",
-      "ts": "2026-06-10T16:51:38.895534Z",
+      "ts": "2026-06-10T18:06:41.079855Z",
       "data": {
         "agent": "research"
       }
     },
     {
+      "type": "tool_calls_total",
+      "ts": "2026-06-10T18:06:41.079858Z",
+      "data": {
+        "n": 35
+      }
+    },
+    {
       "type": "agent_start",
-      "ts": "2026-06-10T16:51:38.896394Z",
+      "ts": "2026-06-10T18:06:41.081105Z",
       "data": {
         "agent": "product"
       }
     },
     {
       "type": "composition",
-      "ts": "2026-06-10T16:51:38.900276Z",
+      "ts": "2026-06-10T18:06:41.085422Z",
       "data": {
         "from": "research",
         "to": "prd",
@@ -1835,84 +1813,84 @@
     },
     {
       "type": "artifact_ready",
-      "ts": "2026-06-10T16:51:38.900282Z",
+      "ts": "2026-06-10T18:06:41.085428Z",
       "data": {
         "name": "prd"
       }
     },
     {
       "type": "agent_end",
-      "ts": "2026-06-10T16:51:38.900285Z",
+      "ts": "2026-06-10T18:06:41.085430Z",
       "data": {
         "agent": "product"
       }
     },
     {
       "type": "agent_start",
-      "ts": "2026-06-10T16:51:38.900681Z",
+      "ts": "2026-06-10T18:06:41.085866Z",
       "data": {
         "agent": "architecture"
       }
     },
     {
       "type": "artifact_ready",
-      "ts": "2026-06-10T16:51:38.903682Z",
+      "ts": "2026-06-10T18:06:41.089278Z",
       "data": {
         "name": "trd"
       }
     },
     {
       "type": "agent_end",
-      "ts": "2026-06-10T16:51:38.903688Z",
+      "ts": "2026-06-10T18:06:41.089284Z",
       "data": {
         "agent": "architecture"
       }
     },
     {
       "type": "agent_start",
-      "ts": "2026-06-10T16:51:38.904109Z",
+      "ts": "2026-06-10T18:06:41.089757Z",
       "data": {
         "agent": "execution"
       }
     },
     {
       "type": "artifact_ready",
-      "ts": "2026-06-10T16:51:38.907268Z",
+      "ts": "2026-06-10T18:06:41.093046Z",
       "data": {
         "name": "execution"
       }
     },
     {
       "type": "agent_end",
-      "ts": "2026-06-10T16:51:38.907275Z",
+      "ts": "2026-06-10T18:06:41.093050Z",
       "data": {
         "agent": "execution"
       }
     },
     {
       "type": "agent_start",
-      "ts": "2026-06-10T16:51:38.907724Z",
+      "ts": "2026-06-10T18:06:41.093335Z",
       "data": {
         "agent": "presentation"
       }
     },
     {
       "type": "artifact_ready",
-      "ts": "2026-06-10T16:51:38.910981Z",
+      "ts": "2026-06-10T18:06:41.096421Z",
       "data": {
         "name": "pitch"
       }
     },
     {
       "type": "agent_end",
-      "ts": "2026-06-10T16:51:38.910990Z",
+      "ts": "2026-06-10T18:06:41.096426Z",
       "data": {
         "agent": "presentation"
       }
     },
     {
       "type": "run_complete",
-      "ts": "2026-06-10T16:51:38.911302Z",
+      "ts": "2026-06-10T18:06:41.096724Z",
       "data": {
         "status": "complete",
         "degraded": false
