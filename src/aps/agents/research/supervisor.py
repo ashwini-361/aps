@@ -93,21 +93,23 @@ def run_research_fanout(idea: str, on_event: Callable | None = None) -> Research
     units = plan_subtopics(idea)
     _emit(on_event, "research_plan", {"subtopics": units})
 
-    def _unit(topic: str) -> list[Evidence]:
+    def _unit(topic: str) -> tuple[list[Evidence], int]:
         _emit(on_event, "research_unit_start", {"focus": topic})
         try:
-            ev = gather_evidence(idea, focus=topic)
+            ev, n = gather_evidence(idea, focus=topic)
         except Exception as e:  # degrade this unit, keep the fan-out alive
             _emit(on_event, "error",
                   {"agent": "research_unit", "focus": topic, "error": str(e)[:200]})
-            ev = []
+            ev, n = [], 0
         _emit(on_event, "research_unit_end", {"focus": topic, "evidence": len(ev)})
-        return ev
+        return ev, n
 
     merged: list[Evidence] = []
+    total_calls = 0
     with ThreadPoolExecutor(max_workers=max(1, s.max_concurrent_researchers)) as pool:
-        for ev in pool.map(_unit, units):
+        for ev, n in pool.map(_unit, units):
             merged.extend(ev)
+            total_calls += n
 
     # Empty-merge guard: if every unit came back empty (e.g. all 429'd), retry once on the
     # single-unit path; if STILL empty, return empty and let the orchestrator's no-evidence
@@ -116,11 +118,15 @@ def run_research_fanout(idea: str, on_event: Callable | None = None) -> Research
         _emit(on_event, "error",
               {"agent": "research", "error": "fan-out produced no evidence; retrying single-unit"})
         try:
-            merged = gather_evidence(idea)
+            ev, n = gather_evidence(idea)
+            merged.extend(ev)
+            total_calls += n
         except Exception as e:
             _emit(on_event, "error", {"agent": "research", "error": str(e)[:200]})
         if not merged:
             _emit(on_event, "error",
                   {"agent": "research", "error": "no evidence after single-unit retry"})
 
-    return _compress(idea, merged)
+    result = _compress(idea, merged)
+    result.tool_calls = total_calls
+    return result

@@ -75,6 +75,7 @@ class ResearchReturn(BaseModel):
     pain_points: list[PainPoint] = []
     evidence: list[Evidence] = []
     degraded: bool = False  # True when this is the stub fixture (no live research ran)
+    tool_calls: int = 0     # actual LLM-side tool invocations that produced this brief
 
 
 class PRD(BaseModel):

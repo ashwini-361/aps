@@ -45,7 +45,9 @@ def _research_node(bus: EventBus, run_id: str):
         research = _research(state.idea, bus, run_id)
         _emit(bus, run_id, "artifact_ready", {"name": "research"})
         _emit(bus, run_id, "agent_end", {"agent": "research"})
-        return {"research": research, "current_agent": "product"}
+        n = research.tool_calls if research else 0
+        _emit(bus, run_id, "tool_calls_total", {"n": n})
+        return {"research": research, "current_agent": "product", "tool_calls": n}
     return node
 
 
