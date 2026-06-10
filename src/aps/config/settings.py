@@ -132,13 +132,14 @@ def get_chat_model(temperature: float = 0.2, *, role: str = "default"):
     provider = resolved_provider()
 
     if provider == "gemini":
-        from langchain_google_genai import ChatGoogleGenerativeAI
-
+        # Check the key BEFORE importing the provider lib, so "raises without a key" works
+        # even where the optional package isn't installed (CI runs provider-package-free).
         api_key = gemini_key()
         if not api_key:
             raise RuntimeError(
                 "No Gemini key (GEMINI_API_KEY / GOOGLE_API_KEY) for APS_MODEL_PROVIDER=gemini."
             )
+        from langchain_google_genai import ChatGoogleGenerativeAI
         model_id = (
             s.gemini_compression_model if role == "compression" else s.gemini_model
         )
