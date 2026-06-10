@@ -76,9 +76,9 @@ Legend — effort: **S** ≤½ day · **M** 1–2 days · **L** 3+ days. Impact:
   - [ ] Interactive node graph: `Source → Pain Point → PRD Requirement → Architecture Decision`
   - [ ] Backend: emit an explicit traceability map (extend the `composition` event with edges); frontend: render with a graph lib (react-flow / cytoscape)
   - [ ] *Almost nobody builds this* — highest novelty payoff
-- [ ] **T2.2 — Architecture Visualizer** · M · ⭐⭐⭐⭐
-  - [ ] `render/architecture_mmd.py`: TRD (entities + OpenAPI + components) → **Mermaid** diagram
-  - [ ] Add `?format=mermaid` to the artifact endpoint; frontend renders it live
+- [x] **T2.2 — Architecture Visualizer** · M · ⭐⭐⭐⭐ — ✅ done
+  - [x] `render/architecture_mmd.py`: TRD → **Mermaid** system flowchart + ER diagram
+  - [x] `?format=mermaid` on the TRD artifact endpoint; demo drops `trd.mermaid.md`
 - [ ] **T2.3 — Autonomous Debate (Risk agent)** · M · ⭐⭐⭐⭐⭐
   - [ ] New skeptic agent: argues *against* building, grounded in the same evidence (weak market, strong incumbents, high tech risk)
   - [ ] A verdict synthesizer: Build / Pivot / Don't — with reasons. *Demonstrates real multi-agent behavior, not a pipeline.*
