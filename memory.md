@@ -235,6 +235,7 @@ one cohesive PR each, sequentially merged:
   registry tool (52 count stays honest), NOT in the frozen `StudioState`. Computed on-demand
   from the run's stored research/PRD; exposed at `GET /runs/{id}/score[?format=md]`; rendered
   to a scorecard; printed by `demo_run.py`. ← *this PR*
-- [ ] Architecture-diagram Mermaid renderer (T2.2) — next
+- [x] Architecture-diagram Mermaid renderer (T2.2) — TRD → system flowchart + ER diagram;
+  `GET /runs/{id}/artifacts/trd?format=mermaid`; demo drops `trd.mermaid.md`. ← *this PR*
 - [ ] Autonomous Debate / Risk agent (T2.3) · GitHub Launch Mode (T2.4) · Explain-Why (T2.5)
 - **Invariant kept:** JSON-native pipeline, frozen `state/models.py`, 52-tool count, 201 tests.
