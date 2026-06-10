@@ -94,6 +94,13 @@ def test_full_run_via_api(client):
     dbmd = client.get(f"/runs/{run_id}/debate?format=md", headers=HDR)
     assert dbmd.status_code == 200 and "Verdict" in dbmd.text
 
+    # GitHub Launch Mode (T2.4): dry-run preview creates nothing, returns the plan
+    lr = client.post(f"/runs/{run_id}/launch/github", json={"dry_run": True}, headers=HDR)
+    assert lr.status_code == 200
+    lbody = lr.json()
+    assert lbody["dry_run"] is True and lbody["created"] is False
+    assert "Preview" in lbody["message"]
+
 
 def test_unknown_artifact_and_run(client):
     assert client.get("/runs/does_not_exist", headers=HDR).status_code == 404

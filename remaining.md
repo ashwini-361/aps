@@ -82,9 +82,9 @@ Legend — effort: **S** ≤½ day · **M** 1–2 days · **L** 3+ days. Impact:
 - [x] **T2.3 — Autonomous Debate (Risk agent)** · M · ⭐⭐⭐⭐⭐ — ✅ done
   - [x] Skeptic agent (`run_risk`) argues *against*, grounded in the same evidence
   - [x] Verdict synthesizer (`run_debate`): Build / Pivot / Don't + confidence; `GET /runs/{id}/debate[?format=md]`
-- [ ] **T2.4 — GitHub "Launch Mode"** · M–L · ⭐⭐⭐⭐⭐
-  - [ ] New tool `github_create_project`: from `repo_plan` + `backlog`, create a repo, push a README, open issues + milestones (GitHub API; needs a PAT)
-  - [ ] Run-complete shows: `✓ GitHub Repository Generated` with a live link — *tangible, un-fakeable*
+- [x] **T2.4 — GitHub "Launch Mode"** · M–L · ⭐⭐⭐⭐⭐ — ✅ done (real GitHub REST API)
+  - [x] `src/aps/launch/`: from PRD + ExecutionPlan, create repo + README + milestones + issues
+  - [x] `POST /runs/{id}/launch/github` (real with PAT; preview without); live smoke script
 - [ ] **T2.5 — Explain-Why / Judge Mode** · S–M · ⭐⭐⭐⭐
   - [ ] Per feature/requirement: which evidence motivated it, which competitor inspired it, a confidence score
   - [ ] Backend: attach this to the PRD assembly (it already has the data); frontend: an "Explain why" button

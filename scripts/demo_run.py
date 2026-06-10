@@ -84,6 +84,15 @@ def main() -> int:
         print(f"\nDebate verdict: {dbt.verdict}  (confidence {int(dbt.confidence * 100)}%)")
         print(f"  FOR : {len(dbt.build_case)} point(s) · AGAINST: {len(dbt.risk_case)} risk(s)")
 
+    if state.prd:
+        # GitHub Launch preview (dry-run — creates nothing; set APS_GITHUB_PAT + run the
+        # live smoke / POST /launch/github to create the repo for real).
+        from aps.launch import build_launch_plan, launch_github
+        plan = build_launch_plan(state.idea, state.prd, state.execution, state.pitch)
+        prev = launch_github(plan, dry_run=True)
+        print(f"\nGitHub Launch : repo '{plan.repo_name}' — {len(plan.issues)} issues, "
+              f"{len(plan.milestones)} milestones (preview; set APS_GITHUB_PAT to create)")
+
     print(f"\nartifacts saved to: {path}")
 
     ok = state.status.value == "complete" and len(produced) == 5

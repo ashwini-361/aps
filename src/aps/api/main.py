@@ -30,6 +30,7 @@ from aps.render import architecture_mmd
 from aps.render import debate_md
 from aps.scoring import score_startup
 from aps.debate import run_debate
+from aps.launch import build_launch_plan, launch_github
 
 app = FastAPI(title="Autonomous Product Studio")
 setup_metrics(app)   # mounts /metrics when prometheus_client is installed (no-op otherwise)
@@ -45,6 +46,13 @@ _ARTIFACTS = ("research", "prd", "trd", "execution", "pitch")
 class StartReq(BaseModel):
     idea: str
     config: dict | None = None
+
+
+class LaunchReq(BaseModel):
+    token: str | None = None       # falls back to APS_GITHUB_PAT
+    owner: str | None = None
+    private: bool = False
+    dry_run: bool = False          # True (or no token) → preview only, no repo created
 
 
 def _auth(key: str | None) -> None:
@@ -174,3 +182,18 @@ def debate(run_id: str,
     if format_ == "md":
         return PlainTextResponse(debate_md.render(d), media_type="text/markdown")
     return d.model_dump()
+
+
+@app.post("/runs/{run_id}/launch/github")
+def launch(run_id: str, req: LaunchReq, x_aps_key: str | None = Header(default=None)):
+    """GitHub Launch Mode (T2.4) — create a REAL repo + README + milestones + issues from the
+    run's execution package. With no token (or dry_run) it returns a preview and creates
+    nothing; with a PAT it performs the real GitHub API calls and returns the live URLs."""
+    _auth(x_aps_key)
+    state = _STATES.get(run_id) or artifact_store.load_state(run_id)
+    if state is None or state.prd is None:
+        raise HTTPException(404, "run not finished or has no PRD")
+    plan = build_launch_plan(state.idea, state.prd, state.execution, state.pitch)
+    result = launch_github(plan, token=req.token, owner=req.owner,
+                           private=req.private, dry_run=req.dry_run)
+    return result.model_dump()
