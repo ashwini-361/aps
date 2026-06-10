@@ -30,6 +30,13 @@ _RETRY_TYPES = ("timeout", "connection", "ratelimit", "apistatus", "apiconnectio
                 "serviceunavailable", "internalserver")
 
 
+def base_url_for(spec) -> str | None:
+    """Resolved base URL for an openai-compatible provider: APS_<NAME>_BASE_URL override
+    (so a self-hosted LM Studio / vLLM / LocalAI / llama.cpp server can point anywhere),
+    else the registry default."""
+    return (os.environ.get(f"APS_{spec.name.upper()}_BASE_URL") or "").strip() or spec.base_url
+
+
 def _is_retryable(exc: Exception) -> bool:
     if isinstance(exc, ImportError):      # provider package not installed → skip to next
         return True
@@ -69,10 +76,12 @@ class ProviderRuntime:
         elif spec.kind == "anthropic":
             from langchain_anthropic import ChatAnthropic
             self._model = ChatAnthropic(model=model_id, temperature=self._t, api_key=self._key)
-        else:  # openai-compatible (the majority)
+        else:  # openai-compatible (the majority, incl. self-hosted local servers)
             from langchain_openai import ChatOpenAI
-            self._model = ChatOpenAI(model=model_id, base_url=spec.base_url,
-                                     api_key=self._key or "ollama", temperature=self._t)
+            # APS_<NAME>_BASE_URL lets a self-hosted server (LM Studio :1234, vLLM :8000,
+            # LocalAI/llama.cpp :8080, …) override the registry default per machine.
+            self._model = ChatOpenAI(model=model_id, base_url=base_url_for(spec),
+                                     api_key=self._key or "local", temperature=self._t)
         return self._model
 
 

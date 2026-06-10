@@ -233,9 +233,13 @@ can run over a **priority chain of providers** with **automatic failover** — s
 APS_PROVIDER_CHAIN="groq,cerebras,gemini,nim,openrouter"   # try in order, fail over on 429/5xx/timeout/auth
 ```
 
-- **14 providers** supported by just setting a key (Gemini · NVIDIA NIM · Groq · Cerebras ·
+- **18 providers** supported by just setting a key (Gemini · NVIDIA NIM · Groq · Cerebras ·
   SambaNova · Mistral · OpenRouter · GitHub Models · DeepSeek · Together · xAI · OpenAI ·
-  Anthropic · local Ollama) — most are OpenAI-compatible, so it's one client + a base URL.
+  Anthropic) — most are OpenAI-compatible, so it's one client + a base URL.
+- **Self-hosted / local** models too — Ollama, LM Studio, vLLM, LocalAI, llama.cpp: start the
+  server, set `APS_ENABLE_<NAME>=true` (+ optional `APS_<NAME>_BASE_URL`/`_MODEL`), and add it
+  to the chain (e.g. `APS_PROVIDER_CHAIN=vllm,gemini,groq`) — run fully offline with a cloud
+  failover behind it.
 - **Parallel diversification:** the research fan-out runs each sub-researcher on a *different*
   provider → combine free quotas, ~3× throughput, and any single 429 is covered by that
   unit's own failover chain.
