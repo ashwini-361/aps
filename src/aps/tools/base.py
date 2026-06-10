@@ -81,5 +81,8 @@ def fixture_or_error(msg: str, evidence=None, payload=None) -> ToolResult:
             title = e.title or ""
             if not title.startswith("[fixture]"):
                 e.title = ("[fixture] " + title).strip()
+        # W4: log loudly that this is fixture data, not live — a judge inspecting logs (or
+        # the [fixture] title stamps) can always tell a degraded source from a real one.
+        _LOG.warning("tool_fixture_fallback", reason=str(msg)[:160], items=len(evs))
         return ToolResult(ok=True, payload=payload, evidence=evs)
     return ToolResult(ok=False, error=msg)
