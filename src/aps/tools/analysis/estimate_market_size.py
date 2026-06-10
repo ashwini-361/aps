@@ -64,23 +64,36 @@ class EstimateMarketSize(BaseTool):
                 signals += 1
 
         topic = args.topic or "this space"
-        if figures:
-            figures.sort(key=lambda x: x[0], reverse=True)
-            tam, src = figures[0]
+        # Plausibility floor: a "$X" hit below ~$1M is almost always a price/salary/funding
+        # snippet, not a market size. Reporting it as TAM is worse than saying "no figure" —
+        # it looks like the pipeline ran and produced garbage. So we only treat figures above
+        # the floor as a TAM; smaller ones are surfaced with provenance as a flagged non-TAM.
+        MIN_TAM = 1_000_000
+        plausible = sorted((f for f in figures if f[0] >= MIN_TAM),
+                           key=lambda x: x[0], reverse=True)
+        if plausible:
+            tam, src = plausible[0]
             sam = tam * 0.10
             som = sam * 0.05
+            excerpt = (src.snippet or src.title or "").strip()[:90]
             stmt = (
                 f"Estimated market for {topic}: TAM ~{_human(tam)} "
-                f"(cited at {src.url}); SAM ~{_human(sam)} (≈10% serviceable); "
+                f"(source: {src.url} — \"{excerpt}\"); SAM ~{_human(sam)} (≈10% serviceable); "
                 f"SOM ~{_human(som)} (≈5% of SAM, early obtainable). "
                 f"{signals} demand signal(s) across {len(ev)} sources corroborate activity."
             )
         else:
             strength = ("strong" if signals >= 6 else "moderate" if signals >= 2 else "thin")
+            note = ""
+            if figures:  # figures exist but all below the credibility floor
+                figures.sort(key=lambda x: x[0], reverse=True)
+                top, src = figures[0]
+                note = (f" (Largest dollar figure found, ~{_human(top)} at {src.url}, is below a "
+                        f"credible-TAM floor — likely a price/salary, so not reported as market size.)")
             stmt = (
                 f"No explicit market figure found in evidence for {topic}; demand signal "
                 f"is {strength} ({signals} signal(s) across {len(ev)} sources). "
-                f"Recommend sizing via bottom-up (users × price) before pitching a TAM."
+                f"Recommend sizing via bottom-up (users × price) before pitching a TAM.{note}"
             )
         return ToolResult(ok=True, payload=stmt, evidence=ev)
 

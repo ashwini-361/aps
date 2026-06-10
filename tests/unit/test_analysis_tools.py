@@ -68,6 +68,15 @@ def test_estimate_market_size_no_figure_is_graceful():
     assert out.ok and "No explicit market figure" in out.payload
 
 
+def test_estimate_market_size_floors_implausible_figures():
+    # a sub-$1M "$" mention (a price/salary, not a market) must NOT be reported as a TAM
+    e = [Evidence(source="web", url="https://x.com/s", title="pay",
+                  snippet="median pay is $340 thousand for this role")]
+    out = estimate_market_size.TOOL.run(evidence=_dump(e))
+    assert "No explicit market figure" in out.payload          # not asserted as a TAM
+    assert "credible-TAM floor" in out.payload                 # flagged with provenance
+
+
 def test_rank_opportunities_orders_by_score():
     out = rank_opportunities.TOOL.run(evidence=_dump(_ev()))
     assert out.ok and out.payload
