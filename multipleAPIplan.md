@@ -259,6 +259,158 @@ failover_enabled: bool = True
 
 ---
 
+# Part 2 — Adaptive routing & portable context (the efficiency layer)
+
+> **Your idea:** give it *all* the keys; keep the *same context* while swapping keys mid-run
+> ("DNA / memory transfer"); pick the *best-fit* key per task (a decision tree) so quota is
+> saved and one run does more. **Yes — this is the right instinct and it's very doable.** It
+> upgrades the failover chain (Part 1) from a dumb fallback into a **smart load-balancer that
+> treats many free tiers as one big pool.** Here is the concrete engineering, kept transparent
+> and deterministic (a readable decision tree, not a black-box) so runs stay reproducible.
+
+## 11. Portable conversation context ("memory transfer")
+In engineering terms the agent's working state is **already provider-agnostic**: a
+`list[BaseMessage]` (system / human / AI-with-`tool_calls` / tool results) **plus the
+out-of-band `Evidence` the loop holds**. Any provider can *continue* that exact state, so
+switching providers mid-loop is just handing the same history to a different runtime — no
+restart, no lost context. The "DNA" is the messages + evidence.
+
+The shim that makes it robust:
+- **Tool-call ID normalization** — providers differ on `tool_call_id` format/echo;
+  `normalize_history(messages, target_spec)` rewrites IDs so provider **B** accepts a
+  tool exchange provider **A** started.
+- **System-prompt handling** — some providers fold `system`→first user message; normalize.
+- **Context-window guard** — check the target model's window before handoff; oldest turns
+  compress if needed (we already keep raw tool output *out* of the messages, so the tail stays
+  small — this is mostly free).
+- **Switch only between turns** — the loop drains structured Evidence after each turn, so a
+  half-finished tool batch is never split across providers.
+
+```python
+@dataclass
+class AgentContext:                 # the portable unit (the "DNA")
+    messages: list[BaseMessage]     # provider-agnostic working state
+    evidence: list[Evidence]        # out-of-band, provider-independent
+    budget: TokenBudget
+    def handoff(self, target: ProviderRuntime) -> list[BaseMessage]:
+        return normalize_history(self.messages, target.spec)
+```
+
+## 12. Capability matrix (what each provider is good at)
+A static, in-repo 0–3 scoring on the axes that matter; the live smoke (§8) corrects any cell
+reality disagrees with:
+```
+provider      tools  reasoning  speed  context  cost(↑=cheaper)
+groq            3        2         3       2         3
+cerebras        3        2         3       2         3
+gemini          3        3         2       3         3
+nim             3        2         2       2         3
+mistral         2        2         2       2         3
+openrouter*     2        2         2       2         2     (*model-dependent)
+ollama-local    2        1         1       1         3
+```
+
+## 13. Task profiles (each call-site declares needs, not a provider)
+```python
+PLAN        = TaskProfile(needs_tools=False, complexity="high", latency="low",  critical=True)
+RESEARCH    = TaskProfile(needs_tools=True,  complexity="med",  latency="med",  critical=True)
+COMPRESSION = TaskProfile(needs_tools=False, complexity="low",  context="long", critical=False)
+```
+(Debate/Score/Explain are deterministic today → **0 LLM cost**; profiles matter for the real
+LLM call sites: `plan_subtopics`, the research loop, and compression.)
+
+## 14. The router — the decision tree, made concrete
+`route(profile) -> ordered list[ProviderRuntime]` — a transparent, **deterministic** policy
+(no randomness ⇒ reproducible runs and tests):
+```
+1. ELIGIBLE = providers that (a) have a key / are reachable AND
+              (b) meet HARD reqs (needs_tools ⇒ tools≥2; context="long" ⇒ context≥3).
+2. SCORE(p) =  w_fit   · capability_match(p, profile)
+             + w_quota · remaining_headroom(p)        # quota-aware → spares the scarce ones
+             + w_speed · speed(p) · profile.latency_weight
+             − w_break · is_cooling_down(p)           # circuit-breaker penalty
+3. RETURN ELIGIBLE sorted by SCORE desc → that's the failover order FOR THIS task.
+```
+Readable decision-tree view:
+```
+needs_tools? ─yes─► tool pool, pick max(remaining_quota × speed)      Groq ▸ Cerebras ▸ Gemini ▸ NIM
+             └no──► complexity low?  ─► cheapest/fastest (save big-model quota)   Cerebras ▸ Groq
+                          high?       ─► strongest reasoning with quota left      Gemini ▸ llama-70b
+context = long? ──► long-context pool (Gemini)                        (override)
+all cooling down? ► widen to paid (OpenAI/Anthropic) if keys, else degrade honestly
+```
+"Good-fit key per task" = `route()` puts the best fit first; **failover (Part 1) covers it if
+that one still errors** — the two compose cleanly.
+
+## 15. Quota ledger + circuit breaker (so it actually saves quota)
+- **Ledger** — a thread-safe per-`(provider, key)` counter of calls/tokens over the rolling
+  minute + day windows (the fan-out is threaded → reuse the `RateLimiter` lock).
+- `remaining_headroom(p)` reads the ledger vs the provider's known RPM/RPD, so the router
+  **prefers providers with room → automatically spreads load to maximize total free quota.**
+- **Circuit breaker** — on a 429/5xx, bench the provider for a cooldown (e.g. 60s) so the
+  router routes *around* it instead of hammering it; auto-restores after the window.
+
+## 16. Parallel diversification — the biggest single win
+The research fan-out already runs N sub-researchers in a ThreadPool. Assign each a **different
+provider** from the routed pool (round-robin):
+```
+sub-researcher #1 → Groq      ┐
+sub-researcher #2 → Cerebras  ├─ truly parallel, each on its OWN rpm budget
+sub-researcher #3 → Gemini    ┘   ⇒ ~3× effective throughput, no single-provider 429
+```
+This is exactly "one run does more": three free quotas combine into one fast, resilient run —
+and if a unit's provider dies, *its own* failover chain covers it.
+
+## 17. Worked example (one real run)
+```
+plan_subtopics    → Gemini    (high reasoning, 1 call, cheap)
+research unit A   → Groq       ┐ parallel · 3 providers · 3 quotas · ~3× RPM
+research unit B   → Cerebras   │
+research unit C   → NIM        ┘
+compression (×N)  → Cerebras  (cheap/fast, no tools needed)  ← spares Gemini quota
+debate / score / explain      = deterministic → 0 LLM cost
+— Groq 429s on unit A → router+failover continues unit A on Gemini, context preserved —
+Net: one run touched 4 providers, exhausted none, survived a 429 invisibly.
+```
+
+## 18. Tests (deterministic, offline)
+- **Routing**: given a fake capability matrix + ledger, `route(profile)` returns the expected
+  order (tools-required excludes no-tool providers; low-complexity prefers cheap; a cooled-down
+  provider sinks). Pure function → trivial asserts.
+- **Context portability**: `normalize_history` rewrites tool_call_ids; a history started on a
+  fake provider A is accepted by a fake provider B (mocked).
+- **Diversification**: 3 fan-out units over a 3-provider pool get 3 distinct providers.
+- **Ledger/breaker**: headroom drops with calls; a 429 benches then restores.
+- All offline/deterministic; the 244 hermetic tests stay green; live behavior via §8 smoke.
+
+## 19. Honest scoping (high-ROI vs gold-plating)
+Powerful, but it can over-engineer. ROI order for the hackathon:
+1. **Portable context + failover (Part 1)** — essential; mostly free (messages already portable).
+2. **Parallel diversification (§16)** — *highest* ROI: ~3× throughput + resilience, ≈½ day on the existing fan-out.
+3. **Simple rule-based router (§14: tools-vs-not + cheapest-for-compression)** — high ROI, deterministic, ≈½ day.
+4. **Quota ledger + circuit breaker (§15)** — medium; great for a long demo, skippable for a 3-min one.
+5. **Full weighted fit-score tuning** — gold-plating; ship the rules first, tune only if time remains.
+
+> Keep the policy **transparent and deterministic** — a judge should be able to read *why* a
+> provider was chosen, and tests must be reproducible.
+
+## Phases (append to §7)
+| Phase | Deliverable |
+|---|---|
+| **P7** | `AgentContext` + `normalize_history` (portable context) + tests |
+| **P8** | capability matrix + `TaskProfile`s + deterministic `route()` + tests |
+| **P9** | quota ledger + circuit breaker; `get_chat_model(profile=…)` consults the router |
+| **P10** | **parallel diversification** in the research fan-out (round-robin providers per unit) |
+| **P11** | router/diversification observability (events + per-provider counters), live smoke, docs |
+
+## DoD additions
+- [ ] One run provably uses **≥3 providers concurrently** (fan-out diversification), visible in the trace.
+- [ ] A mid-loop **429 switches provider without losing context** (continues the same message history).
+- [ ] `route(profile)` is deterministic + unit-tested; tool-requiring tasks **never** get a no-tool model.
+- [ ] The quota ledger spreads load (a near-exhausted provider sinks in the order); **244 tests still green**.
+
+---
+
 ## Appendix — provider quick reference (set a key to enable)
 
 ```
