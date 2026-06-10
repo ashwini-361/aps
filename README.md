@@ -6,11 +6,12 @@
 
 *An organization of AI subagents — CEO → Research → Product → Architecture → Execution → Presentation — that turns* `"Build an AI SaaS for resume screening"` *into market research, a cited PRD, a real OpenAPI spec, a sprint plan, and an investor pitch. The output is **not code** — it's the execution package a founder would pay an agency for.*
 
-![tests](https://img.shields.io/badge/tests-201%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-244%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![stack](https://img.shields.io/badge/stack-LangGraph%20·%20FastAPI%20·%20Pydantic-555)
 ![tools](https://img.shields.io/badge/model--driven%20tools-52-orange)
 ![grounding](https://img.shields.io/badge/evidence-cited%20%26%20clickable-9cf)
+![acts](https://img.shields.io/badge/it-scores·debates·ships%20a%20repo-purple)
 
 </div>
 
@@ -19,6 +20,8 @@
 ## The one-minute pitch
 
 Most "agent" demos fake tool diversity with a row of near-identical LLM wrappers. APS doesn't. The model **genuinely chooses** between 20+ *distinct live sources* — GitHub issues, Hacker News, Reddit, Stack Exchange, arXiv, package registries, Google Trends — to gather **real, clickable evidence**, then a chain of specialist subagents composes that evidence into a typed, schema-valid execution package. Every claim traces back to a source. Every run streams live. It reproduces on free tiers with your own keys.
+
+And it doesn't stop at documents: APS **scores** the idea (0–10, grounded), **debates itself** to a Build/Pivot/Don't verdict, **explains every feature** back to its evidence, and **creates a real GitHub repo** with issues and milestones. It's an autonomous studio that *reasons and acts* — see [**Beyond documents**](#beyond-documents--it-reasons-and-acts) below.
 
 ```
                        "Build an AI SaaS for resume screening"
@@ -123,6 +126,34 @@ flowchart LR
 
 ---
 
+## Beyond documents — it reasons and acts
+
+The execution package is the foundation, not the finish line. On top of every run, APS adds a
+**reasoning + action layer** — each a derived, deterministic, on-demand view (so the JSON-native
+pipeline, the frozen contract, and the 52-tool count are all untouched):
+
+| Capability | What it does | Endpoint |
+|---|---|---|
+| 🎯 **Startup Score** | grades the idea **0–10** across Market Opportunity · Competitive Whitespace · Technical Feasibility · Monetization · Founder Velocity — each with an evidence-grounded rationale | `GET /runs/{id}/score[?format=md]` |
+| ⚖️ **Autonomous Debate** | a **Risk agent** argues *against* building from the same evidence; a synthesizer returns a **Build / Pivot / Don't** verdict + confidence | `GET /runs/{id}/debate[?format=md]` |
+| 🔍 **Explain-Why** | for every feature: the pain/competitor it came from, the **evidence that grounds it**, and a confidence score | `GET /runs/{id}/explain[?format=md]` |
+| 📊 **Architecture diagrams** | the TRD → live **Mermaid** system flowchart + ER diagram | `GET /runs/{id}/artifacts/trd?format=mermaid` |
+| 🚀 **GitHub Launch Mode** | turns the plan into a **real GitHub repo** — README, milestones, and issues — via the live API (preview-safe without a token) | `POST /runs/{id}/launch/github` |
+
+```mermaid
+flowchart LR
+    PKG["📦 Execution Package<br/>(Research → PRD → TRD → Plan → Pitch)"]
+    PKG --> SC["🎯 Startup Score"]
+    PKG --> DB["⚖️ Debate → verdict"]
+    PKG --> EX["🔍 Explain-Why"]
+    PKG --> AD["📊 Architecture diagrams"]
+    PKG --> GH["🚀 Real GitHub repo"]
+```
+
+> *"It doesn't just build — it has an opinion, with reasons, and it ships a real repo."*
+
+---
+
 ## The 52-tool registry
 
 | Namespace | Count | What the model can do | Scoped to |
@@ -171,7 +202,7 @@ uvicorn aps.api.main:app --reload
 #   GET /runs/{id}/artifacts/{name}[?format=md] · GET /metrics
 
 # 5. Tests (offline, hermetic — no keys, no network)
-pytest            # 201 passing, 1 live test skipped without a key
+pytest            # 244 passing, 1 live test skipped without a key
 ```
 
 ---
@@ -215,11 +246,11 @@ A fixture-backed run is **never** reported `complete`; fixture evidence is `[fix
 
 ---
 
-## Status (2026-06-10)
+## Status (2026-06-11)
 
-Full pipeline wired — **52 tools, all 6 agents, real LangGraph orchestrator, FastAPI backend with SSE + on-demand Markdown**. **201 tests green** (offline/hermetic; 1 live test skipped without a key), whole tree `ruff`-clean. The live research tool-loop is verified against a real model (NIM nemotron); research **fan-out** (parallel sub-researchers → one merged brief) is live; Gemini's default path is schema-guarded (binds retrieval-only) with a key-gated live test. Eval scored live on `g01` (e2e ✅, schema-valid PRD ✅, coverage 1.0); the 8-idea gold set runs offline in CI. A coherent demo run is committed at `docs/demo_state.json`.
+Full pipeline wired — **52 tools, all 6 agents, real LangGraph orchestrator, FastAPI backend with SSE + on-demand Markdown**, **plus the reasoning/action layer** (Startup Score · Autonomous Debate · Explain-Why · Architecture diagrams · real GitHub Launch). **244 tests green** (offline/hermetic; 1 live test skipped without a key), whole tree `ruff`-clean. The live research tool-loop is verified against a real model (NIM nemotron); research **fan-out** (parallel sub-researchers → one merged brief) is live; Gemini's default path is schema-guarded (binds retrieval-only) with a key-gated live test. Eval scored live on `g01` (e2e ✅, schema-valid PRD ✅, coverage 1.0); the 8-idea gold set runs offline in CI. A coherent demo run is committed at `docs/demo_state.json`.
 
-**Only the React `frontend/` remains** (the deliberately-deferred P3 area).
+**Every backend differentiator is done.** Only the **React `frontend/`** remains (the deliberately-deferred area) — and the backend already exposes everything it needs: SSE events, persisted run state, and the `/score` · `/debate` · `/explain` · `/launch` · `?format=mermaid` endpoints. The win-roadmap and progress live in [`remaining.md`](remaining.md).
 
 ---
 
@@ -232,10 +263,11 @@ Full pipeline wired — **52 tools, all 6 agents, real LangGraph orchestrator, F
 | `src/aps/agents/research/` | Research Agent: tool-loop · fan-out supervisor · keyless path · compression |
 | `src/aps/agents/{product,architecture,execution,presentation}/` | the four downstream agents |
 | `src/aps/tools/{retrieval,analysis,product,architecture,execution,presentation}/` | the 52 tools + auto-discovery `registry.py` |
-| `src/aps/render/` | typed artifact → Markdown (infra, on-demand) |
+| `src/aps/render/` | typed artifact → Markdown + Mermaid (infra, on-demand) |
+| `src/aps/scoring/` · `debate/` · `explain/` · `launch/` | the reasoning/action layer (Startup Score · Debate · Explain-Why · real GitHub Launch) — derived, not tools |
 | `src/aps/infra/` | http · retry · metrics · rate_limiter · llm rate-limit · artifact_store · logging |
-| `src/aps/api/` | FastAPI surface (runs · SSE · artifacts · `?format=md` · `/metrics`) |
-| `tests/` | 201 unit + integration + eval tests; gold set + scorers |
+| `src/aps/api/` | FastAPI surface (runs · SSE · artifacts · `?format=md\|mermaid` · `/score` · `/debate` · `/explain` · `/launch` · `/metrics`) |
+| `tests/` | 244 unit + integration + eval tests; gold set + scorers |
 | `docs/` | PRD · TRD · HLD · ADRs · EVALUATION · API_CONTRACT · MEMO · plan · PRODUCTION_PLAN |
 | `frontend/` | React UI (deferred) |
 
