@@ -1,7 +1,8 @@
 # MEMO.md — what we built and the decisions we'd defend
 
-> Numbers below are from a live run (NIM `nemotron-nano-9b-v2`), gold idea **g01**
-> ("Build an AI SaaS for resume screening"). Full report: `tests/evals/report.md`.
+> Numbers below are from a live run (NIM `nemotron-nano-9b-v2`, with free `APS_GITHUB_PAT`
+> + `TAVILY_API_KEY` set), gold idea **g01** ("Build an AI SaaS for resume screening").
+> Full report: `tests/evals/report.md`.
 
 ## What I built
 - A real **Research → PRD** vertical: live retrieval (GitHub/HN/Reddit/...), model-driven
@@ -19,18 +20,23 @@ Full vertical `Idea → Research(fan-out) → Product → Architecture → Execu
 | **E4 evidence coverage** (PRD features overlapping a cited source) | **1.0** |
 | **E3 source diversity** (distinct evidence sources) | **7** |
 | **E1 selection validity** (emitted tool names that are real, registered tools) | **1.0** (binding only exposes registered tools) |
-| Evidence gathered (merged, deduped) | **60** (min 5 required ✅) |
-| Tool calls / distinct tools across the run | **56 / 39** |
+| Evidence gathered (merged, deduped) | **75** (min 5 required ✅) |
+| Competitors / pain points extracted | **8 / 8** (with Tavily + GitHub PAT; 1/1 on NVIDIA-only) |
+| Tool calls / distinct tools across the run | **63 / 41** |
 | Research fan-out | 3 parallel sub-researchers, one merged brief |
 
 Reproduce: `python scripts/eval_g01_live.py` (live, one idea); the full 8-idea gold set runs
 offline/deterministic in CI via `tests/integration/test_eval_runner.py`.
 
 ## What I cut (on purpose)
-- Architecture/Execution/Presentation agents are **thin-but-real** (Architecture emits
-  valid OpenAPI; the rest return schema-valid stubs). Depth over breadth: one finished
-  vertical beats ten at 40%.
-- No Redis cross-run memory; in-memory + JSON store (ADR-0003).
+- Architecture/Execution/Presentation are **thin-but-real** deterministic pipelines, not
+  stubs: Architecture emits a valid OpenAPI 3.0.3 spec; Execution produces a real repo plan,
+  estimated backlog, sprints, roadmap and infra cost; Presentation produces a pitch outline,
+  demo script, investor memo and judge brief. The *depth* (live retrieval, model-driven tool
+  selection, fan-out, compression) is concentrated in Research→PRD on purpose — one finished
+  vertical beats five at 40%. This is a deliberate depth-over-breadth choice, not an
+  unfinished build.
+- No Redis cross-run memory; in-memory + file artifact store (ADR-0003).
 
 ## The decisions I'd defend
 1. **Organization of subagents over a monolithic ReAct loop** — better long-horizon
