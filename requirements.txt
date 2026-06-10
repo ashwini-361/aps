@@ -14,3 +14,6 @@ prometheus-client
 pytest
 ruff
 pytest-asyncio
+# optional (W4): unlocks live Google Trends in trends_interest. Install with
+#   pip install -e ".[trends]"   (kept out of the default install to stay lightweight)
+# pytrends>=4.9

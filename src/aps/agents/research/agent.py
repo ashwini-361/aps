@@ -44,7 +44,12 @@ def gather_evidence(idea: str, *, focus: str | None = None) -> list[Evidence]:
     and source set; the research supervisor passes one focus per parallel sub-researcher.
     """
     s = get_settings()
-    tools = tools_for("retrieval") + tools_for("analysis")  # scoped to THIS agent (<=30)
+    # Bind ONLY retrieval tools to the model (W2): these are what it should *select*, and
+    # their arg schemas are flat (str/int/list[str]) so Gemini's strict function-calling
+    # accepts them. The analysis tools run deterministically in _compress() over the
+    # evidence the loop already holds — the model never calls them, so their nested
+    # list[Evidence] schemas never reach the provider and can't break Gemini tool-calling.
+    tools = tools_for("retrieval")
     model = get_chat_model()
     bound, lc_by_name = bind(model, tools)
 
