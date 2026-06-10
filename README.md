@@ -244,6 +244,11 @@ APS_PROVIDER_CHAIN="groq,cerebras,gemini,nim,openrouter"   # try in order, fail 
   provider → combine free quotas, ~3× throughput, and any single 429 is covered by that
   unit's own failover chain.
 - **Per-provider rate limits**, **key rotation** (`GROQ_API_KEY_2`…), all **deterministic**.
+- **Smart & resilient:** a **capability router** orders providers best-fit-first per task
+  (tool-tasks never get a no-tool model; load-spread by quota headroom), a **circuit breaker**
+  benches a 429'd provider for a cooldown so the chain routes around it, **portable context**
+  lets a provider switch mid-loop without losing the message history, and `/metrics` exposes
+  `aps_llm_calls_total{provider}` + `aps_llm_failover_total{provider}`.
 - Verify your keys: `python scripts/live_providers_smoke.py "<idea>"` prints a provider ×
   tool-calling matrix. Full design: [`multipleAPIplan.md`](multipleAPIplan.md).
 - **Back-compat:** unset `APS_PROVIDER_CHAIN` → the original single `gemini`/`nim` path,

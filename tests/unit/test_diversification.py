@@ -33,15 +33,18 @@ def test_three_units_get_three_distinct_providers(monkeypatch):
     for k in ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY"):
         monkeypatch.setenv(k, "k")
     assigned = unit_providers(3)
-    assert assigned == ["groq", "cerebras", "gemini"]
-    assert len(set(assigned)) == 3                   # genuinely distinct → 3 quotas in parallel
+    # router may reorder by fit, but all three are distinct → 3 quotas in parallel
+    assert len(set(assigned)) == 3
+    assert set(assigned) == {"groq", "cerebras", "gemini"}
 
 
 def test_more_units_than_providers_round_robin(monkeypatch):
     monkeypatch.setenv("APS_PROVIDER_CHAIN", "groq,gemini")
     monkeypatch.setenv("GROQ_API_KEY", "k")
     monkeypatch.setenv("GEMINI_API_KEY", "k")
-    assert unit_providers(5) == ["groq", "gemini", "groq", "gemini", "groq"]
+    assigned = unit_providers(5)
+    assert set(assigned) == {"groq", "gemini"}        # round-robin over the routed 2-provider pool
+    assert assigned[0] != assigned[1] and assigned[0] == assigned[2] == assigned[4]
 
 
 # ── prefer (the per-unit head-of-chain) ───────────────────────────────────────

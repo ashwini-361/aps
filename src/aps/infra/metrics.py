@@ -37,11 +37,15 @@ if _HAVE_PROM:
     TOOL_ERRORS = Counter("aps_tool_errors_total", "Tool failures", ["tool", "namespace"])
     AGENT_RUNS = Counter("aps_agent_runs_total", "Agent invocations", ["agent"])
     AGENT_LATENCY = Histogram("aps_agent_latency_seconds", "Agent run latency", ["agent"])
+    LLM_CALLS = Counter("aps_llm_calls_total", "LLM calls that succeeded", ["provider"])
+    LLM_FAILOVERS = Counter("aps_llm_failover_total", "LLM failovers to the next provider", ["provider"])
 else:
     TOOL_CALLS = _NoopMetric()
     TOOL_ERRORS = _NoopMetric()
     AGENT_RUNS = _NoopMetric()
     AGENT_LATENCY = _NoopMetric()
+    LLM_CALLS = _NoopMetric()
+    LLM_FAILOVERS = _NoopMetric()
 
 
 def record_tool_call(tool: str, namespace: str, ok: bool) -> None:
@@ -49,6 +53,14 @@ def record_tool_call(tool: str, namespace: str, ok: bool) -> None:
     TOOL_CALLS.labels(tool=tool, namespace=namespace).inc()
     if not ok:
         TOOL_ERRORS.labels(tool=tool, namespace=namespace).inc()
+
+
+def record_llm_call(provider: str, ok: bool) -> None:
+    """Count an LLM provider call (success) or a failover away from it (multipleAPIplan P5)."""
+    if ok:
+        LLM_CALLS.labels(provider=provider).inc()
+    else:
+        LLM_FAILOVERS.labels(provider=provider).inc()
 
 
 def setup_metrics(app) -> None:

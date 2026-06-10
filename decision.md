@@ -452,6 +452,26 @@ and **directories/social sites flagged as competitors** (Dev, LinkedIn, Crozdesk
 **Why:** closes the visible "directories shown as competitors" gap on the file I own, with no
 overlap with the in-flight pain-filter or the data-model owner. Deterministic, offline-tested.
 
+## D29 — Multi-provider polish (P5/P7/P8/P9) kept transparent + globally-resettable
+
+**Context:** the optional efficiency layer — metrics, circuit breaker, quota ledger, router,
+portable context.
+
+**Decisions:**
+- **P5 metrics / P9 ledger+breaker / P8 router / P7 portable context** are each a small, pure,
+  unit-testable module; the breaker/ledger use process-wide singletons and an **injectable
+  clock** (so cooldown is tested without sleeping).
+- The **router is deterministic** (a transparent fit-score + quota-headroom sort, no ML/random)
+  so runs and tests are reproducible — wired only to *order* the fan-out's diversification pool.
+- **Portable context is defensive**: a fast no-op when there are no tool calls and it returns
+  the original messages on any error, so it can never break a working loop.
+- The global `CircuitBreaker` is **resettable** (`BREAKER.reset()`), and the failover tests
+  reset it per-test so its cross-call state never reorders an unrelated test's chain.
+
+**Why:** delivers real resilience (route around a dead/limited provider) + observability with
+zero risk to the single-provider path and the existing suite. All opt-in behind
+`APS_PROVIDER_CHAIN`.
+
 ## What did NOT change (guardrails honored)
 
 - `src/aps/state/models.py` — frozen contract, untouched through every round.
