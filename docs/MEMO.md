@@ -10,6 +10,28 @@
 - A **52-tool registry scoped per subagent**; no agent's model sees more than ~20.
 - Production scaffolding: LangGraph, FastAPI+SSE, Pydantic, Structlog, Tenacity, Prometheus, Pytest.
 
+## What's live vs deterministic vs fallback (the honest map)
+Where the intelligence actually is — stated plainly so nothing is oversold:
+
+- **LLM-driven (the "real agent" parts).** Research **tool selection** — the model chooses
+  which of its scoped retrieval/analysis tools to call, per Req 1. Research **fan-out** — a
+  lead-researcher model call decomposes the idea into sub-topics, each run by a parallel
+  sub-researcher. These are the only places a model makes decisions.
+- **Deterministic (real logic over real data, no LLM).** **Compression** (dedupe / validate /
+  pain-points / competitor matrix / market size) — pure functions over gathered `Evidence`.
+  The **Product, Architecture, Execution, Presentation** agents are deterministic pipelines
+  (decision D2): they assemble/validate typed artifacts from upstream data. The OpenAPI spec,
+  backlog, sprints, and pitch are real outputs, not model prose. This is a deliberate
+  depth-over-breadth choice (the model-driven depth is concentrated in Research).
+- **Fallback (clearly labeled, never silent).** **No LLM key** → a deterministic **keyless
+  research** path runs the no-key tools (HN/StackExchange/Wikipedia/arXiv/jobs) directly and
+  returns real grounded evidence → `status: complete`. **Invalid key (401)** → fail fast,
+  `status: failed`, no fabricated package. **Keyless yields nothing** → idea-agnostic labeled
+  stub → `status: degraded`. A fixture-backed run is *never* reported as `complete`.
+
+A coherent demo `state.json` (good-key run on "a privacy-first habit tracker for couples")
+is committed at `docs/demo_state.json`.
+
 ## Eval results (live g01, NIM nemotron-nano)
 Full vertical `Idea → Research(fan-out) → Product → Architecture → Execution → Presentation`:
 
@@ -34,12 +56,15 @@ pip install -e ".[dev]"
 cp .env.example .env        # set NVIDIA_API_KEY (free NIM) or GEMINI_API_KEY (free tier)
                             # optional, richer competitors/pains: APS_GITHUB_PAT + TAVILY_API_KEY
 python scripts/demo_run.py "your idea here"     # full vertical on any idea, live
-pytest tests/unit tests/integration -q          # 146 green, offline/hermetic (no keys needed)
+pytest tests/unit tests/integration -q          # 150 green, offline/hermetic (no keys needed)
 python scripts/eval_g01_live.py                 # scored gold-g01 run -> tests/evals/report.md
 ```
 Provider is one switch (`APS_MODEL_PROVIDER=nim|gemini`). With only an LLM key, the no-key
-retrieval tools (HN/arXiv/Wikipedia/PyPI/npm/StackExchange/jobs) still return real data; with
-no keys at all the run degrades to a fixture brief and still completes end-to-end.
+retrieval tools (HN/arXiv/Wikipedia/PyPI/npm/StackExchange/jobs) still return real data.
+**With no keys at all**, a deterministic **keyless research path** (`agents/research/keyless.py`)
+calls the no-key tools directly on the idea and compresses real evidence into the brief — so a
+judge with zero credentials still gets a genuine, grounded package (verified live: ~19 evidence,
+coherent end-to-end), not a fixture. An *invalid* key still fails fast (preflight).
 
 ## What I cut (on purpose)
 - Architecture/Execution/Presentation are **thin-but-real** deterministic pipelines, not

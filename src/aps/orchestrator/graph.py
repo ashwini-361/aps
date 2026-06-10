@@ -16,6 +16,7 @@ run on Day 1; the deterministic downstream agents always run for real.
 from __future__ import annotations
 
 import os
+import sys
 
 from langgraph.graph import StateGraph, START, END
 
@@ -29,6 +30,10 @@ USE_STUBS = os.getenv("APS_USE_STUBS", "false").lower() == "true"
 FANOUT = os.getenv("APS_RESEARCH_FANOUT", "true").lower() == "true"
 # Fail fast on an invalid (present-but-broken) LLM key instead of degrading silently.
 PREFLIGHT = os.getenv("APS_PREFLIGHT", "true").lower() == "true"
+# Phase C: when there's no LLM key, try a deterministic keyless research path (real no-key
+# tools) before the labeled stub. Off under pytest so the suite stays hermetic (no live calls).
+KEYLESS = (os.getenv("APS_KEYLESS_FALLBACK", "true").lower() == "true"
+           and "pytest" not in sys.modules)
 
 
 # --------------------------------------------------------------------------- #
@@ -49,20 +54,21 @@ def _product_node(bus: EventBus, run_id: str):
         _emit(bus, run_id, "agent_start", {"agent": "product"})
         from aps.agents.product.agent import run_product
         prd = _safe(bus, run_id, "product", lambda: run_product(state.research))
-        if prd is None:
-            from aps.agents.product.stub import stub_prd
-            prd = stub_prd(state.research)
-        # Composition proof (Req-5): make the typed handoff visible in the trace —
-        # research's pains/competitors flow into the PRD's features/requirements.
-        rsr = state.research
-        _emit(bus, run_id, "composition", {
-            "from": "research", "to": "prd",
-            "research.pain_points": len(rsr.pain_points) if rsr else 0,
-            "research.competitors": len(rsr.competitors) if rsr else 0,
-            "prd.features": len(prd.features),
-            "prd.requirements": len(prd.requirements),
-        })
-        _emit(bus, run_id, "artifact_ready", {"name": "prd"})
+        # run_product is a real deterministic pipeline (decision D2); the old stub_prd
+        # fallback is gone. If it ever fails, _safe already emitted an error — surface the
+        # gap honestly (prd stays None) rather than masking it with a fake PRD.
+        if prd is not None:
+            # Composition proof (Req-5): make the typed handoff visible in the trace —
+            # research's pains/competitors flow into the PRD's features/requirements.
+            rsr = state.research
+            _emit(bus, run_id, "composition", {
+                "from": "research", "to": "prd",
+                "research.pain_points": len(rsr.pain_points) if rsr else 0,
+                "research.competitors": len(rsr.competitors) if rsr else 0,
+                "prd.features": len(prd.features),
+                "prd.requirements": len(prd.requirements),
+            })
+            _emit(bus, run_id, "artifact_ready", {"name": "prd"})
         _emit(bus, run_id, "agent_end", {"agent": "product"})
         return {"prd": prd, "current_agent": "architecture"}
     return node
@@ -169,9 +175,24 @@ def _research(idea: str, bus: EventBus, run_id: str):
         if not research.evidence and not research.pain_points:
             raise RuntimeError("research produced no evidence")
         return research
-    except Exception as e:  # no key / dep / empty — degrade to fixture, keep the run alive
-        _emit(bus, run_id, "error",
-              {"agent": "research", "error": str(e)[:200], "fallback": "stub"})
+    except Exception as e:  # no key / dep / empty
+        _emit(bus, run_id, "error", {"agent": "research", "error": str(e)[:200]})
+        # Phase C: try a deterministic keyless research path (real no-key tools) before the
+        # stub — turns "no LLM key" into a genuine grounded brief instead of a fixture.
+        if KEYLESS:
+            try:
+                from aps.agents.research.keyless import keyless_research
+                kl = keyless_research(idea)
+                if kl.evidence:
+                    _emit(bus, run_id, "research_keyless",
+                          {"evidence": len(kl.evidence),
+                           "note": "no LLM key — deterministic no-key retrieval"})
+                    return kl
+            except Exception as e2:
+                _emit(bus, run_id, "error",
+                      {"agent": "research", "error": f"keyless: {str(e2)[:180]}"})
+        # last resort: the labeled stub (run is marked DEGRADED upstream)
+        _emit(bus, run_id, "error", {"agent": "research", "fallback": "stub"})
         return stub_research(idea)
 
 
