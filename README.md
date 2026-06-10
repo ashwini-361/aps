@@ -99,9 +99,12 @@ cd frontend && npm install && npm run dev
 
 > One finished vertical beats ten agents at 40%.
 
-**Status (2026-06-10):** full pipeline wired (52 tools, all 6 agents), 145 tests green. The
-live research tool-loop is validated against a real model (NIM nemotron), and research
-**fan-out** (parallel sub-researchers → one merged brief, behind `APS_RESEARCH_FANOUT`) is
-live. Production scaffolding done (LLM rate-limit, file artifact store). Eval scored live on
-g01: e2e, schema-valid PRD, coverage 1.0, 8/8 competitors/pains with GitHub PAT + Tavily.
-Live state + restore protocol live in `CLAUDE.md` (git-ignored).
+**Status (2026-06-10):** full pipeline wired (52 tools, all 6 agents), **150 tests green**
+(offline/hermetic). The live research tool-loop is validated against a real model (NIM
+nemotron); research **fan-out** (parallel sub-researchers → one merged brief, behind
+`APS_RESEARCH_FANOUT`) is live. Production scaffolding done (LLM rate-limit, file artifact
+store). **Honest run states:** valid key → real LLM research (`complete`); **no key → a
+deterministic keyless path** runs the no-key tools directly and still returns real grounded
+evidence (`complete`); invalid key → fail fast (`failed`); only a total miss → labeled stub
+(`degraded`) — a fixture-backed run is never reported `complete`. Eval scored live on g01:
+e2e, schema-valid PRD, coverage 1.0. Coherent demo run committed at `docs/demo_state.json`.
