@@ -5,11 +5,13 @@ source and return normalized Evidence; analysis tools operate on retrieved data.
 Artifact *writing* is the agent's job, never a tool.
 """
 from __future__ import annotations
+import time
 from typing import Protocol, runtime_checkable
 from pydantic import BaseModel
 from aps.state.models import ToolResult
 from aps.infra.metrics import record_tool_call
 from aps.infra.logging import get_logger
+from aps.infra import trace
 
 _LOG = get_logger("aps.tools")
 
@@ -48,10 +50,17 @@ class BaseTool:
         except Exception as e:  # bad args -> typed error, not a crash
             record_tool_call(self.name, self.namespace, ok=False)
             return ToolResult(ok=False, error=f"bad_args: {e}")
+        # Live tool stream + per-tool latency (plan §4): emit start/end through the run's sink
+        # (a no-op outside a run). The end event carries elapsed ms, ok, and evidence count.
+        trace.emit("tool_call", {"tool": self.name, "namespace": self.namespace})
+        t0 = time.perf_counter()
         result = self._cached_or_run(args, kwargs)
+        ms = round((time.perf_counter() - t0) * 1000, 1)
         record_tool_call(self.name, self.namespace, ok=result.ok)
+        trace.emit("tool_result", {"tool": self.name, "namespace": self.namespace,
+                                   "ok": result.ok, "evidence": len(result.evidence), "ms": ms})
         _LOG.debug("tool_call", tool=self.name, namespace=self.namespace,
-                   ok=result.ok, evidence=len(result.evidence))
+                   ok=result.ok, evidence=len(result.evidence), ms=ms)
         return result
 
     def _cached_or_run(self, args: BaseModel, kwargs: dict) -> ToolResult:

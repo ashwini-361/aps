@@ -23,6 +23,7 @@ from langgraph.graph import StateGraph, START, END
 from aps.state.models import StudioState, RunStatus, Event
 from aps.orchestrator.events import EventBus
 from aps.orchestrator import cancel
+from aps.infra import trace
 from aps.infra.llm import preflight_check, has_llm_key
 
 USE_STUBS = os.getenv("APS_USE_STUBS", "false").lower() == "true"
@@ -161,6 +162,9 @@ def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli",
     # Install the cancel check for this run's context so the research loop + its copy_context()
     # fan-out workers can poll it (plan 2.2). Reset in finally.
     cancel_token = cancel.set_check(should_cancel) if should_cancel else None
+    # Install the per-tool event sink (plan §4) → every tool call streams tool_call/tool_result
+    # (with latency) onto this run's bus, including from the parallel fan-out workers.
+    sink_token = trace.set_sink(lambda t, d: _emit(bus, run_id, t, d))
     # Stream the accumulated state after each node (plan 1.6) so the caller can expose partial
     # artifacts live; the final snapshot equals what .invoke() would have returned.
     out = None
@@ -179,6 +183,7 @@ def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli",
     except cancel.RunCancelled:                      # mid-research cancel unwound here
         cancelled = True
     finally:
+        trace.reset(sink_token)
         if cancel_token is not None:
             cancel.reset(cancel_token)
 
