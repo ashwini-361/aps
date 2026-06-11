@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult, Evidence, PainPoint, Severity
 from aps.tools.analysis._text import as_evidence_list, evidence_text, clean_label
+from aps.tools.analysis._sources import extractable
 
 _HIGH = ("unusable", "broken", "crash", "terrible", "awful", "hate", "waste",
          "blocker", "useless", "nightmare", "infuriating")
@@ -110,7 +111,9 @@ class ExtractPainPoints(BaseTool):
     args_schema = Args
 
     def _run(self, args: Args) -> ToolResult:
-        ev = as_evidence_list(args.evidence)
+        # Structural gate (same as the competitor matrix): a job posting or a market-research
+        # report is never a user pain — bar those kinds before extraction.
+        ev = extractable(as_evidence_list(args.evidence))
         points: list[PainPoint] = []
         seen: set[str] = set()
         for e in ev:

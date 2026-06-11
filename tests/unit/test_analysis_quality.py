@@ -7,7 +7,42 @@ from __future__ import annotations
 from aps.tools.analysis import build_competitor_matrix as cm
 from aps.tools.analysis import extract_pain_points as pp
 from aps.tools.product import prioritize_features as pf
+from aps.tools.analysis._sources import evidence_kind, is_extractable
 from aps.state.models import Evidence, Competitor
+
+
+# ── source-type tagging + the extraction gate ──────────────────────────────
+def test_evidence_kind_classifies_each_source_type():
+    cases = {
+        "job": Evidence(source="jobs", url="https://remotive.com/job/1", title="Copywriter", snippet="role"),
+        "market_report": Evidence(source="web", url="https://x.com/r", title="Report",
+                                  snippet="Market size expected to reach $5B by 2030, CAGR 12%."),
+        "news": Evidence(source="web", url="https://finance.yahoo.com/x", title="N", snippet="story"),
+        "reference": Evidence(source="arxiv", url="https://arxiv.org/abs/1", title="paper", snippet="study"),
+        "discussion": Evidence(source="reddit", url="https://reddit.com/r/x", title="t", snippet="post"),
+        "product": Evidence(source="web", url="https://habitshare.app/", title="HabitShare", snippet="app"),
+        "fixture": Evidence(source="web", url="https://x", title="[fixture] X", snippet="placeholder"),
+    }
+    for expected, ev in cases.items():
+        assert evidence_kind(ev) == expected, f"{expected} misclassified"
+
+
+def test_only_substantive_kinds_are_extractable():
+    barred = ["job", "market_report", "news", "fixture"]
+    allowed = ["reference", "discussion", "product"]
+    samples = {
+        "job": Evidence(source="jobs", url="https://remotive.com/j", title="t", snippet="s"),
+        "market_report": Evidence(source="web", url="https://x", title="t", snippet="CAGR forecast to 2031"),
+        "news": Evidence(source="web", url="https://yahoo.com/x", title="t", snippet="s"),
+        "fixture": Evidence(source="web", url="https://x", title="[fixture] t", snippet="s"),
+        "reference": Evidence(source="wikipedia", url="https://wikipedia.org/x", title="t", snippet="s"),
+        "discussion": Evidence(source="hackernews", url="https://news.ycombinator.com/x", title="t", snippet="s"),
+        "product": Evidence(source="web", url="https://acme.io/", title="Acme", snippet="s"),
+    }
+    for k in barred:
+        assert is_extractable(samples[k]) is False
+    for k in allowed:
+        assert is_extractable(samples[k]) is True
 
 
 def _comp(ev: list[Evidence]) -> list[Competitor]:
