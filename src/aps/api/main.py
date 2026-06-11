@@ -105,6 +105,8 @@ def _run_in_background(run_id: str, idea: str, config: dict | None) -> None:
         _RUNS[run_id]["status"] = state.status.value   # complete | degraded | failed (honest)
         _RUNS[run_id]["artifacts"] = [a for a in _ARTIFACTS if getattr(state, a) is not None]
         artifact_store.save_run(run_id, state)   # durable: survives restart, inspectable on disk
+        if meta := artifact_store.load_meta(run_id):
+            _RUNS[run_id].update({k: meta[k] for k in ("degrade_reason",) if k in meta})
     except Exception as e:  # never leave a run hanging
         _RUNS[run_id]["status"] = RunStatus.FAILED.value
         _RUNS[run_id]["error"] = str(e)[:300]
