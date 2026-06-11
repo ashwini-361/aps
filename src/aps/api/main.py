@@ -304,6 +304,7 @@ def _stats() -> dict:
             total_tool_calls += getattr(state, "tool_calls", 0) or 0
             if state.research is not None:
                 total_evidence += len(state.research.evidence)
+    from aps.infra import cache
     return {
         "total_runs": len(metas),
         "by_status": by_status,
@@ -313,6 +314,11 @@ def _stats() -> dict:
         "providers_configured": sum(1 for p in PROVIDERS
                                     if (nvidia_key() if p["id"] == "nim" else gemini_key())),
         "uptime_seconds": round(time.monotonic() - _STARTED, 1),
+        # plan §4 observability: surface the concurrency + cache subsystems honestly.
+        "queue_depth": _RUN_QUEUE.qsize(),
+        "max_concurrent_runs": _MAX_CONCURRENT_RUNS,
+        "queued": by_status.get("queued", 0),
+        "tool_cache": cache.stats(),
     }
 
 

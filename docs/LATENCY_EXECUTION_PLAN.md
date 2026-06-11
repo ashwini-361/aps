@@ -196,15 +196,20 @@ What to *add* on top: the **cache (1.2)**, **circuit breaker (2.5)**, **deadline
 
 ## 4. Observability (so you can prove the speedup)
 
-- **Per-tool timing** already partly there via `BaseTool.run()` metering — emit it as the
-  `tool_result` SSE event (also unlocks the frontend live-tool-stream money shot).
-- **OpenTelemetry traces** around each agent + tool span → a flamegraph showing exactly
-  where time goes. This is both an optimization tool and a demo asset ("here's the trace").
-- **Prometheus** (you have it) for p50/p95 run latency, cache hit rate, queue depth,
-  breaker state.
-- **Load test** with **k6** or **Locust**: fire 10 concurrent `POST /runs` and confirm the
-  bounded queue holds, p95 stays sane, and nothing 429-cascades. Do this before claiming
-  multi-user reliability.
+- **Per-tool timing** — ✅ **done**: `BaseTool.run()` emits `tool_call` + `tool_result`
+  (with elapsed ms, ok, evidence count) through a ContextVar event sink onto the run's bus,
+  including from the parallel fan-out workers. Unlocks the frontend live-tool-stream money
+  shot and per-tool latency in the trace (`infra/trace.py`, `tools/base.py`).
+- **Subsystem stats** — ✅ **done**: `/stats` now reports `queue_depth`, `max_concurrent_runs`,
+  `queued`, and `tool_cache` hit-rate/size alongside the existing honest run metrics.
+- **Load test** — ✅ **done**: `scripts/loadtest.py` fires N concurrent `POST /runs` and reports
+  admission p50/p95, 202-vs-503 spread (back-pressure), and live queue depth — the in-process
+  k6/Locust analog, zero extra deps. Run it before claiming multi-user reliability.
+- **Prometheus** — already wired (`infra/metrics.py`, `/metrics`); extend with run-latency
+  histograms + breaker state when needed.
+- **OpenTelemetry traces** — ⏸ **deferred (Phase 4)**: agent/tool spans → a flamegraph. A real
+  dependency + instrumentation pass; a demo *asset*, not a demo *requirement*. The
+  `infra/trace.py` sink is the seam an OTel exporter would hang off.
 
 ---
 
