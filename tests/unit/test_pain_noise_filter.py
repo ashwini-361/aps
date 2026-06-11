@@ -64,3 +64,38 @@ def test_helper_classifies_examples():
     assert _looks_like_noise("Get Started Book a Demo today")
     assert not _looks_like_noise("the dashboard is painfully slow to load")
     assert _pick_pain("The app is broken and crashes constantly.")[1].value == "high"
+
+
+def test_github_feature_request_title_does_not_block_snippet_pain():
+    ev = Evidence(
+        source="github",
+        url="https://github.com/x/y/issues/42",
+        title="Feature request: offline/privacy mode",
+        snippet="I can't find a good privacy-first habit tracker that works offline.",
+    )
+    pains = TOOL.run(evidence=[ev.model_dump()]).payload
+    assert pains, "pain in snippet must survive noisy GitHub title"
+    assert any("privacy" in p.text.lower() or "find" in p.text.lower() for p in pains)
+
+
+def test_demand_signal_cant_find_extracted_as_med():
+    ev = Evidence(
+        source="reddit",
+        url="https://reddit.com/r/privacy/1",
+        title="Looking for a privacy-respecting habit tracker",
+        snippet="Can't find a single app that works offline and doesn't send data to the cloud.",
+    )
+    pains = TOOL.run(evidence=[ev.model_dump()]).payload
+    assert pains, "demand-type pain must be extracted"
+    assert pains[0].severity.value in ("med", "high")
+
+
+def test_plain_snippet_demand_pain_no_title_noise():
+    ev = Evidence(
+        source="reddit",
+        url="https://reddit.com/r/privacy/2",
+        title="",
+        snippet="Can't find a privacy-respecting habit tracker. Would love an offline-first option.",
+    )
+    pains = TOOL.run(evidence=[ev.model_dump()]).payload
+    assert pains, "bare demand snippet must yield at least one pain"
