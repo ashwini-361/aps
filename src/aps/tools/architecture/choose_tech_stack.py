@@ -6,10 +6,19 @@ high scale). Returns a list of '<component>: <choice> — <why>' strings. No LLM
 """
 from __future__ import annotations
 
+import re
+
 from pydantic import BaseModel, Field
 
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult
+
+
+def _has(blob: str, *cues: str) -> bool:
+    """Match each cue at a WORD START (leading boundary), not as an internal substring.
+    This keeps prefix/stem matching ('stream'→'streaming', 'notif'→'notification') while
+    killing false positives — 'ai' must not fire on 'blockch-ai-n'/'em-ai-l', 'ml' not on 'ht-ml'."""
+    return any(re.search(r"\b" + re.escape(c), blob) for c in cues)
 
 
 class Args(BaseModel):
@@ -35,16 +44,17 @@ class ChooseTechStack(BaseTool):
             "Frontend: React + Vite — matches the existing frontend (ADR-0007)",
             "Hosting: containerized (Docker) on a managed platform — simple ops at MVP",
         ]
-        if any(k in blob for k in ("ml", "model", "ai", "score", "nlp", "predict", "embedding")):
+        if _has(blob, "ml", "model", "ai", "score", "nlp", "predict", "embedding", "llm",
+                "recommend", "classif"):
             stack.append("ML serving: a hosted LLM/ML endpoint + a thin inference service "
                          "— avoids GPU ops at MVP")
-        if any(k in blob for k in ("search", "match", "rank", "similar")):
+        if _has(blob, "search", "match", "rank", "similar"):
             stack.append("Search: pgvector / OpenSearch — semantic matching over the corpus")
-        if any(k in blob for k in ("realtime", "live", "stream", "notif")):
+        if _has(blob, "realtime", "real-time", "live", "stream", "notif", "collab"):
             stack.append("Realtime: WebSocket/SSE layer — push live updates to clients")
-        if any(k in blob for k in ("queue", "batch", "async job", "background", "high", "scale", "millions")):
+        if _has(blob, "queue", "batch", "async job", "background", "high", "scale", "millions"):
             stack.append("Async: Redis + a worker queue — offload long/batch jobs")
-        if any(k in blob for k in ("cache", "high", "scale", "latency")):
+        if _has(blob, "cache", "high", "scale", "latency"):
             stack.append("Cache: Redis — cut read latency on hot paths")
         return ToolResult(ok=True, payload=stack)
 

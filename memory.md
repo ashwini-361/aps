@@ -311,3 +311,11 @@ Probing exposed adjectives/adverbs/gerunds as DB entities ("personal finance" �
 - [x] Nominal `-ing` entities preserved (Planning/Screening/Ranking/Voting); head nouns win
   (Finance, Tracker, Couple, Chess, Media, Post). Demo TRD: `User, Finance, Tracker, Couple`.
 - **Verified:** +4 tests, full suite **405 pass / 1 skip**, ruff clean.
+
+### Round 14 (user-story + tech-stack hardening — decision [`D37`](decision.md))
+- [x] **User stories** quoted the raw pain ("I want to overcome 'no way to bulk delete'"). Now name
+  the capability via `pain_to_feature_title` ("I want bulk delete") + dedupe shared capabilities.
+- [x] **Tech-stack cues** matched as substrings → "ai" fired on blockch**ai**n/em**ai**l/tr**ai**ning,
+  "ml" on ht**ml** → spurious "ML serving". Switched to leading word-boundary match (`\b<cue>`);
+  prefix/stem matching preserved (stream→streaming, notif→notification).
+- **Verified:** +6 tests, full suite **411 pass / 1 skip**, ruff clean.
