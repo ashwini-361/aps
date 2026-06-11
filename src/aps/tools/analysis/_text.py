@@ -127,8 +127,10 @@ def _theme_for(text: str) -> str | None:
 _COMPLAINT_CUT = re.compile(
     r"\b("
     r"is\s+(broken|slow|missing|confusing|painful|hard|difficult|terrible|awful"
-    r"|unusable|useless|frustrating|annoying|unreliable|buggy|limited)"
-    r"|are\s+(broken|slow|missing|confusing|painful|terrible|unusable|useless|frustrating)"
+    r"|unusable|useless|frustrating|annoying|unreliable|buggy|limited"
+    r"|slower|harder|worse|weaker|costlier|messier|clunkier|buggier|trickier|riskier|fiercer)"
+    r"|are\s+(broken|slow|missing|confusing|painful|terrible|unusable|useless|frustrating"
+    r"|slower|harder|worse|weaker|fewer|costlier)"
     r"|doesn'?t\s+work|don'?t\s+work|won'?t\s+\w+"
     r"|can'?t\s+\w+|cannot\s+\w+"
     r"|(fails?|failing|failed)(\s+to)?"

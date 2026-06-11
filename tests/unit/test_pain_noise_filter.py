@@ -111,6 +111,43 @@ def test_helper_rejects_url_and_navbar_keeps_short_real_pain():
     assert not _looks_like_noise("it is unusable")          # short, but genuine prose
 
 
+# ── live-data hardening: real GitHub/HN/web snippets that leaked garbage pains before. Each
+#    cascaded into junk feature titles, persona goals, and TRD entities. (Found during live testing.)
+def test_product_pitch_is_not_a_pain():
+    # a Show-HN founder pitch ("we built this because…") is not a user complaint
+    ev = Evidence(source="hackernews", url="https://h/1", title="Show HN: our hiring tool",
+                  snippet="Couple friends and I built this cause we hated the direction hiring is going.")
+    assert TOOL.run(evidence=[ev.model_dump()]).payload == []
+
+
+def test_repo_description_with_star_prefix_is_not_a_pain():
+    ev = Evidence(source="github", url="https://g/1", title="org/FairHiringProtocol",
+                  snippet="4★ The Fair Hiring Protocol (FHP) is an open, community standard designed to fix hiring.")
+    assert TOOL.run(evidence=[ev.model_dump()]).payload == []
+
+
+def test_listing_metadata_is_not_a_pain():
+    ev = Evidence(source="hackernews", url="https://h/2",
+                  title="Looking for Employers for the job fair", snippet="1 points, 0 comments")
+    assert TOOL.run(evidence=[ev.model_dump()]).payload == []
+
+
+def test_vcs_missing_file_gripe_is_not_a_pain():
+    # the dot-split used to fragment "resume.txt" so the VCS filter missed it; now it doesn't
+    ev = Evidence(source="github", url="https://g/2", title="Missing resume.txt",
+                  snippet="Where can we find resume.txt? It does not exist into the repo.")
+    assert TOOL.run(evidence=[ev.model_dump()]).payload == []
+
+
+def test_real_market_pain_survives_and_is_not_truncated():
+    # a genuine multi-clause complaint stays a complete thought (no dangling "… and")
+    ev = Evidence(source="web", url="https://x/1", title="AI recruiting review",
+                  snippet="Sourcing is slower, candidate competition is fiercer, and the old "
+                          "keyword playbook is failing recruiters everywhere.")
+    pains = TOOL.run(evidence=[ev.model_dump()]).payload
+    assert pains and not pains[0].text.rstrip().endswith((" and", " the", " is", ","))
+
+
 def test_plain_snippet_demand_pain_no_title_noise():
     ev = Evidence(
         source="reddit",

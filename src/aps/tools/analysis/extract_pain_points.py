@@ -34,7 +34,9 @@ _DEMAND = ("looking for", "couldn't find", "can't find", "cant find", "no good",
            "doesn't exist", "does not exist", "hard to find")
 _CUES = _HIGH + _MED + _DEMAND
 
-_SENT = re.compile(r"[.!?\n]+")
+# Split on sentence punctuation FOLLOWED BY whitespace (or newlines) — not on every dot, so
+# "resume.txt", "v2.0", and "U.S." stay intact instead of fragmenting into junk pain candidates.
+_SENT = re.compile(r"(?<=[.!?])\s+|\n+")
 # unambiguous marketing CTAs (rarely part of a genuine complaint sentence)
 _CTA = ("book a demo", "get a demo", "request a demo", "schedule a demo", "watch demo",
         "get started", "start free", "start for free", "start your free", "free trial",
@@ -62,6 +64,29 @@ _NAVWORD = {"home", "products", "product", "pricing", "about", "login", "signin"
             "settings", "help", "faq", "resources", "company", "solutions", "overview"}
 _CONNECTIVE = re.compile(r"\b(?:the|and|is|are|to|a|of|for|with|that|but|my|it|i|this|was|"
                          r"when|because|so|they|you|we|on|in|no|not)\b")
+
+
+# Leading rating / score prefixes a formatter prepends to GitHub/HN snippets ("4★", "★★",
+# "120 points") — never part of the complaint.
+_RATING_LEAD = re.compile(r"^\s*(?:[★⭐✪☆»>•]+|\d+\s*(?:★|⭐|pts?|points?|upvotes?|stars?))[\s,:|.–-]*", re.I)
+# Self-promotion / product-DESCRIPTION markers — a pitch or a repo blurb, not a user complaint.
+_PITCH = ("we built", "i built", "we made", "i made", "we created", "i created", "built this",
+          "we're building", "we are building", "i'm building", "im building", "introducing ",
+          "check out", "show hn", "is an open", "is a community", "designed to", "our app",
+          "our tool", "our platform", "just launched", "we launched", "launching ")
+# Pure listing metadata ("1 points, 0 comments") — no content to mine.
+_META = re.compile(r"^\s*\d+\s*(?:points?|pts?|comments?|upvotes?|votes?)\b", re.I)
+# VCS-internal terms: a "missing/doesn't exist" gripe about these is a dev meta-issue, not a pain.
+_VCS = re.compile(r"\b(?:repo|repository|readme|changelog|commit|branch|pull request|\.txt|\.md)\b", re.I)
+# People/role nouns: "looking for employers/candidates" is seeking PEOPLE, not a product gap.
+_SEEK_ROLES = {"employer", "employers", "candidate", "candidates", "people", "someone", "anyone",
+               "developer", "developers", "engineer", "engineers", "freelancer", "freelancers",
+               "client", "clients", "recruiter", "recruiters", "applicant", "applicants",
+               "talent", "staff", "employee", "employees", "cofounder", "cofounders"}
+_SEEK = re.compile(r"\b(?:looking for|looking to hire|seeking|hiring|in search of)\s+(?:an?\s+|the\s+|some\s+)?(\w+)", re.I)
+# Trailing function words that leave a dangling, truncated-looking pain ("… and", "… the").
+_TRAIL_FN = {"and", "or", "but", "the", "a", "an", "to", "of", "for", "with", "is", "are",
+             "in", "on", "at", "that", "this", "we", "i", "it", "so", "because", "cause", "my"}
 
 
 def _strip_lead(text: str) -> str:
@@ -93,13 +118,23 @@ def _looks_like_noise(sentence: str) -> bool:
         return True
     if len(re.findall(r"[A-Z][a-z]+", s)) >= 4 and not _CONNECTIVE.search(low):  # chrome, no prose
         return True
+    if _META.match(s):                              # "1 points, 0 comments" — listing metadata
+        return True
+    if any(p in low for p in _PITCH):               # a product pitch / repo description, not a pain
+        return True
+    if _VCS.search(low) and any(d in low for d in ("does not exist", "doesn't exist",
+                                                   "not found", "missing", "no way")):
+        return True                                  # a VCS/file gripe, not a user pain
+    m = _SEEK.match(s)                               # "looking for employers" → seeking people
+    if m and m.group(1).lower() in _SEEK_ROLES:
+        return True
     return False
 
 
 def _pick_pain(text: str) -> tuple[str, Severity] | None:
     """The first genuine complaint sentence (cue-bearing, not noise) + its severity."""
     for seg in _SENT.split(text or ""):
-        s = seg.strip()
+        s = _RATING_LEAD.sub("", seg.strip()).strip()   # drop a leading "4★" / "120 points"
         if not (8 <= len(s) <= 220):
             continue
         low = s.lower()
@@ -108,8 +143,14 @@ def _pick_pain(text: str) -> tuple[str, Severity] | None:
                else None)
         if sev is None or _looks_like_noise(s):
             continue
-        cleaned = clean_label(s)
-        if cleaned:
+        # Keep the pain a FULL clause (not an 8-word stub that dangles on "… and"/"… the"):
+        # widen the cap, then trim trailing function words so it reads as a complete thought.
+        cleaned = clean_label(s, max_words=20, max_chars=160)
+        toks = cleaned.split()
+        while toks and toks[-1].lower().strip(",.;:!?") in _TRAIL_FN:
+            toks.pop()
+        cleaned = " ".join(toks).strip(" -–—:.,")
+        if cleaned and len(re.sub(r"[^A-Za-z]", "", cleaned)) >= 6:
             return cleaned, sev
     return None
 
