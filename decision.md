@@ -621,3 +621,27 @@ words in a row, or ≥4 Capitalized words with no sentence connective, is reject
 Short genuine complaints ("it is unusable") and demand signals ("can't find an app that…") are
 preserved throughout. **+14 tests** (7 scoring-grounding, URL/nav-bar pain guards, IP-host
 competitor guard). Full suite **396 pass / 1 skip**, ruff clean.
+
+## D35 — Feature-title hardening: no pronoun/fragment titles; demand pains name the capability
+
+Probing `pain_to_feature_title` (pain sentence → PRD feature noun phrase, which cascades into TRD
+entities + API paths) found degenerate outputs:
+- **"It is unusable" → a feature titled "It"**; **"I can't find a good app" → "I"** — the
+  complaint-cut left a bare pronoun subject as the title.
+- Verb-led fragments ("Is unusable"), dangling prepositions ("Export my data **to**"), and
+  ALL-CAPS shouts ("THIS APP IS USELESS" → "APP") also leaked through.
+
+Reworked the heuristic (still deterministic, no LLM):
+1. **Demand pains name the WANTED thing**, not the complaint: "no way to **bulk delete**" →
+   "Bulk delete"; "looking for a **privacy-first habit tracker**" → "Privacy-first habit tracker".
+2. **Pronoun-lead strip** + a **degenerate/verb-lead guard** — a bare pronoun, a <3-letter scrap,
+   or a complaint-fragment ("Is broken") maps to a capability **theme** by its complaint cue
+   (unusable/broken → "Reliability & stability", slow → "Performance & speed", confusing →
+   "Usability & onboarding", expensive → "Pricing & value", missing → "Feature coverage").
+3. **Trailing function words stripped** (no "… to"/"… my"); **all-caps shouts** routed to the
+   theme; never emits "It"/"I"/"" — worst case an honest "Core capability".
+
+Clean noun phrases are untouched: "The resume parser is broken" → "Resume parser",
+"Candidate ranking is slow" → "Candidate ranking", "Integration with ATS …" preserved.
+**+5 tests** (pronoun guard, demand extraction, theme mapping, no-dangling-preposition,
+good-path preserved). Full suite **401 pass / 1 skip**, ruff clean.

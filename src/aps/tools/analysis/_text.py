@@ -84,14 +84,51 @@ _CLAUSE = re.compile(r"(?<=[.!?])\s|[\n;…—–]| - ")  # sentence / newline /
 # pain_to_feature_title — transform a complaint sentence into a feature noun phrase
 # --------------------------------------------------------------------------- #
 _ARTICLE_LEAD = re.compile(r"^(the\s+|a\s+(?=[a-zA-Z]{2,})|an\s+)", re.I)
+# Leading pronoun / expletive subjects that a complaint-cut can leave behind ("It is broken"
+# → "It"). These are never a feature name, so strip them before taking the noun phrase.
+_PRONOUN_LEAD = re.compile(r"^(it|i|we|they|you|he|she|this|that|there|its|my|our|their)\s+", re.I)
+# Degenerate single-token "titles" — a bare pronoun/stopword is not a feature.
+_STOPWORD_TITLES = {"it", "i", "we", "they", "you", "he", "she", "this", "that", "there",
+                    "the", "a", "an", "is", "are", "my", "our", "its", "their", "of", "to"}
+# A title that LEADS with one of these is a complaint fragment, not a capability noun phrase
+# ("Is unusable", "Fails to export") → re-map to a theme instead of shipping the fragment.
+_VERB_LEAD = {"is", "are", "was", "were", "be", "been", "cant", "cannot", "couldnt",
+              "doesnt", "dont", "wont", "fails", "fail", "failed", "keeps", "keep", "not"}
+# Trailing function words that read as a dangling fragment at the end of a title.
+_TRAIL_STOP = {"to", "with", "for", "of", "a", "an", "the", "and", "my", "your", "our",
+               "in", "on", "at", "is", "are", "that", "this"}
+# Demand pains name the WANTED thing, not a broken one: the feature is what follows the lead.
+_DEMAND_LEAD = re.compile(
+    r"\b(?:no way to|can'?t find|can'?t|cannot|could ?n'?t find|couldnt find|looking for|"
+    r"searching for|wish there was|would love|need an? |needs an? |is there an? |"
+    r"are there any|alternative to)\s+(.+)", re.I)
+# Last resort for a subject-less complaint: name the capability by the complaint category.
+_THEME = (
+    (("unusable", "broken", "crash", "useless", "unreliable", "buggy", "fails",
+      "doesn't work", "dont work", "does not work", "won't work"), "Reliability & stability"),
+    (("slow", "lag", "latency", "sluggish"), "Performance & speed"),
+    (("confusing", "hard to", "difficult", "complicated", "cumbersome", "tedious", "clunky"),
+     "Usability & onboarding"),
+    (("expensive", "pricey", "costly", "overpriced"), "Pricing & value"),
+    (("missing", "lacks", "lack of", "no app", "doesnt exist", "does not exist"),
+     "Feature coverage"),
+)
+
+
+def _theme_for(text: str) -> str | None:
+    low = (text or "").lower()
+    for cues, label in _THEME:
+        if any(c in low for c in cues):
+            return label
+    return None
 
 # Where a pain sentence stops describing the domain and starts voicing the complaint.
 # Everything from this match onward is dropped; what remains is the subject noun phrase.
 _COMPLAINT_CUT = re.compile(
     r"\b("
     r"is\s+(broken|slow|missing|confusing|painful|hard|difficult|terrible|awful"
-    r"|unusable|frustrating|annoying|unreliable|buggy|limited)"
-    r"|are\s+(broken|slow|missing|confusing|painful|terrible|unusable|frustrating)"
+    r"|unusable|useless|frustrating|annoying|unreliable|buggy|limited)"
+    r"|are\s+(broken|slow|missing|confusing|painful|terrible|unusable|useless|frustrating)"
     r"|doesn'?t\s+work|don'?t\s+work|won'?t\s+\w+"
     r"|can'?t\s+\w+|cannot\s+\w+"
     r"|(fails?|failing|failed)(\s+to)?"
@@ -110,16 +147,43 @@ def pain_to_feature_title(text: str, max_words: int = 4) -> str:
     'Integration with ATS platforms doesn't work'   → 'Integration with ATS'
     'Candidate ranking is slow and confusing'        → 'Candidate Ranking'
     """
-    s = clean_label(text)                          # strip boilerplate/markdown first
-    m = _COMPLAINT_CUT.search(s)
-    if m:
-        s = s[: m.start()].strip(" -–—:.,")       # drop from complaint signal onward
-    s = _ARTICLE_LEAD.sub("", s).strip()           # strip leading "the / a / an"
+    if text and text.isupper() and len(text) > 6:  # an all-caps shout → name the theme, not "APP"
+        shout = _theme_for(text)
+        if shout:
+            return shout
+    cleaned = clean_label(text)                    # strip boilerplate/markdown first
+    # 1) demand pains ("no way to bulk delete", "looking for an offline tracker") → the feature
+    #    is the WANTED capability that follows the lead, not the complaint.
+    dm = _DEMAND_LEAD.search(cleaned)
+    if dm:
+        s = dm.group(1)
+    else:
+        s = cleaned
+        m = _COMPLAINT_CUT.search(s)
+        if m:
+            s = s[: m.start()].strip(" -–—:.,")    # drop from complaint signal onward
+    s = _PRONOUN_LEAD.sub("", _ARTICLE_LEAD.sub("", s).strip()).strip()  # drop leading the/a/pronoun
+    s = _ARTICLE_LEAD.sub("", s).strip()           # (a demand object may have its own article)
     words = s.split()[:max_words]
-    if not words:
-        return clean_label(text, max_words=max_words)
+    while words and words[-1].lower().strip(",.") in _TRAIL_STOP:   # no dangling "… to"/"… my"
+        words.pop()
     result = " ".join(words).strip(" -–—:.,")
-    return (result[0].upper() + result[1:]) if result else clean_label(text, max_words=max_words)
+    first = result.split()[0].lower().strip("',.") if result else ""
+
+    # Degenerate / complaint-fragment guard: a bare pronoun, a <3-letter scrap, or a verb-led
+    # fragment ("Is unusable") is not a capability. Map to a theme; never emit "It"/"I"/junk.
+    if (not result or result.lower() in _STOPWORD_TITLES
+            or len(re.sub(r"[^A-Za-z]", "", result)) < 3 or first in _VERB_LEAD):
+        theme = _theme_for(text)
+        if theme:
+            return theme
+        fb = _PRONOUN_LEAD.sub("", clean_label(text, max_words=max_words + 2)).strip(" -–—:.,")
+        result = fb or result
+        if not result or result.lower() in _STOPWORD_TITLES:
+            return "Core capability"                # honest generic; never a pronoun
+    if result.isupper() and len(result) > 3:        # normalize ALL-CAPS shout → Title Case
+        result = result.title()
+    return result[0].upper() + result[1:]
 
 
 def clean_label(text: str, max_words: int = 8, max_chars: int = 64) -> str:
