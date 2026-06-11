@@ -16,6 +16,7 @@ import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, PlainTextResponse
 from pydantic import BaseModel
 
@@ -49,6 +50,15 @@ async def _lifespan(app: FastAPI):
 
 app = FastAPI(title="Autonomous Product Studio", lifespan=_lifespan)
 setup_metrics(app)   # mounts /metrics when prometheus_client is installed (no-op otherwise)
+
+# CORS so the Vite dev frontend (localhost:5173) can call this API from the browser.
+_cors = [o.strip() for o in get_settings().cors_origins.split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors or ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # v1 in-memory stores (ADR-0003)
 _RUNS: dict[str, dict] = {}
@@ -98,6 +108,23 @@ def start_run(req: StartReq, x_aps_key: str | None = Header(default=None)):
                      "status": RunStatus.RUNNING.value, "artifacts": []}
     threading.Thread(target=_run_in_background, args=(run_id, req.idea), daemon=True).start()
     return _RUNS[run_id]
+
+
+@app.get("/runs")
+def list_runs(x_aps_key: str | None = Header(default=None)):
+    """All runs, newest-first — the in-memory runs of this process merged with the durable
+    ones on disk (so runs from a previous process still show). Powers the Dashboard list."""
+    _auth(x_aps_key)
+    merged: dict[str, dict] = {}
+    # disk first (older / previous process), then in-memory wins (fresher status)
+    for rid in artifact_store.list_runs():
+        meta = artifact_store.load_meta(rid)
+        if meta is not None:
+            merged[rid] = meta
+    merged.update(_RUNS)
+    runs = list(merged.values())
+    runs.sort(key=lambda r: r.get("run_id", ""), reverse=True)
+    return {"runs": runs, "count": len(runs)}
 
 
 @app.get("/runs/{run_id}")

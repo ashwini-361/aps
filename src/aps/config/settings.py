@@ -80,6 +80,9 @@ class Settings(BaseSettings):
     # ── api auth ─────────────────────────────────────────────────────────────
     api_key: str = "dev-key"
 
+    # ── api CORS (frontend dev origins; comma-separated) ─────────────────────
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
 
 @lru_cache
 def get_settings() -> Settings:
