@@ -238,16 +238,17 @@ def stream(run_id: str):
 
     async def gen():
         sent = 0
-        # ~2 min safety cap so a stuck run can't hold the connection forever
-        for _ in range(600):
-            history = bus.history(run_id)
-            while sent < len(history):
-                ev = history[sent]
+        loop = asyncio.get_event_loop()
+        # Push delivery (plan 1.3): block off-loop on the bus condition until new events land
+        # (or a 1 s liveness tick) instead of polling every 0.2 s — near-zero event latency.
+        deadline = time.monotonic() + 120   # ~2 min safety cap (unchanged)
+        while time.monotonic() < deadline:
+            new = await loop.run_in_executor(None, bus.wait, run_id, sent, 1.0)
+            for ev in new:
                 sent += 1
                 yield f"event: {ev.type}\ndata: {json.dumps(ev.data, default=str)}\n\n"
                 if ev.type in ("run_complete", "run_failed"):
                     return
-            await asyncio.sleep(0.2)
 
     return StreamingResponse(gen(), media_type="text/event-stream")
 

@@ -63,6 +63,15 @@ def bus_history(alias: str) -> list:
     return bus.history(bid) if bus else []
 
 
+def bus_wait(alias: str, seen: int, timeout: float) -> list:
+    """Block (off the event loop) until the run's history grows past `seen`, then return the
+    new tail — the push primitive (plan 1.3) the WebSocket stream uses instead of polling."""
+    m = _main()
+    bid = resolve(alias)
+    bus = m._BUSES.get(bid)
+    return bus.wait(bid, seen, timeout) if bus else []
+
+
 def launch_github(alias: str, *, dry_run: bool = True, token: str | None = None) -> dict:
     """GitHub Launch Mode for a run — preview (no token / dry_run) or create the real repo.
     Reshaped into the frontend contract; the REAL action lives in aps.launch."""

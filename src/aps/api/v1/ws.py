@@ -69,29 +69,37 @@ async def run_stream(websocket: WebSocket, alias: str):
         return
 
     try:
-        # 1) immediate seed: replay existing events as `event` frames.
-        seeded = mappers.stream_events(engine.bus_history(alias), limit=50)
-        for ev in seeded:
+        # 1) immediate seed: replay existing events as `event` frames. Read the history ONCE
+        #    and derive the cursor from that same snapshot — this closes the double-read race
+        #    (events arriving between the two reads were silently skipped before).
+        hist = engine.bus_history(alias)
+        for ev in mappers.stream_events(hist, limit=50):
             await _send(websocket, "event", ev)
-        sent = len(engine.bus_history(alias))
+        sent = len(hist)
 
         # 2) immediate first metric tick so the header populates at once.
         i = 0
         await _send(websocket, "metric_tick", _metric_payload(alias, i))
 
-        # 3) live loop: new events → frames; periodic metric_tick + ping.
+        # 3) live loop: PUSH new events (plan 1.3) — block off-loop on the bus condition until
+        #    events land or a 1 s liveness tick; metric_tick/ping stay on a wall-clock cadence
+        #    so they don't speed up just because events are flowing.
+        loop = asyncio.get_event_loop()
+        last_metric = last_ping = asyncio.get_event_loop().time()
         while websocket.application_state == WebSocketState.CONNECTED:
-            i += 1
-            history = engine.bus_history(alias)
-            if len(history) > sent:
-                for ev in mappers.stream_events(history[sent:], limit=50):
+            new = await loop.run_in_executor(None, engine.bus_wait, alias, sent, _TICK_SECONDS)
+            if new:
+                for ev in mappers.stream_events(new, limit=50):
                     await _send(websocket, "event", ev)
-                sent = len(history)
-            if i % 5 == 0:
+                sent += len(new)
+            now = loop.time()
+            if now - last_metric >= 5.0:
+                i += 1
                 await _send(websocket, "metric_tick", _metric_payload(alias, i))
-            if i % 30 == 0:
+                last_metric = now
+            if now - last_ping >= 30.0:
                 await _send(websocket, "ping", None)
-            await asyncio.sleep(_TICK_SECONDS)
+                last_ping = now
     except WebSocketDisconnect:
         pass
 
