@@ -14,6 +14,7 @@ implemented as threaded units faithful to ODR's gather (not the LangGraph `Send`
 """
 from __future__ import annotations
 
+import contextvars
 import os
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
@@ -141,10 +142,19 @@ def run_research_fanout(idea: str, on_event: Callable | None = None) -> Research
     if any(assigned):
         _emit(on_event, "research_diversified", {"providers": assigned})
 
+    # Carry the run's ContextVars (esp. the per-run model override set by the API) into each
+    # worker thread: ThreadPoolExecutor does NOT inherit context. Copy it once PER unit on this
+    # (run) thread — each copy already holds _RUN_MODEL — and .run() each exactly once in a
+    # worker (a Context can't be entered concurrently, hence one copy per task).
+    ctxs = [contextvars.copy_context() for _ in units]
+
+    def _run_unit(ctx: contextvars.Context, topic: str, provider: str | None):
+        return ctx.run(_unit, topic, provider)
+
     merged: list[Evidence] = []
     total_calls = 0
     with ThreadPoolExecutor(max_workers=max(1, s.max_concurrent_researchers)) as pool:
-        for ev, n in pool.map(_unit, units, assigned):
+        for ev, n in pool.map(_run_unit, ctxs, units, assigned):
             merged.extend(ev)
             total_calls += n
 

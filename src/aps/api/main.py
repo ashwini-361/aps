@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from aps.config.settings import (
     get_settings, describe_runtime, resolved_provider, nvidia_key, gemini_key,
+    set_run_model, reset_run_model,
 )
 from aps.config.model_catalog import catalog as model_catalog, PROVIDERS
 from aps.state.models import StudioState, RunStatus, Event
@@ -90,8 +91,14 @@ def _auth(key: str | None) -> None:
         raise HTTPException(401, "bad api key")
 
 
-def _run_in_background(run_id: str, idea: str) -> None:
+def _run_in_background(run_id: str, idea: str, config: dict | None) -> None:
     bus = _BUSES[run_id]
+    cfg = config or {}
+    # Pin the per-run model/provider chosen in the UI for THIS thread; the research fan-out
+    # copies this context into its workers (see supervisor). Cleared in finally.
+    token = None
+    if cfg.get("provider") or cfg.get("model"):
+        token = set_run_model(cfg.get("provider"), cfg.get("model"))
     try:
         state = run_sync(idea, bus, run_id=run_id)
         _STATES[run_id] = state
@@ -102,16 +109,22 @@ def _run_in_background(run_id: str, idea: str) -> None:
         _RUNS[run_id]["status"] = RunStatus.FAILED.value
         _RUNS[run_id]["error"] = str(e)[:300]
         bus.publish(run_id, Event(type="run_failed", data={"error": str(e)[:300]}))
+    finally:
+        if token is not None:
+            reset_run_model(token)
 
 
 @app.post("/runs", status_code=202)
 def start_run(req: StartReq, x_aps_key: str | None = Header(default=None)):
     _auth(x_aps_key)
     run_id = "run_" + uuid.uuid4().hex[:6]
+    cfg = req.config or {}
     _BUSES[run_id] = EventBus()
     _RUNS[run_id] = {"run_id": run_id, "idea": req.idea,
-                     "status": RunStatus.RUNNING.value, "artifacts": []}
-    threading.Thread(target=_run_in_background, args=(run_id, req.idea), daemon=True).start()
+                     "status": RunStatus.RUNNING.value, "artifacts": [],
+                     "provider": cfg.get("provider"), "model": cfg.get("model")}
+    threading.Thread(target=_run_in_background, args=(run_id, req.idea, req.config),
+                     daemon=True).start()
     return _RUNS[run_id]
 
 

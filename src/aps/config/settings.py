@@ -7,6 +7,7 @@ Their provider switch lived in Configuration.research_model etc.; ours lives her
 """
 from __future__ import annotations
 
+import contextvars
 import os
 import sys
 from functools import lru_cache
@@ -89,6 +90,30 @@ def get_settings() -> Settings:
     return Settings()
 
 
+# ── per-run model override (set by the API for one run; honored over env) ─────
+# A ContextVar (not a global) so concurrent runs don't clobber each other. The research
+# fan-out runs sub-researchers in a ThreadPoolExecutor, which does NOT inherit context by
+# default — the supervisor copies the context into each worker (contextvars.copy_context),
+# so the per-run choice reaches every LLM call the run makes.
+_RUN_MODEL: contextvars.ContextVar[dict | None] = contextvars.ContextVar("aps_run_model", default=None)
+
+
+def set_run_model(provider: str | None = None, model: str | None = None) -> contextvars.Token:
+    """Pin the provider/model for the current run (and its copied-context workers). Returns the
+    ContextVar token; pass it to reset_run_model() to clear. Empty/None values are ignored."""
+    return _RUN_MODEL.set({"provider": (provider or "").strip() or None,
+                           "model": (model or "").strip() or None})
+
+
+def reset_run_model(token: contextvars.Token) -> None:
+    _RUN_MODEL.reset(token)
+
+
+def run_model() -> dict | None:
+    """The active per-run override ({"provider","model"}) or None."""
+    return _RUN_MODEL.get()
+
+
 # ── key resolution + provider auto-detect ─────────────────────────────────────
 
 def gemini_key() -> str:
@@ -133,15 +158,21 @@ def get_chat_model(temperature: float = 0.2, *, role: str = "default", prefer: s
     """
     s = get_settings()
 
-    # Multi-provider opt-in (multipleAPIplan P2): when APS_PROVIDER_CHAIN is set, return a
-    # FailoverChatModel over the chain. `prefer` (P10) puts one provider at the head of the
-    # chain — the fan-out passes a different provider per sub-researcher to diversify load.
-    # Unset → the existing single gemini/nim path below, byte-for-byte unchanged.
-    if (os.environ.get("APS_PROVIDER_CHAIN") or "").strip():
+    # Per-run override (set by the API from POST /runs config.{provider,model}). An explicit
+    # model choice pins ONE provider/model for this run, so it takes precedence over both the
+    # failover chain and env resolution — the user picked exactly this model.
+    ovr = run_model() or {}
+    ovr_provider, ovr_model = ovr.get("provider"), ovr.get("model")
+
+    # Multi-provider opt-in (multipleAPIplan P2): when APS_PROVIDER_CHAIN is set AND there is no
+    # per-run pin, return a FailoverChatModel over the chain. `prefer` (P10) puts one provider at
+    # the head — the fan-out passes a different provider per sub-researcher to diversify load.
+    # No chain + no override → the existing single gemini/nim path, byte-for-byte unchanged.
+    if not (ovr_provider or ovr_model) and (os.environ.get("APS_PROVIDER_CHAIN") or "").strip():
         from aps.config.failover import build_failover_model
         return build_failover_model(temperature, role=role, prefer=prefer)
 
-    provider = resolved_provider()
+    provider = ovr_provider or resolved_provider()
 
     if provider == "gemini":
         # Check the key BEFORE importing the provider lib, so "raises without a key" works
@@ -152,7 +183,7 @@ def get_chat_model(temperature: float = 0.2, *, role: str = "default", prefer: s
                 "No Gemini key (GEMINI_API_KEY / GOOGLE_API_KEY) for APS_MODEL_PROVIDER=gemini."
             )
         from langchain_google_genai import ChatGoogleGenerativeAI
-        model_id = (
+        model_id = ovr_model or (
             s.gemini_compression_model if role == "compression" else s.gemini_model
         )
         return ChatGoogleGenerativeAI(
@@ -169,7 +200,7 @@ def get_chat_model(temperature: float = 0.2, *, role: str = "default", prefer: s
     from langchain_openai import ChatOpenAI
 
     return ChatOpenAI(
-        model=s.nim_model,
+        model=ovr_model or s.nim_model,
         base_url=s.nim_base_url,
         api_key=api_key,
         temperature=temperature,
