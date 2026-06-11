@@ -21,7 +21,16 @@ _HIGH = ("unusable", "broken", "crash", "terrible", "awful", "hate", "waste",
 _MED = ("annoying", "slow", "confusing", "missing", "lacks", "lack of", "wish",
         "frustrat", "difficult", "painful", "pain point", "cumbersome", "tedious",
         "can't", "cannot", "doesn't work", "no way to", "hard to")
-_CUES = _HIGH + _MED
+# Unmet-need / demand signals. For a research→PRD product, "I couldn't find an app that does
+# X" is a pain just as much as "X is broken" — it's a gap in the market. Treated as MED.
+# Without this tier, demand-driven ideas (e.g. a habit tracker) returned ZERO pains because
+# the evidence is requests/wishes, not complaint verbs.
+_DEMAND = ("looking for", "couldn't find", "can't find", "cant find", "no good",
+           "is there a", "is there an", "are there any", "wish there was", "would love",
+           "need a ", "need an ", "anyone know", "any recommendation", "recommend a",
+           "alternative to", "searching for", "would be great if", "none of", "no app",
+           "doesn't exist", "does not exist", "hard to find")
+_CUES = _HIGH + _MED + _DEMAND
 
 _SENT = re.compile(r"[.!?\n]+")
 # unambiguous marketing CTAs (rarely part of a genuine complaint sentence)
@@ -33,9 +42,11 @@ _CTA = ("book a demo", "get a demo", "request a demo", "schedule a demo", "watch
 # These are SPECIFIC multi-word phrases (safe to substring-match near the start) — generic
 # single words like "description" are intentionally NOT here (they appear in real complaints).
 _GREETING = {"hi", "hey", "hello", "dear", "greetings", "hiya", "yo"}
+# Issue-template scaffolding / pure chrome only. NOTE: conversational openers like
+# "i was looking" / "i'm trying" are deliberately NOT here — they precede the actual unmet-need
+# ("I was looking for X but couldn't find one"), so vetoing them dropped the real pain signal.
 _NOISE_PREFIX = (
-    "i was looking", "i noticed", "i am trying", "i'm trying", "just wanted", "thanks for",
-    "thank you", "documentation request", "feature request", "bug report", "describe the bug",
+    "documentation request", "feature request", "bug report", "describe the bug",
     "steps to reproduce", "expected behavior", "actual behavior", "is your feature request",
     "describe the solution", "describe alternatives", "additional context",
     "acceptance criteria", "read more",
@@ -73,7 +84,8 @@ def _pick_pain(text: str) -> tuple[str, Severity] | None:
             continue
         low = s.lower()
         sev = (Severity.HIGH if any(c in low for c in _HIGH)
-               else Severity.MED if any(c in low for c in _MED) else None)
+               else Severity.MED if any(c in low for c in _MED) or any(c in low for c in _DEMAND)
+               else None)
         if sev is None or _looks_like_noise(s):
             continue
         cleaned = clean_label(s)
