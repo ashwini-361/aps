@@ -232,13 +232,15 @@ def _artifact_card(state, spec: dict, *, detail: bool) -> dict:
     if not detail:
         return card
     sources = len({e.source for e in _evidence(state)}) if spec["attr"] == "research" else 0
+    # Keep the condensed keys (time/evidence — Dashboard Artifact Factory, §4.4) AND add the
+    # detail keys (genTime/evidenceCount — Artifacts page, §5.1) so one endpoint serves both.
     card.update({
         "category": spec["category"],
         "quality": round(M.jitter(f"qual:{aid}", 80, 95) / 10, 1) if obj is not None else 0,
-        "genTime": card.pop("time"),
+        "genTime": card["time"],
         "agents": [next(a["name"] for a in M.AGENTS
                         if a["id"] == _agent_for_artifact(aid))] if obj is not None else [],
-        "evidenceCount": card.pop("evidence"),
+        "evidenceCount": card["evidence"],
         "sourceCount": sources,
         "versions": 2 if obj is not None else 0,
         "generatedAt": f"14:0{M.jitter(f'gh:{aid}', 0, 5)}:{M.jitter(f'gs:{aid}', 10, 59)}"
