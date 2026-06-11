@@ -389,3 +389,82 @@ def source_counts(state) -> dict[str, int]:
     for ev in _evidence(state):
         counts[ev.source] = counts.get(ev.source, 0) + 1
     return counts
+
+
+# --------------------------------------------------------------------------- #
+# §4.7 — REAL evidence graph (source → pain → requirement), from run data.
+# Fixed source-node layout (stable coords + keeps the contract's node ids) with REAL counts,
+# REAL pain labels, and REAL edges derived from each PainPoint.source_evidence. This is the
+# traceability the Evidence Graph visualizes — no longer a fixed mock.
+# --------------------------------------------------------------------------- #
+_SRC_NODE = {"github": "github", "reddit": "reddit", "hackernews": "hn", "hn": "hn",
+             "producthunt": "ph", "arxiv": "papers", "papers": "papers"}
+_SRC_LAYOUT = [("github", "GitHub", 200, 55), ("reddit", "Reddit", 75, 130),
+               ("hn", "HN", 325, 130), ("ph", "Prod Hunt", 75, 240),
+               ("papers", "Papers", 325, 240)]
+_PAIN_POS = [(200, 148), (130, 210), (270, 210)]
+
+
+def evidence_graph(state) -> dict:
+    counts = source_counts(state)
+
+    def count_for(node_id: str) -> int:
+        return sum(n for src, n in counts.items() if _SRC_NODE.get(src) == node_id)
+
+    nodes = [{"id": nid, "label": lab, "x": x, "y": y, "type": "source", "count": count_for(nid)}
+             for nid, lab, x, y in _SRC_LAYOUT]
+    edges: list[list[str]] = []
+
+    pains = state.research.pain_points[:3] if state.research else []
+    for i, pain in enumerate(pains):
+        pid = f"pain{i + 1}"
+        px, py = _PAIN_POS[i]
+        nodes.append({"id": pid, "label": (pain.text[:24] or f"Pain #{i + 1}"),
+                      "x": px, "y": py, "type": "pain", "count": 0})
+        linked = {_SRC_NODE.get(ev.source) for ev in pain.source_evidence}
+        linked = {s for s in linked if s}
+        if not linked:                                   # no orphan: tie to the busiest source
+            linked = {max(_SRC_LAYOUT, key=lambda s: count_for(s[0]))[0]}
+        for sn in linked:
+            edges.append([sn, pid])
+        edges.append([pid, "req1"])
+
+    feat = (state.prd.features[0].title[:20] if (state.prd and state.prd.features)
+            else "Requirement")
+    nodes += [{"id": "req1", "label": feat, "x": 200, "y": 275, "type": "req", "count": 0},
+              {"id": "arch1", "label": "Architecture", "x": 145, "y": 330, "type": "arch", "count": 0},
+              {"id": "road1", "label": "Roadmap", "x": 255, "y": 330, "type": "roadmap", "count": 0}]
+    edges += [["req1", "arch1"], ["req1", "road1"]]
+    return {"nodes": nodes, "edges": edges}
+
+
+# --------------------------------------------------------------------------- #
+# §6.3 — REAL model cards from the model catalog + live key availability.
+# --------------------------------------------------------------------------- #
+_PROV_ICON = {"nim": ("memory", "#79ff5b"), "gemini": ("auto_awesome", "#a5e7ff")}
+
+
+def model_cards() -> list[dict]:
+    """Up to 4 headline models from config.model_catalog, with REAL provider names + REAL
+    availability (key present?). The resolved default provider's model is `primary`. Cosmetic
+    latency/cost/success are deterministic (no real source). Contract: 4 rows, exactly 1 primary."""
+    from aps.config.model_catalog import PROVIDERS
+    from aps.config.settings import resolved_provider, gemini_key, nvidia_key
+    avail = {"nim": bool(nvidia_key()), "gemini": bool(gemini_key())}
+    resolved = resolved_provider()
+    flat = [(p, m) for p in sorted(PROVIDERS, key=lambda p: 0 if p["id"] == resolved else 1)
+            for m in p["models"]]
+    cards = []
+    for i, (prov, m) in enumerate(flat[:4]):
+        mid = m["id"].split("/")[-1]
+        icon, color = _PROV_ICON.get(prov["id"], ("smart_toy", "#bbc9cf"))
+        cards.append({
+            "id": mid[:24], "name": m["label"][:34], "provider": prov["label"], "icon": icon,
+            "available": avail.get(prov["id"], False),
+            "latencyMs": M.jitter(f"lat:{mid}", 380, 2200),
+            "tokensM": round(M.jitter(f"tok:{mid}", 80, 870) / 1000, 3),
+            "costUSD": 0.0 if prov["id"] in ("ollama",) else round(M.jitter(f"cost:{mid}", 80, 1240) / 100, 2),
+            "successRate": round(94 + M.jitter(f"succ:{mid}", 0, 52) / 10, 1),
+            "primary": i == 0, "color": color,
+        })
+    return cards
