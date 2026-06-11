@@ -20,7 +20,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from aps.config.settings import get_settings, describe_runtime
+from aps.config.settings import get_settings, describe_runtime, resolved_provider
+from aps.config.model_catalog import catalog as model_catalog
 from aps.state.models import StudioState, RunStatus, Event
 from aps.orchestrator.events import EventBus
 from aps.orchestrator.graph import run_sync
@@ -108,6 +109,20 @@ def start_run(req: StartReq, x_aps_key: str | None = Header(default=None)):
                      "status": RunStatus.RUNNING.value, "artifacts": []}
     threading.Thread(target=_run_in_background, args=(run_id, req.idea), daemon=True).start()
     return _RUNS[run_id]
+
+
+@app.get("/models")
+def models(x_aps_key: str | None = Header(default=None)):
+    """Catalog the frontend model-selector binds to: supported providers + their models, plus
+    the current default (what a run uses if config.model is omitted). Single source of truth is
+    config/model_catalog.py — add a model there and it appears in the UI with no frontend change."""
+    _auth(x_aps_key)
+    s = get_settings()
+    cat = model_catalog()
+    default_provider = resolved_provider()
+    default_model = s.gemini_model if default_provider == "gemini" else s.nim_model
+    return {**cat, "default": {"provider": default_provider, "model": default_model},
+            "runtime": describe_runtime()}
 
 
 @app.get("/runs")
