@@ -1,9 +1,12 @@
 # HANDOFF.md — Autonomous Product Studio, end-to-end
 
 > Final hand-off for the work built on this project. Everything below is **implemented,
-> integrated, and tested** (`319 passing, 1 skipped-live, ruff-clean`). The **only** unbuilt
-> area is the React `frontend/` (deliberately deferred). This doc is the map: what exists, how
-> it fits, how to run/verify it, and what a next person would pick up.
+> integrated, and tested** (`347 passing, 1 skipped-live, ruff-clean`). The React `frontend/`
+> (4 pages) is **shipped and wired to the backend** (`feat/frontend-backend-wiring`); remaining
+> frontend polish + the backend additions it needs are spelled out for P3 in
+> **[docs/WIREFRAMES.md](docs/WIREFRAMES.md)** (widget→endpoint map) and
+> **[docs/API_CONTRACT.md](docs/API_CONTRACT.md)** (live-vs-planned API). This doc is the map:
+> what exists, how it fits, how to run/verify it, and what a next person would pick up.
 
 ---
 
