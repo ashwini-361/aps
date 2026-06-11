@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+import time
 import uuid
 from contextlib import asynccontextmanager
 
@@ -20,8 +21,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from aps.config.settings import get_settings, describe_runtime, resolved_provider
-from aps.config.model_catalog import catalog as model_catalog
+from aps.config.settings import (
+    get_settings, describe_runtime, resolved_provider, nvidia_key, gemini_key,
+)
+from aps.config.model_catalog import catalog as model_catalog, PROVIDERS
 from aps.state.models import StudioState, RunStatus, Event
 from aps.orchestrator.events import EventBus
 from aps.orchestrator.graph import run_sync
@@ -67,6 +70,7 @@ _STATES: dict[str, StudioState] = {}
 _BUSES: dict[str, EventBus] = {}
 
 _ARTIFACTS = ("research", "prd", "trd", "execution", "pitch")
+_STARTED = time.monotonic()   # process start, for /health uptime
 
 
 class StartReq(BaseModel):
@@ -123,6 +127,64 @@ def models(x_aps_key: str | None = Header(default=None)):
     default_model = s.gemini_model if default_provider == "gemini" else s.nim_model
     return {**cat, "default": {"provider": default_provider, "model": default_model},
             "runtime": describe_runtime()}
+
+
+@app.get("/health")
+def health():
+    """Liveness + real process uptime (no auth — used by the System page's status widget)."""
+    return {"status": "ok", "uptime_seconds": round(time.monotonic() - _STARTED, 1),
+            "runtime": describe_runtime()}
+
+
+@app.get("/providers")
+def providers(x_aps_key: str | None = Header(default=None)):
+    """Per-provider availability for the System page: which providers have a usable key set.
+    The catalog providers are 'enabled' when their key is present; resolved is the active one."""
+    _auth(x_aps_key)
+    have = {"nim": bool(nvidia_key()), "gemini": bool(gemini_key())}
+    rows = [{"id": p["id"], "label": p["label"], "key_env": p["key_env"],
+             "enabled": have.get(p["id"], False)} for p in PROVIDERS]
+    return {"providers": rows, "resolved": resolved_provider()}
+
+
+def _stats() -> dict:
+    """Honest derived metrics — real run counts, evidence/tool totals, in-flight, uptime.
+    Replaces the mockup's vanity numbers. Merges in-memory runs with the durable store."""
+    metas: dict[str, dict] = {}
+    for rid in artifact_store.list_runs():
+        m = artifact_store.load_meta(rid)
+        if m is not None:
+            metas[rid] = m
+    metas.update(_RUNS)
+    by_status: dict[str, int] = {}
+    for m in metas.values():
+        st = m.get("status", "unknown")
+        by_status[st] = by_status.get(st, 0) + 1
+    # evidence / tool-call totals from finished states we can cheaply read (in-memory first)
+    total_evidence = total_tool_calls = 0
+    for rid in metas:
+        state = _STATES.get(rid) or artifact_store.load_state(rid)
+        if state is not None:
+            total_tool_calls += getattr(state, "tool_calls", 0) or 0
+            if state.research is not None:
+                total_evidence += len(state.research.evidence)
+    return {
+        "total_runs": len(metas),
+        "by_status": by_status,
+        "in_flight": by_status.get("running", 0),
+        "total_evidence": total_evidence,
+        "total_tool_calls": total_tool_calls,
+        "providers_configured": sum(1 for p in PROVIDERS
+                                    if (nvidia_key() if p["id"] == "nim" else gemini_key())),
+        "uptime_seconds": round(time.monotonic() - _STARTED, 1),
+    }
+
+
+@app.get("/stats")
+def stats(x_aps_key: str | None = Header(default=None)):
+    """Aggregate stats feeding the Dashboard/System/decorative widgets (honest, derived)."""
+    _auth(x_aps_key)
+    return _stats()
 
 
 @app.get("/runs")
