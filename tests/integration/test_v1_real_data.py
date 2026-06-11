@@ -77,3 +77,44 @@ def test_start_run_accepts_model_and_provider(auth):
     r = client.post("/v1/runs", json={"prompt": "an idea", "provider": "gemini",
                                       "model": "gemini-2.0-flash"}, headers=auth)
     assert r.status_code == 201 and r.json()["data"]["runId"].startswith("RUN_")
+
+
+def test_explain_why_is_per_feature_with_confidence(auth):
+    d = client.get(f"/v1/runs/{_seed()}/explain", headers=auth).json()["data"]
+    assert 0 <= d["overallConfidence"] <= 100
+    feats = d["features"]
+    assert feats and any("Reliable" in f["title"] for f in feats)   # real PRD feature
+    f0 = feats[0]
+    assert set(f0) >= {"title", "priority", "why", "confidence", "evidence"}
+    assert isinstance(f0["confidence"], int) and 0 <= f0["confidence"] <= 100
+
+
+def test_github_launch_preview_without_token(auth):
+    d = client.post(f"/v1/runs/{_seed()}/launch", json={"dryRun": True}, headers=auth).json()["data"]
+    assert d["dryRun"] is True and d["created"] is False
+    assert d["repoName"] and d["issueCount"] >= 0 and "Preview" in d["message"]
+
+
+def test_launch_404_when_no_prd(auth):
+    main_mod._STATES["run_noprd"] = StudioState(idea="x", status=RunStatus.RUNNING)
+    main_mod._RUNS["run_noprd"] = {"run_id": "run_noprd", "idea": "x", "status": "running",
+                                   "artifacts": []}
+    alias = idmap.alias_for("run_noprd")
+    r = client.post(f"/v1/runs/{alias}/launch", json={"dryRun": True}, headers=auth)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "RUN_NOT_FOUND"
+
+
+def test_trd_mermaid_artifact_content(auth):
+    from aps.state.models import TRD
+    trd = TRD(stack=["FastAPI", "Postgres"],
+              data_model={"architecture": {"components": ["API Gateway", "Worker"],
+                                           "data_flow": ["API Gateway -> Worker"]},
+                          "entities": {"User": {"fields": {"id": "int", "email": "str"}}}})
+    st = StudioState(idea="AI resume screening", status=RunStatus.COMPLETE, trd=trd)
+    main_mod._STATES["run_trd01"] = st
+    main_mod._RUNS["run_trd01"] = {"run_id": "run_trd01", "idea": st.idea,
+                                   "status": "complete", "artifacts": ["trd"]}
+    alias = idmap.alias_for("run_trd01")
+    d = client.get(f"/v1/artifacts/trd/content?run={alias}&format=mermaid",
+                   headers=auth).json()["data"]
+    assert d["format"] == "mermaid" and "```mermaid" in d["body"]

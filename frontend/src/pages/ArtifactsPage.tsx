@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { api } from '../lib/api';
+import { getActiveRun } from '../lib/useBackend';
+import { MermaidDiagram, extractMermaidBlocks } from '../components/MermaidDiagram';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -59,7 +62,7 @@ const ARTIFACTS = [
   { id:'research-brief',  name:'Research Brief',   icon:'travel_explore', category:'Research',      status:'complete' as ArtifactStatus, confidence:94, quality:9.1, size:'42 KB',  genTime:'3m 12s', agents:['Research Agent'],                       evidenceCount:47, sourceCount:8,  versions:2, generatedAt:'14:03:12', summary:'Confirmed $8.4B TAM. 47 evidence nodes. ATS false-negative rate 75%. No AI-native SMB solution.' },
   { id:'market-analysis', name:'Market Analysis',  icon:'bar_chart',      category:'Research',      status:'complete' as ArtifactStatus, confidence:91, quality:8.8, size:'18 KB',  genTime:'1m 40s', agents:['Research Agent'],                       evidenceCount:23, sourceCount:6,  versions:1, generatedAt:'14:04:52', summary:'Competitive landscape mapping 14 ATS players. Critical gap confirmed in AI-native SMB tier.' },
   { id:'prd',             name:'PRD v1.0',         icon:'description',    category:'Product',       status:'complete' as ArtifactStatus, confidence:87, quality:8.4, size:'31 KB',  genTime:'5m 20s', agents:['Research Agent','Product Agent'],        evidenceCount:34, sourceCount:5,  versions:1, generatedAt:'14:09:32', summary:'14 user stories across 3 epics. Feature priority validated against competitor gap analysis.' },
-  { id:'trd',             name:'Technical Design', icon:'hub',            category:'Architecture',  status:'building' as ArtifactStatus, confidence:72, quality:0,   size:'—',       genTime:'—',      agents:['Architecture Agent'],                   evidenceCount:0,  sourceCount:0,  versions:0, generatedAt:'—',       summary:'Generating system architecture, API design, and database schema.' },
+  { id:'trd',             name:'Technical Design', icon:'hub',            category:'Architecture',  status:'complete' as ArtifactStatus, confidence:85, quality:8.7, size:'26 KB',   genTime:'4m 08s', agents:['Architecture Agent'],                   evidenceCount:18, sourceCount:5,  versions:1, generatedAt:'14:14:21', summary:'System architecture, API design, and database schema — rendered as live diagrams.' },
   { id:'openapi',         name:'OpenAPI Spec',     icon:'code',           category:'Architecture',  status:'queued'  as ArtifactStatus, confidence:0,  quality:0,   size:'—',       genTime:'—',      agents:['Architecture Agent'],                   evidenceCount:0,  sourceCount:0,  versions:0, generatedAt:'—',       summary:'Awaiting Technical Design completion.' },
   { id:'roadmap',         name:'Roadmap Q1–Q3',   icon:'route',          category:'Execution',     status:'complete' as ArtifactStatus, confidence:88, quality:8.6, size:'12 KB',  genTime:'2m 05s', agents:['Product Agent','Execution Agent'],       evidenceCount:28, sourceCount:4,  versions:1, generatedAt:'14:11:37', summary:'3-phase execution plan, 9 milestones over 9 months, derived from feature priority matrix.' },
   { id:'investor-memo',   name:'Investor Memo',    icon:'attach_money',   category:'Business',      status:'queued'  as ArtifactStatus, confidence:0,  quality:0,   size:'—',       genTime:'—',      agents:['Research Agent','Presentation Agent'],  evidenceCount:0,  sourceCount:0,  versions:0, generatedAt:'—',       summary:'Awaiting all upstream artifacts.' },
@@ -667,6 +670,56 @@ function RoadmapContent() {
   );
 }
 
+// ─── Architecture (TRD) — live mermaid diagrams from /v1 ──────────────────────
+
+const ARCH_SEED = [
+  `flowchart TD
+    UI["Web Client"] --> API["API Gateway"]
+    API --> AUTH["Auth Service"]
+    API --> PARSE["Resume Parser"]
+    PARSE --> RANK["Ranking Engine"]
+    RANK --> DB[("Postgres")]
+    PARSE --> VEC[("Vector Store")]
+    RANK --> VEC`,
+  `erDiagram
+    USER ||--o{ JOB : posts
+    JOB ||--o{ CANDIDATE : receives
+    CANDIDATE ||--|| SCORE : has
+    USER { int id string email }
+    CANDIDATE { int id string resume_url float match }`,
+];
+
+function ArchitectureContent() {
+  const [blocks, setBlocks] = useState<string[]>(ARCH_SEED);
+  useEffect(() => {
+    const runId = getActiveRun();
+    if (!runId) return;
+    api.artifactMermaid('trd', runId)
+      .then((d:any) => {
+        const found = extractMermaidBlocks(d?.body ?? '');
+        if (found.length) setBlocks(found);
+      })
+      .catch(() => { /* keep seed diagrams */ });
+  }, []);
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-2 mb-1">
+        <span className="material-symbols-outlined text-primary text-[16px]">schema</span>
+        <h3 className="text-[14px] font-semibold text-on-surface">System Architecture</h3>
+        <span className="ml-auto font-mono-label text-[9px] text-on-surface-variant/35 uppercase">Live · Mermaid</span>
+      </div>
+      {blocks.map((b, i) => (
+        <div key={i} className="rounded-xl border border-white/[0.06] bg-[#0A0C11]/60 p-4">
+          <div className="font-mono-label text-[10px] text-on-surface-variant/40 uppercase tracking-[0.12em] mb-3">
+            {b.trimStart().startsWith('er') ? 'Data Model (ER)' : 'Component Flow'}
+          </div>
+          <MermaidDiagram source={b} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function BuildingContent({ artifact }: { artifact: typeof ARTIFACTS[0] }) {
   const [pct, setPct] = useState(72);
   const steps = ['Analyzing PRD requirements…','Mapping data models…','Generating API surface…','Designing system architecture…','Validating scalability constraints…'];
@@ -940,8 +993,9 @@ function ArtifactViewer({ artifact, onTrace, activeTrace }: {
             {artifact.id === 'research-brief'  && <ResearchContent onTrace={onTrace} activeTrace={activeTrace} />}
             {artifact.id === 'market-analysis' && <ResearchContent onTrace={onTrace} activeTrace={activeTrace} />}
             {artifact.id === 'prd'             && <PRDContent onTrace={onTrace} activeTrace={activeTrace} />}
+            {artifact.id === 'trd'             && <ArchitectureContent />}
             {artifact.id === 'roadmap'         && <RoadmapContent />}
-            {!['research-brief','market-analysis','prd','roadmap'].includes(artifact.id) && (
+            {!['research-brief','market-analysis','prd','trd','roadmap'].includes(artifact.id) && (
               <div className="text-on-surface-variant/35 font-mono-label text-[12px] text-center py-12">Intelligent renderer for {artifact.name}</div>
             )}
           </>

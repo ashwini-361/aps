@@ -249,3 +249,19 @@ one cohesive PR each, sequentially merged:
   prints avg confidence. ← *this PR* · **all backend differentiators in remaining.md done**;
   the rest (live timeline, evidence graph, replay) are frontend (excluded).
 - **Invariant kept:** JSON-native pipeline, frozen `state/models.py`, 52-tool count, 201 tests.
+
+### Round 9 (close the backend↔frontend gap for the three "action" features)
+Audit found the demo-defining action features were implemented in the backend but never
+exposed on `/v1`, so the React UI could not reach them. Wired all three end-to-end (decision
+[`D32`](decision.md)), keeping the non-invasive hydration pattern (seed mock → real on success):
+- [x] **Explain-Why** → `GET /v1/runs/{id}/explain` (`mappers.explain`) + a new **"Explain
+  Why"** dashboard panel (per-feature provenance, inspired-by, 0–100 confidence bars).
+- [x] **GitHub Launch Mode** → `POST /v1/runs/{id}/launch` (`engine.launch_github`, preview by
+  default / real repo with a PAT) + a **"Launch Mode"** dashboard panel (Preview button →
+  repo/milestone/issue summary). 404s until the run has a PRD.
+- [x] **Architecture diagrams** → `GET /v1/artifacts/trd/content?format=mermaid`
+  (`mappers.artifact_mermaid`) + a `MermaidDiagram` component rendering the TRD's flowchart +
+  ER **as live diagrams** on the Artifacts page (mermaid dep, dynamically code-split). TRD seed
+  flipped `building → complete` so the renderer is reachable.
+- Client: `api.explain` / `api.launch` / `api.artifactMermaid` added to `frontend/src/lib/api.ts`.
+- **Verified:** 381 pass / 1 skip, ruff clean, `npm run build` ok.

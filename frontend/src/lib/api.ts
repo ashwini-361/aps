@@ -89,12 +89,19 @@ export const api = {
   runArtifacts: (id: string) => authedGet<any[]>(`/v1/runs/${id}/artifacts`),
   viability: (id: string) => authedGet<any>(`/v1/runs/${id}/viability`),
   debate: (id: string) => authedGet<any[]>(`/v1/runs/${id}/debate`),
+  explain: (id: string) => authedGet<any>(`/v1/runs/${id}/explain`),
+  // GitHub Launch Mode — POST. Preview by default (dryRun); pass a PAT to create a real repo.
+  launch: (id: string, opts?: { dryRun?: boolean; token?: string }) =>
+    authedPost<any>(`/v1/runs/${id}/launch`, { dryRun: opts?.dryRun ?? true, ...(opts?.token ? { token: opts.token } : {}) }),
   evidenceGraph: (id: string) => authedGet<any>(`/v1/runs/${id}/evidence-graph`),
   dna: (id: string) => authedGet<any>(`/v1/runs/${id}/dna`),
   timeline: (id: string) => authedGet<any[]>(`/v1/runs/${id}/timeline`),
   // artifacts
   artifactContent: (artifactId: string, run: string) =>
     authedGet<any>(`/v1/artifacts/${artifactId}/content?run=${run}`),
+  // Architecture diagrams: TRD rendered as mermaid (flowchart + ER). 404s for non-diagram artifacts.
+  artifactMermaid: (artifactId: string, run: string) =>
+    authedGet<any>(`/v1/artifacts/${artifactId}/content?run=${run}&format=mermaid`),
   evidenceTraces: (artifactId: string, run: string) =>
     authedGet<any[]>(`/v1/artifacts/${artifactId}/evidence-traces?run=${run}`),
   versions: (artifactId: string, run: string) =>
