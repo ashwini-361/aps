@@ -58,9 +58,10 @@ class Settings(BaseSettings):
     # "gemini" (default, free tier) | "nim" (NVIDIA NIM, OpenAI-compatible)
     model_provider: str = "gemini"
 
-    # Gemini free-tier model IDs (update when Google rotates free quotas)
-    gemini_model: str = "gemini-2.0-flash"          # main agent model
-    gemini_compression_model: str = "gemini-2.0-flash"   # ODR: separate compression model
+    # Gemini free-tier model IDs (update when Google rotates free quotas).
+    # 2.0-flash free tier is now limit:0 on new keys → default to 2.5-flash which still has quota.
+    gemini_model: str = "gemini-2.5-flash"          # main agent model
+    gemini_compression_model: str = "gemini-2.5-flash"   # ODR: separate compression model
 
     # NIM fallback — OpenAI-compatible endpoint.
     # nemotron-nano-9b-v2: small, free endpoint, tagged for reasoning+agentic tasks —

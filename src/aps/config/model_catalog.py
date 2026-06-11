@@ -28,7 +28,7 @@ NIM_MODELS: list[dict] = [
 PROVIDERS: list[dict] = [
     {"id": "nim", "label": "NVIDIA NIM", "key_env": "NVIDIA_API_KEY", "models": NIM_MODELS},
     {"id": "gemini", "label": "Google Gemini", "key_env": "GEMINI_API_KEY",
-     "models": [{"id": "gemini-2.0-flash", "label": "Gemini 2.0 Flash", "tools": True}]},
+     "models": [{"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash", "tools": True}]},
 ]
 
 
