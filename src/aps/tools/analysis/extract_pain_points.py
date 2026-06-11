@@ -53,6 +53,15 @@ _NOISE_PREFIX = (
     "describe the solution", "describe alternatives", "additional context",
     "acceptance criteria", "read more",
 )
+# A URL or bare domain/path — these carry cue words ("…/broken-links") but are never a complaint.
+_URL = re.compile(r"https?://\S+|www\.\S+|\b[\w-]+\.(?:com|io|org|net|co|ai|app|dev|gg|xyz)\b\S*", re.I)
+# Site-navigation labels. Several of these in a row (no sentence connectives) = a nav bar,
+# not a sentence — even when one of them happens to be a pain cue ("… Login broken").
+_NAVWORD = {"home", "products", "product", "pricing", "about", "login", "signin", "contact",
+            "blog", "features", "docs", "support", "careers", "menu", "dashboard", "account",
+            "settings", "help", "faq", "resources", "company", "solutions", "overview"}
+_CONNECTIVE = re.compile(r"\b(?:the|and|is|are|to|a|of|for|with|that|but|my|it|i|this|was|"
+                         r"when|because|so|they|you|we|on|in|no|not)\b")
 
 
 def _strip_lead(text: str) -> str:
@@ -60,20 +69,29 @@ def _strip_lead(text: str) -> str:
 
 
 def _looks_like_noise(sentence: str) -> bool:
-    """True if a candidate sentence is page-chrome / greeting / issue-template scaffolding
-    rather than a genuine complaint — even if it happens to contain a pain cue."""
+    """True if a candidate sentence is page-chrome / a URL / greeting / issue-template
+    scaffolding rather than a genuine complaint — even if it carries a pain cue."""
     s = _strip_lead(sentence)
     low = s.lower()
     if len(low) < 8:
         return True
+    # URL-dominated: drop URLs/domains; if little real prose remains, it's just a link.
+    if len(re.sub(r"[^a-z ]", "", _URL.sub(" ", low)).replace(" ", "")) < 8:
+        return True
     words = low.split()
+    # A complaint is prose: it needs ≥2 plain word tokens. A lone path fragment like
+    # "com/broken-links-guide" (a URL split on its dot) has none and must be rejected.
+    if sum(1 for w in words if re.match(r"^[a-z][a-z'-]*$", w) and len(w) >= 2) < 2:
+        return True
     if words and words[0].strip(",.!:;") in _GREETING:
         return True
     if any(p in low[:60] for p in _NOISE_PREFIX):    # template/opener near the start (after a title)
         return True
     if sum(1 for c in _CTA if c in low) >= 2:                 # jammed nav CTAs
         return True
-    if len(re.findall(r"[A-Z][a-z]+", s)) >= 4 and s.count(" ") <= len(s) / 12:  # CamelCase chrome
+    if sum(1 for w in words if w.strip(",.!:;|·-") in _NAVWORD) >= 3:   # nav-bar labels in a row
+        return True
+    if len(re.findall(r"[A-Z][a-z]+", s)) >= 4 and not _CONNECTIVE.search(low):  # chrome, no prose
         return True
     return False
 

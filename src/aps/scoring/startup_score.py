@@ -64,9 +64,14 @@ def score_startup(research: ResearchReturn, prd: PRD | None = None) -> StartupSc
     has_figure = bool(re.search(r"\$\s?\d", market_size))
     market = _clamp(3.5 + min(len(evidence), 30) * 0.12 + len(pains) * 0.5 + (2.0 if has_figure else 0.0))
 
-    # Competitive Whitespace — fewer/weaker competitors ⇒ more room
-    intensity = len(comps) * 1.3 + sum(len(c.features) for c in comps) * 0.25
-    whitespace = _clamp(10.0 - intensity)
+    # Competitive Whitespace — fewer/weaker competitors ⇒ more room. BUT absence of competitor
+    # evidence is NOT proof of greenfield: distinguish "researched, found few" (high) from
+    # "barely researched" (unknown ⇒ neutral). Otherwise an ungrounded idea scores max whitespace.
+    if comps:
+        intensity = len(comps) * 1.3 + sum(len(c.features) for c in comps) * 0.25
+        whitespace = _clamp(10.0 - intensity)
+    else:
+        whitespace = _clamp(4.0 + min(len(evidence), 20) * 0.15)   # 4.0 (no data) → 7.0 (well-researched)
 
     # Technical Feasibility — more features / complex cues ⇒ harder to build
     blob = (research.idea + " " + " ".join(f.title for f in features)).lower()
@@ -78,9 +83,11 @@ def score_startup(research: ResearchReturn, prd: PRD | None = None) -> StartupSc
     b2b = any(cue in research.idea.lower() for cue in _B2B_CUES)
     monetization = _clamp(4.5 + priced * 1.2 + (1.5 if b2b else 0.0))
 
-    # Founder Velocity — a smaller must-have set ships faster
+    # Founder Velocity — a smaller must-have set ships faster. With no PRD there's no scope to
+    # judge, so it's "unknown" (neutral), NOT a free maximum — an idea with zero defined features
+    # isn't fast to ship, it's unscoped.
     must = sum(1 for f in features if f.priority == "Must")
-    velocity = _clamp(9.0 - must * 0.8 - max(0, len(features) - 6) * 0.3)
+    velocity = _clamp(9.0 - must * 0.8 - max(0, len(features) - 6) * 0.3) if features else 6.0
 
     dims = [
         Dimension(name="Market Opportunity", score=market,
@@ -98,8 +105,21 @@ def score_startup(research: ResearchReturn, prd: PRD | None = None) -> StartupSc
                   rationale=f"{must} must-have feature(s) for v1"),
     ]
     overall = _clamp(sum(d.score for d in dims) / len(dims))
+
+    # GROUNDING GATE — a score is only as credible as the evidence under it. A degraded (stub)
+    # brief or near-empty research must NOT yield a confident "build it" verdict; cap the overall
+    # and say why. This is what stops a nonsense idea scoring "Promising — worth a focused MVP".
+    if research.degraded:
+        overall = _clamp(min(overall, 4.5))
+        verdict = "Insufficient evidence — research degraded (set an LLM key to ground this)"
+    elif len(evidence) < 3 and not comps and not pains:
+        overall = _clamp(min(overall, 5.5))
+        verdict = "Thin evidence — gather more signal before committing"
+    else:
+        verdict = _verdict(overall)
+
     return StartupScore(idea=research.idea, dimensions=dims, overall=overall,
-                        verdict=_verdict(overall), grounded=not research.degraded)
+                        verdict=verdict, grounded=not research.degraded)
 
 
 if __name__ == "__main__":

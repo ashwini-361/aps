@@ -21,9 +21,20 @@ from aps.tools.analysis.build_competitor_matrix import TOOL, _competitor_name
     "https://medium.com/@author/top-10-tools",
     "https://www.youtube.com/watch?v=abc",
     "https://news.ycombinator.com/item?id=1",   # research source (pre-existing)
+    # adversarial: an IP address / localhost / numeric label is never a product
+    "https://192.168.1.1/app",
+    "http://10.0.0.5:8080/x",
+    "https://localhost:3000/dashboard",
 ])
 def test_noise_domains_are_not_competitors(url):
     assert _competitor_name(url) is None
+
+
+def test_ip_host_is_not_mined_into_a_numeric_competitor():
+    ev = [Evidence(source="web", url="https://192.168.1.1/x", title="t",
+                   snippet="supports export and offers a dashboard")]
+    rows = TOOL.run(evidence=[e.model_dump() for e in ev]).payload
+    assert rows == [] or all(not c.name.strip().isdigit() for c in rows)
 
 
 @pytest.mark.parametrize("url,expected", [

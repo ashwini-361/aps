@@ -76,14 +76,17 @@ def _competitor_name(url: str) -> str | None:
     m = _HOST.match(url or "")
     if not m:
         return None
-    host = m.group(1).lower()
+    host = m.group(1).lower().split(":")[0]
     if any(host == h or host.endswith("." + h) for h in _RESEARCH_HOSTS):
         return None
-    label = host.split(":")[0].split(".")
+    if re.match(r"^\d{1,3}(\.\d{1,3}){3}$", host) or host in ("localhost",):
+        return None                                    # an IP/localhost is not a product
+    label = host.split(".")
     # registrable label: second-to-last segment for normal domains
     name = label[-2] if len(label) >= 2 else label[0]
     low = name.lower()
-    if not name or low in _DENY_NAMES or any(sub in low for sub in _DENY_SUBSTR):
+    if not name or len(name) < 2 or name.isdigit() or low in _DENY_NAMES \
+            or any(sub in low for sub in _DENY_SUBSTR):
         return None
     return name.replace("-", " ").title()
 

@@ -90,6 +90,27 @@ def test_demand_signal_cant_find_extracted_as_med():
     assert pains[0].severity.value in ("med", "high")
 
 
+# ── adversarial hardening: a URL fragment / space-separated nav bar carries a pain cue but
+#    is not a complaint. (Both slipped through before — see the deep-hardening pass.) ──────
+def test_bare_url_with_cue_word_is_not_a_pain():
+    # the path "/broken-links-guide" carries the cue "broken" but it's a link, not prose
+    ev = Evidence(source="web", url="https://x.com/a", title="",
+                  snippet="https://example.com/broken-links-guide")
+    assert TOOL.run(evidence=[ev.model_dump()]).payload == []
+
+
+def test_space_separated_navbar_with_cue_is_not_a_pain():
+    ev = Evidence(source="web", url="https://x.com/a", title="",
+                  snippet="Home Products Pricing About Login broken")
+    assert TOOL.run(evidence=[ev.model_dump()]).payload == []
+
+
+def test_helper_rejects_url_and_navbar_keeps_short_real_pain():
+    assert _looks_like_noise("https://example.com/broken-links-guide")
+    assert _looks_like_noise("Home Products Pricing About Login broken")
+    assert not _looks_like_noise("it is unusable")          # short, but genuine prose
+
+
 def test_plain_snippet_demand_pain_no_title_noise():
     ev = Evidence(
         source="reddit",
