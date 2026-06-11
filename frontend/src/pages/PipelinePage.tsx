@@ -1,44 +1,52 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useStore, STAGES, type Stage } from '../store';
+
+const STAGE_META: Record<Stage, { label: string; icon: string }> = {
+  research: { label: 'RESEARCH', icon: 'insights' },
+  product: { label: 'PRODUCT', icon: 'architecture' },
+  architecture: { label: 'ARCHITECTURE', icon: 'hub' },
+  execution: { label: 'EXECUTION', icon: 'data_object' },
+  presentation: { label: 'PRESENTATION', icon: 'smart_display' },
+};
+
+// SSE event → a one-line terminal string.
+function eventLine(e: { type: string; data: Record<string, any> }): string {
+  const d = e.data || {};
+  const tag = (d.agent || d.focus || d.name || d.status || d.reason || '').toString();
+  return `${e.type.toUpperCase()}${tag ? ': ' + tag : ''}`;
+}
 
 export default function PipelinePage() {
+  const {
+    catalog, provider, model, setSelection, loadModels,
+    startRun, starting, stages, events, runStatus, activeRunId,
+    stats, loadStats,
+  } = useStore();
+  const [idea, setIdea] = useState('');
   const terminalRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const terminal = terminalRef.current;
-    if (!terminal) return;
-
-    const logs = [
-      "[12:46:10] RUN_776: Vector db sync complete.",
-      "[12:46:15] RUN_772: Optimization phase started.",
-      "[12:46:22] RUN_777: Security audit node ping...",
-      "[12:46:30] RUN_773: Finalizing PRD documentation.",
-      "[12:46:45] RUN_776: Indexing metadata..."
-    ];
-    let logIndex = 0;
-
-    const interval = setInterval(() => {
-      const newLog = document.createElement('div');
-      newLog.className = Math.random() > 0.5 ? 'text-primary' : 'opacity-50';
-      newLog.textContent = logs[logIndex % logs.length];
-      terminal.appendChild(newLog);
-      terminal.style.transform = `translateY(-${terminal.children.length * 1}px)`;
-      logIndex++;
-      if (terminal.children.length > 20) {
-        terminal.removeChild(terminal.firstChild as Node);
-      }
-    }, 3000);
-
-    return () => clearInterval(interval);
-  }, []);
+  useEffect(() => { loadModels(); loadStats(); }, [loadModels, loadStats]);
 
   useEffect(() => {
-    // Stagger animation trigger
     const elements = document.querySelectorAll('.stagger-in > *');
     elements.forEach((el, i) => {
       (el as HTMLElement).style.animationDelay = `${i * 0.1}s`;
     });
   }, []);
+
+  // keep the terminal pinned to the latest event
+  useEffect(() => {
+    terminalRef.current?.scrollTo({ top: terminalRef.current.scrollHeight });
+  }, [events.length]);
+
+  const providerModels = useMemo(
+    () => catalog?.providers.find((p) => p.id === provider)?.models ?? [],
+    [catalog, provider],
+  );
+  const running = starting || runStatus === 'running';
+
+  const onStart = () => { void startRun(idea); };
 
   return (
     <div className="bg-background text-on-surface font-body-lg overflow-x-hidden selection:bg-primary/30 min-h-screen">
@@ -229,16 +237,45 @@ export default function PipelinePage() {
                         <div className="pl-4 pr-2">
                           <span className="material-symbols-outlined text-primary/50 text-[22px]">magic_button</span>
                         </div>
-                        <input 
-                          type="text" 
-                          className="w-full bg-transparent border-none focus:ring-0 py-5 pl-2 pr-4 text-on-surface text-[17px] placeholder-primary/30 font-body-lg focus:outline-none" 
+                        <input
+                          type="text"
+                          className="w-full bg-transparent border-none focus:ring-0 py-5 pl-2 pr-4 text-on-surface text-[17px] placeholder-primary/30 font-body-lg focus:outline-none"
                           placeholder="Build an AI SaaS for resume screening..."
                           autoComplete="off"
+                          value={idea}
+                          onChange={(e) => setIdea(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter' && !running) onStart(); }}
                         />
                         <div className="absolute right-6 top-1/2 -translate-y-1/2 flex items-center gap-2 pointer-events-none opacity-0 group-focus-within/input:opacity-100 transition-opacity">
                           <div className="h-5 w-[2px] bg-primary/80 animate-pulse"></div>
                         </div>
                       </div>
+                    </div>
+
+                    {/* Model selector (per-run, from GET /models) */}
+                    <div className="mt-4 flex flex-col sm:flex-row gap-3">
+                      <select
+                        className="bg-[#05070A]/80 border border-white/10 rounded-lg px-3 py-2.5 text-[13px] text-on-surface font-mono-label focus:outline-none focus:border-primary/50"
+                        value={provider}
+                        onChange={(e) => {
+                          const p = e.target.value;
+                          const first = catalog?.providers.find((x) => x.id === p)?.models[0]?.id ?? '';
+                          setSelection(p, first);
+                        }}
+                      >
+                        {catalog?.providers.map((p) => (
+                          <option key={p.id} value={p.id}>{p.label}</option>
+                        ))}
+                      </select>
+                      <select
+                        className="flex-1 bg-[#05070A]/80 border border-white/10 rounded-lg px-3 py-2.5 text-[13px] text-on-surface font-mono-label focus:outline-none focus:border-primary/50"
+                        value={model}
+                        onChange={(e) => setSelection(provider, e.target.value)}
+                      >
+                        {providerModels.map((m) => (
+                          <option key={m.id} value={m.id}>{m.label}</option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 
@@ -260,35 +297,50 @@ export default function PipelinePage() {
                 <div className="w-full md:w-[280px] p-xl bg-black/40 flex flex-col justify-center border-l border-white/5">
                   <span className="text-[11px] font-mono-label text-on-surface-variant uppercase tracking-[0.2em] mb-6 block text-center md:text-left">Live Telemetry</span>
                   <div className="space-y-4">
-                    {[
-                      { name: 'Research Agent', icon: 'travel_explore' },
-                      { name: 'Product Agent', icon: 'architecture' },
-                      { name: 'Architecture', icon: 'hub' },
-                      { name: 'Execution', icon: 'data_object' },
-                      { name: 'Presentation', icon: 'smart_display' },
-                    ].map((agent, i) => (
-                      <div key={agent.name} className="flex items-center justify-between group/agent p-2.5 rounded-lg hover:bg-white/5 transition-colors border border-transparent hover:border-white/5" style={{ animationDelay: `${i * 0.1}s` }}>
-                        <div className="flex items-center gap-3">
-                          <span className="material-symbols-outlined text-primary/40 group-hover/agent:text-primary transition-colors text-[18px]">{agent.icon}</span>
-                          <span className="text-[14px] font-body-lg text-on-surface-variant group-hover/agent:text-on-surface transition-colors">{agent.name}</span>
+                    {STAGES.map((stage, i) => {
+                      const st = stages[stage];
+                      const color = st === 'done' ? 'text-secondary-fixed'
+                        : st === 'running' ? 'text-primary' : 'text-on-surface-variant';
+                      const label = st === 'done' ? 'Done' : st === 'running' ? 'Running' : 'Ready';
+                      return (
+                        <div key={stage} className="flex items-center justify-between group/agent p-2.5 rounded-lg hover:bg-white/5 transition-colors border border-transparent hover:border-white/5" style={{ animationDelay: `${i * 0.1}s` }}>
+                          <div className="flex items-center gap-3">
+                            <span className={`material-symbols-outlined transition-colors text-[18px] ${st === 'idle' ? 'text-primary/40' : 'text-primary'}`}>{STAGE_META[stage].icon}</span>
+                            <span className="text-[14px] font-body-lg text-on-surface-variant capitalize">{stage}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className={`text-[10px] font-mono-label uppercase font-bold tracking-wider ${color}`}>{label}</span>
+                            <span className={`flex h-1.5 w-1.5 rounded-full ${st === 'idle' ? 'bg-on-surface-variant/40' : st === 'running' ? 'bg-primary animate-pulse' : 'bg-secondary-fixed'}`}></span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-mono-label text-secondary-fixed uppercase font-bold tracking-wider">Ready</span>
-                          <span className="flex h-1.5 w-1.5 rounded-full bg-secondary-fixed shadow-[0_0_8px_rgba(121,255,91,0.6)] animate-pulse" style={{ animationDelay: `${i * 0.2}s` }}></span>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
                 
               </div>
 
               {/* Bottom CTA */}
-              <div className="p-md border-t border-white/5 bg-white/[0.02] flex justify-end relative z-10">
-                <button className="relative group/btn overflow-hidden rounded-xl bg-primary text-[#003543] font-mono-label text-[14px] px-8 py-4 flex items-center gap-3 font-bold tracking-[0.15em] uppercase transition-all duration-300 shadow-[0_0_20px_rgba(71,214,255,0.4)] hover:shadow-[0_0_40px_rgba(71,214,255,0.8)] hover:scale-[1.02] active:scale-95 border border-white/20 hover:border-white/60">
+              <div className="p-md border-t border-white/5 bg-white/[0.02] flex justify-between items-center relative z-10">
+                <div className="flex items-center gap-3 pl-2">
+                  {activeRunId && (
+                    <span className="text-[11px] font-mono-label text-on-surface-variant">
+                      run <span className="text-primary">{activeRunId}</span>
+                      {runStatus && <span className="ml-2 uppercase">· {runStatus}</span>}
+                    </span>
+                  )}
+                  {activeRunId && (runStatus === 'complete' || runStatus === 'degraded') && (
+                    <Link to={`/artifacts?run=${activeRunId}`} className="text-[11px] font-mono-label text-secondary-fixed underline">View Artifacts →</Link>
+                  )}
+                </div>
+                <button
+                  onClick={onStart}
+                  disabled={running || !idea.trim()}
+                  className="relative group/btn overflow-hidden rounded-xl bg-primary text-[#003543] font-mono-label text-[14px] px-8 py-4 flex items-center gap-3 font-bold tracking-[0.15em] uppercase transition-all duration-300 shadow-[0_0_20px_rgba(71,214,255,0.4)] hover:shadow-[0_0_40px_rgba(71,214,255,0.8)] hover:scale-[1.02] active:scale-95 border border-white/20 hover:border-white/60 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
+                >
                   <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/50 to-transparent -translate-x-[150%] group-hover/btn:translate-x-[150%] transition-transform duration-[800ms] ease-in-out"></span>
-                  <span className="relative z-10">Initiate Startup</span>
-                  <span className="material-symbols-outlined relative z-10 text-[20px] group-hover/btn:rotate-12 transition-transform">bolt</span>
+                  <span className="relative z-10">{running ? 'Running…' : 'Initiate Startup'}</span>
+                  <span className="material-symbols-outlined relative z-10 text-[20px] group-hover/btn:rotate-12 transition-transform">{running ? 'sync' : 'bolt'}</span>
                 </button>
               </div>
             </div>
@@ -307,46 +359,20 @@ export default function PipelinePage() {
               <div className="absolute inset-0 pipeline-connector"></div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-5 gap-xl relative z-10">
-              {/* Node 1: Research */}
-              <div className="flex flex-col items-center group">
-                <div className="w-20 h-20 glass-panel rounded-2xl flex items-center justify-center mb-md node-active group-hover:-translate-y-1 transition-all">
-                  <span className="material-symbols-outlined text-primary text-[32px]">insights</span>
-                </div>
-                <span className="font-mono-label text-mono-label text-on-surface mb-1">RESEARCH</span>
-                <span className="text-[10px] text-secondary-fixed uppercase font-bold tracking-tighter">Running</span>
-              </div>
-              {/* Node 2: Product */}
-              <div className="flex flex-col items-center group">
-                <div className="w-20 h-20 glass-panel rounded-2xl flex items-center justify-center mb-md border-primary/20 group-hover:-translate-y-1 transition-all">
-                  <span className="material-symbols-outlined text-on-surface-variant text-[32px]">architecture</span>
-                </div>
-                <span className="font-mono-label text-mono-label text-on-surface-variant mb-1">PRODUCT</span>
-                <span className="text-[10px] text-on-surface-variant/40 uppercase font-bold tracking-tighter">Queued</span>
-              </div>
-              {/* Node 3: Architecture */}
-              <div className="flex flex-col items-center group">
-                <div className="w-20 h-20 glass-panel rounded-2xl flex items-center justify-center mb-md border-primary/20 group-hover:-translate-y-1 transition-all">
-                  <span className="material-symbols-outlined text-on-surface-variant text-[32px]">hub</span>
-                </div>
-                <span className="font-mono-label text-mono-label text-on-surface-variant mb-1">ARCHITECTURE</span>
-                <span className="text-[10px] text-on-surface-variant/40 uppercase font-bold tracking-tighter">Standby</span>
-              </div>
-              {/* Node 4: Execution */}
-              <div className="flex flex-col items-center group">
-                <div className="w-20 h-20 glass-panel rounded-2xl flex items-center justify-center mb-md border-primary/20 group-hover:-translate-y-1 transition-all">
-                  <span className="material-symbols-outlined text-on-surface-variant text-[32px]">data_object</span>
-                </div>
-                <span className="font-mono-label text-mono-label text-on-surface-variant mb-1">EXECUTION</span>
-                <span className="text-[10px] text-on-surface-variant/40 uppercase font-bold tracking-tighter">Standby</span>
-              </div>
-              {/* Node 5: Presentation */}
-              <div className="flex flex-col items-center group">
-                <div className="w-20 h-20 glass-panel rounded-2xl flex items-center justify-center mb-md border-primary/20 group-hover:-translate-y-1 transition-all">
-                  <span className="material-symbols-outlined text-on-surface-variant text-[32px]">smart_display</span>
-                </div>
-                <span className="font-mono-label text-mono-label text-on-surface-variant mb-1">PRESENTATION</span>
-                <span className="text-[10px] text-on-surface-variant/40 uppercase font-bold tracking-tighter">Standby</span>
-              </div>
+              {STAGES.map((stage) => {
+                const st = stages[stage];
+                const statusLabel = st === 'done' ? 'Complete' : st === 'running' ? 'Running' : 'Standby';
+                const statusColor = st === 'done' ? 'text-secondary-fixed' : st === 'running' ? 'text-primary' : 'text-on-surface-variant/40';
+                return (
+                  <div key={stage} className="flex flex-col items-center group">
+                    <div className={`w-20 h-20 glass-panel rounded-2xl flex items-center justify-center mb-md group-hover:-translate-y-1 transition-all ${st === 'running' ? 'node-active' : 'border-primary/20'}`}>
+                      <span className={`material-symbols-outlined text-[32px] ${st === 'idle' ? 'text-on-surface-variant' : 'text-primary'}`}>{STAGE_META[stage].icon}</span>
+                    </div>
+                    <span className={`font-mono-label text-mono-label mb-1 ${st === 'idle' ? 'text-on-surface-variant' : 'text-on-surface'}`}>{STAGE_META[stage].label}</span>
+                    <span className={`text-[10px] uppercase font-bold tracking-tighter ${statusColor}`}>{statusLabel}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -404,19 +430,23 @@ export default function PipelinePage() {
                   <span className="font-mono-label text-mono-label">LIVE_RUN_STREAM</span>
                 </div>
                 <div className="flex items-center gap-sm">
-                  <span className="flex h-1.5 w-1.5 rounded-full bg-secondary-fixed"></span>
-                  <span className="text-[10px] text-secondary-fixed uppercase font-bold tracking-widest">Connected</span>
+                  <span className={`flex h-1.5 w-1.5 rounded-full ${running ? 'bg-secondary-fixed animate-pulse' : 'bg-on-surface-variant/40'}`}></span>
+                  <span className="text-[10px] text-secondary-fixed uppercase font-bold tracking-widest">{running ? 'Streaming' : events.length ? 'Idle' : 'Awaiting Run'}</span>
                 </div>
               </div>
-              <div className="flex-1 p-md font-mono-log overflow-hidden relative terminal-scroll">
-                <div className="space-y-sm" id="terminal-content" ref={terminalRef}>
-                  <div className="opacity-50">[12:45:01] RUN_772: Agent_Research spawned...</div>
-                  <div className="text-primary">[12:45:03] RUN_772: Synthesizing tokenomics model v2.1</div>
-                  <div className="opacity-50">[12:45:12] RUN_771: Deployment to production successful.</div>
-                  <div className="text-secondary-fixed">[12:45:20] RUN_773: Market_Analysis consensus achieved.</div>
-                  <div className="opacity-50">[12:45:33] RUN_774: Agent_Arch initializing workspace...</div>
-                  <div className="text-primary">[12:45:45] RUN_772: Running structural validation...</div>
-                  <div className="opacity-50">[12:45:50] RUN_775: Scraping global liquidity pools...</div>
+              <div className="flex-1 p-md font-mono-log overflow-y-auto relative" ref={terminalRef}>
+                <div className="space-y-sm" id="terminal-content">
+                  {events.length === 0 && (
+                    <div className="opacity-40">Enter an idea, pick a model, and Initiate Startup to stream the run…</div>
+                  )}
+                  {events.map((e, i) => (
+                    <div key={i} className={
+                      e.type === 'error' || e.type === 'run_failed' ? 'text-red-400'
+                      : e.type === 'run_complete' || e.type === 'agent_end' ? 'text-secondary-fixed'
+                      : e.type.startsWith('agent') || e.type.startsWith('run') ? 'text-primary'
+                      : 'opacity-60'
+                    }>{eventLine(e)}</div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -426,17 +456,17 @@ export default function PipelinePage() {
                 <div className="absolute top-0 right-0 p-lg opacity-10 group-hover:opacity-20 transition-opacity">
                   <span className="material-symbols-outlined text-[120px]">bolt</span>
                 </div>
-                <span className="font-mono-label text-mono-label text-secondary-fixed uppercase mb-xs">Active Swarms</span>
-                <div className="font-display-lg text-[64px] text-on-surface leading-none mb-md">1,204</div>
+                <span className="font-mono-label text-mono-label text-secondary-fixed uppercase mb-xs">Total Runs</span>
+                <div className="font-display-lg text-[64px] text-on-surface leading-none mb-md">{stats?.total_runs ?? '—'}</div>
                 <div className="w-full bg-surface-variant h-1 rounded-full overflow-hidden">
-                  <div className="bg-secondary-fixed w-1/3 h-full"></div>
+                  <div className="bg-secondary-fixed h-full transition-all" style={{ width: `${Math.min(100, ((stats?.in_flight ?? 0) / Math.max(1, stats?.total_runs ?? 1)) * 100)}%` }}></div>
                 </div>
-                <p className="mt-md text-on-surface-variant text-body-md font-mono-label uppercase opacity-60">System Load: 14%</p>
+                <p className="mt-md text-on-surface-variant text-body-md font-mono-label uppercase opacity-60">In Flight: {stats?.in_flight ?? 0} · Evidence: {stats?.total_evidence ?? 0}</p>
               </div>
               <div className="glass-panel rounded-2xl p-xl flex flex-col justify-center border-primary/20">
                 <span className="font-mono-label text-mono-label text-primary uppercase mb-xs">Uptime</span>
-                <div className="font-headline-md text-on-surface">99.9992%</div>
-                <p className="text-on-surface-variant text-[11px] font-mono-label uppercase mt-1">SLA Compliant // Global Mesh</p>
+                <div className="font-headline-md text-on-surface">{stats ? `${Math.floor(stats.uptime_seconds / 60)}m ${Math.round(stats.uptime_seconds % 60)}s` : '—'}</div>
+                <p className="text-on-surface-variant text-[11px] font-mono-label uppercase mt-1">{stats?.total_tool_calls ?? 0} tool calls · {stats?.providers_configured ?? 0} providers</p>
               </div>
             </div>
           </div>
