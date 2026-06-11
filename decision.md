@@ -645,3 +645,63 @@ Clean noun phrases are untouched: "The resume parser is broken" → "Resume pars
 "Candidate ranking is slow" → "Candidate ranking", "Integration with ATS …" preserved.
 **+5 tests** (pronoun guard, demand extraction, theme mapping, no-dangling-preposition,
 good-path preserved). Full suite **401 pass / 1 skip**, ruff clean.
+
+## D36 — Data-model hardening: domain-noun entities only, never adjectives/adverbs/gerunds
+
+`design_data_model` mines entity names from the idea/features — and these become OpenAPI schemas
++ API paths, so a junk entity pollutes the TRD. Probing real ideas exposed **adjectives, adverbs,
+and pure-verb gerunds minted as database entities**:
+- "a privacy-first **personal** finance tracker" → entity `Personal`
+- "**realtime multiplayer** chess" → `Realtime`, `Multiplayer`
+- "**quickly** delete spam… the best **damn** app" → `Quickly`, `Damn`
+- "platform for **managing** … posts" → `Managing`; "**decentralized** voting" → `Decentralized`
+
+The existing `_STOP_ENTITY` denylist is inherently incomplete. Hardened (still deterministic):
+1. **Extended the denylist** with ~70 common adjectives (personal, social, realtime, multiplayer,
+   digital, virtual, distributed, …) and unambiguous pure-verb gerunds (managing, building,
+   using, …) that modify the real head noun.
+2. **Morphological guard `_is_modifier`** for the long tail the denylist can't enumerate:
+   `-ly` adverbs (quickly, daily) and `-ized/-izing` participles (decentralized, optimizing) are
+   never entities — high-precision, with a small `-ly` **noun allowlist** (family, supply,
+   assembly, anomaly, …) so real nouns survive.
+
+Crucially, **nominal `-ing` entities are preserved** — Planning, Screening, Ranking, Voting,
+Tracking are kept (only pure-verb gerunds are listed); and the head nouns always win (Finance,
+Tracker, Couple, Chess, Media, Post, Workout, Plan). The demo TRD for the finance-tracker idea now
+yields `User, Finance, Tracker, Couple` (was `…, Personal, …`). **+4 tests**. Full suite **405
+pass / 1 skip**, ruff clean.
+
+## D37 — User-story phrasing + tech-stack cue precision (two adversarial fixes)
+
+**1. User stories quoted the raw pain instead of naming a capability.** The generator's docstring
+promised "I want `<capability>`" but the code emitted `I want to overcome '<raw pain>'` — so a
+themed/demand pain produced *"As a hiring manager, I want to overcome 'no way to bulk delete'"* /
+*"…overcome 'Reliability & stability'"*. Now it derives the capability via the hardened
+`pain_to_feature_title` → *"…I want bulk delete…"* / *"…I want candidate ranking…"*, and **dedupes**
+so two pains sharing a capability don't repeat.
+
+**2. Tech-stack cues matched as substrings → false components.** `"ai" in blob` fired on
+**blockch·ai·n**, **em·ai·l**, **tr·ai·ning**, **dom·ai·n**; `"ml"` fired on **ht·ml** — so
+"blockchain ledger" spuriously got an "ML serving" component. Replaced substring tests with a
+leading **word-boundary** match (`\b<cue>`): keeps prefix/stem matching ("stream"→"streaming",
+"notif"→"notification") while `\bai` no longer matches "blockchain". Verified: blockchain/html/
+training no longer trigger ML; real cues (AI scoring, search, realtime, email notifications) still
+do. Also added a few honest cues (llm, recommend, classif, real-time, collab).
+
+**+6 tests**. Full suite **411 pass / 1 skip**, ruff clean.
+
+## D38 — Persona goals name the capability, not a quoted raw pain
+
+Probed the presentation layer (investor memo, pitch outline) and the product layer (personas,
+MVP scope). The **memo and pitch are correctly data-driven** — they incorporate real
+market_size / competitors / mvp_scope / infra_cost when present and degrade to honest generic
+phrasing only when those are empty (verified, no change). **MVP scope** handles empty/Could-only
+feature sets cleanly (no change).
+
+The one leak: **persona `goals` pasted the raw pain** — `goals=["Resolve: It is unusable",
+"Resolve: no way to bulk delete"]`. The docstring says goals are "the inverse of the pains" (the
+capability the user wants), so now `goals` are derived via `pain_to_feature_title`
+("Reliability & stability", "Bulk delete", "Candidate ranking") and deduped, while `frustrations`
+keep the raw pains (they ARE the frustrations). Completes the raw-pain-leak sweep across the
+artifacts (features → D35, user stories → D37, personas → here). **+1 test**. Full suite **412
+pass / 1 skip**, ruff clean.

@@ -300,3 +300,30 @@ Probed `pain_to_feature_title` (pain → PRD feature title → TRD entities/API 
 - [x] Strip trailing prepositions ("Export my data ~~to~~"), route ALL-CAPS shouts to the theme,
   never emit empty/pronoun (worst case "Core capability"). Clean noun phrases untouched.
 - **Verified:** +5 tests, full suite **401 pass / 1 skip**, ruff clean.
+
+### Round 13 (data-model entity hardening — decision [`D36`](decision.md))
+`design_data_model` mints entities from idea/features → these become OpenAPI schemas + API paths.
+Probing exposed adjectives/adverbs/gerunds as DB entities ("personal finance" → `Personal`,
+"realtime multiplayer chess" → `Realtime`/`Multiplayer`, "managing posts" → `Managing`):
+- [x] Extended `_STOP_ENTITY` with ~70 adjectives + pure-verb gerunds.
+- [x] Added `_is_modifier` morphological guard: `-ly` adverbs + `-ized/-izing` participles dropped,
+  with a small `-ly` noun allowlist (family, supply, …) so real nouns survive.
+- [x] Nominal `-ing` entities preserved (Planning/Screening/Ranking/Voting); head nouns win
+  (Finance, Tracker, Couple, Chess, Media, Post). Demo TRD: `User, Finance, Tracker, Couple`.
+- **Verified:** +4 tests, full suite **405 pass / 1 skip**, ruff clean.
+
+### Round 14 (user-story + tech-stack hardening — decision [`D37`](decision.md))
+- [x] **User stories** quoted the raw pain ("I want to overcome 'no way to bulk delete'"). Now name
+  the capability via `pain_to_feature_title` ("I want bulk delete") + dedupe shared capabilities.
+- [x] **Tech-stack cues** matched as substrings → "ai" fired on blockch**ai**n/em**ai**l/tr**ai**ning,
+  "ml" on ht**ml** → spurious "ML serving". Switched to leading word-boundary match (`\b<cue>`);
+  prefix/stem matching preserved (stream→streaming, notif→notification).
+- **Verified:** +6 tests, full suite **411 pass / 1 skip**, ruff clean.
+
+### Round 15 (persona goals + presentation-layer audit — decision [`D38`](decision.md))
+- [x] **Persona goals** pasted raw pain ("Resolve: It is unusable"). Now the positive inverse
+  capability via `pain_to_feature_title` ("Reliability & stability"); frustrations keep raw pains.
+  Completes the raw-pain-leak sweep (features→D35, user stories→D37, personas→here).
+- Investor memo + pitch outline verified **data-driven** (use real market/competitors/scope/cost,
+  degrade to generic only when empty) — no change. MVP scope handles empty/Could-only — no change.
+- **Verified:** +1 test, full suite **412 pass / 1 skip**, ruff clean.
