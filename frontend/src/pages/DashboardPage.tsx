@@ -1,9 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { api } from '../lib/api';
+import { useRunResource, getActiveRun, useRunSocket } from '../lib/useBackend';
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
+// The *_SEED constants are the page's original hardcoded mock. Each animated zone shadows
+// them at runtime with live /v1 data via useRunResource, falling back to the seed when the
+// backend is unreachable — so the design + animations always render.
 
-const AGENTS = [
+const AGENTS_SEED = [
   { id:'research',  name:'Research Agent',     icon:'travel_explore', status:'running',  confidence:94,
     tools:['web_search','github_api','reddit_api'],
     toolLog:['GitHub · 34 repos analyzed','Reddit · 847 posts scraped','Evidence cluster #3 forming…'],
@@ -39,7 +44,7 @@ const MORE_STREAM = [
   { t:'14:04:35', agent:'Research', icon:'check_circle', type:'evidence', msg:'Research Brief finalized · 47 evidence nodes · 94% confidence',   color:'green' },
 ];
 
-const ARTIFACTS = [
+const ARTIFACTS_SEED = [
   { name:'Research Brief',   icon:'travel_explore', status:'complete', size:'42 KB',  time:'3m 12s', confidence:94, evidence:47, color:'green' },
   { name:'Market Analysis',  icon:'bar_chart',      status:'complete', size:'18 KB',  time:'1m 40s', confidence:91, evidence:23, color:'green' },
   { name:'PRD v1.0',         icon:'description',    status:'building', size:'—',      time:'—',      confidence:0,  evidence:0,  color:'cyan'  },
@@ -50,7 +55,7 @@ const ARTIFACTS = [
   { name:'Pitch Deck',       icon:'smart_display',  status:'queued',   size:'—',      time:'—',      confidence:0,  evidence:0,  color:'muted' },
 ];
 
-const RADAR_AXES = [
+const RADAR_AXES_SEED = [
   { label:'Market Opp.',   value:88, angle:270 },
   { label:'Competition',   value:62, angle:342 },
   { label:'Monetisation',  value:75, angle:54  },
@@ -58,13 +63,13 @@ const RADAR_AXES = [
   { label:'Exec. Speed',   value:82, angle:198 },
 ];
 
-const SCENARIOS = [
+const SCENARIOS_SEED = [
   { label:'Best Case',  values:[95,75,85,82,90], color:'#79ff5b', opacity:0.14 },
   { label:'Expected',   values:[88,62,75,71,82], color:'#a5e7ff', opacity:0.22 },
   { label:'Worst Case', values:[60,40,50,45,55], color:'#f59e0b', opacity:0.11 },
 ];
 
-const DEBATE = [
+const DEBATE_SEED = [
   { side:'Build',       agent:'Research Agent', point:'$8.4B TAM with proven pain — ATS false-negatives cost $50K/hire'  },
   { side:'Build',       agent:'Product Agent',  point:'No AI-native SMB solution; incumbents bloated & expensive'         },
   { side:"Don't Build", agent:'Risk Agent',     point:'Workday & Greenhouse ship AI features Q3 — 6-month window only'    },
@@ -81,7 +86,7 @@ const TIMELINE_PHASES = [
 ];
 
 // Evidence hub graph
-const EV_NODES = [
+const EV_NODES_SEED = [
   { id:'github',   label:'GitHub',          x:200, y:55,  type:'source', count:34 },
   { id:'reddit',   label:'Reddit',          x:75,  y:130, type:'source', count:12 },
   { id:'hn',       label:'HN',             x:325, y:130, type:'source', count:8  },
@@ -95,14 +100,14 @@ const EV_NODES = [
   { id:'road1',    label:'MVP Sprint 1',  x:255, y:330, type:'roadmap',count:0  },
 ];
 
-const EV_EDGES = [
+const EV_EDGES_SEED = [
   ['github','pain1'],['reddit','pain2'],['hn','pain1'],['ph','pain3'],['papers','pain1'],
   ['pain1','req1'],['pain2','req1'],['pain3','req1'],
   ['req1','arch1'],['req1','road1'],
 ];
 
 // DNA graph
-const DNA_NODES = [
+const DNA_NODES_SEED = [
   { id:'core',     label:'AI SaaS',      x:200, y:170, r:28, core:true  },
   { id:'market',   label:'Market',       x:200, y:60,  r:19, core:false },
   { id:'users',    label:'Users',        x:315, y:115, r:17, core:false },
@@ -112,7 +117,7 @@ const DNA_NODES = [
   { id:'features', label:'Features',    x:85,  y:115, r:17, core:false },
 ];
 
-const DNA_EDGES = [
+const DNA_EDGES_SEED = [
   { a:'core', b:'market'   },
   { a:'core', b:'users'    },
   { a:'core', b:'compete'  },
@@ -199,9 +204,13 @@ function Nav() {
 // ─── Zone 1: Command Center Header ────────────────────────────────────────────
 
 function CommandHeader({ elapsed }: { elapsed: number }) {
+  const [run] = useRunResource(api.run, {
+    id: 'RUN_0042', label: 'AI SaaS Resume Screening', phase: 'Research Phase',
+    progressPct: 63, viabilityScore: 8.7,
+  } as any);
   const mm = String(Math.floor(elapsed / 60)).padStart(2,'0');
   const ss = String(elapsed % 60).padStart(2,'0');
-  const PCT = 63;
+  const PCT = Math.round((run as any).progressPct ?? 63);
   const R = 26, SZ = 60, circ = 2 * Math.PI * R;
   const dash = circ * (1 - PCT / 100);
 
@@ -226,13 +235,13 @@ function CommandHeader({ elapsed }: { elapsed: number }) {
             </span>
             <span className="font-mono-label text-[10px] text-secondary-fixed tracking-[0.22em] uppercase">Live Autonomous Run</span>
           </div>
-          <div className="font-mono-label text-[21px] text-on-surface font-bold tracking-tight leading-tight">AI SaaS Resume Screening</div>
+          <div className="font-mono-label text-[21px] text-on-surface font-bold tracking-tight leading-tight">{(run as any).label}</div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
-            <span className="font-mono-label text-[11px] text-primary/70">RUN_0042</span>
+            <span className="font-mono-label text-[11px] text-primary/70">{(run as any).id}</span>
             <span className="text-white/10">·</span>
             <span className="font-mono-label text-[11px] text-on-surface-variant/50">{mm}:{ss} elapsed</span>
             <span className="text-white/10">·</span>
-            <span className="font-mono-label text-[10px] text-on-surface-variant/30 uppercase tracking-wide">Research Phase</span>
+            <span className="font-mono-label text-[10px] text-on-surface-variant/30 uppercase tracking-wide">{(run as any).phase}</span>
           </div>
         </div>
 
@@ -304,7 +313,7 @@ function CommandHeader({ elapsed }: { elapsed: number }) {
           <span className="font-mono-label text-[10px] text-on-surface-variant/40 uppercase tracking-[0.15em] mb-1.5">Startup Viability</span>
           <div className="flex items-end gap-1 mb-2" style={{ lineHeight:1 }}>
             <span className="text-[44px] font-bold text-primary"
-              style={{ textShadow:'0 0 40px rgba(165,231,255,0.55)', lineHeight:1 }}>8.7</span>
+              style={{ textShadow:'0 0 40px rgba(165,231,255,0.55)', lineHeight:1 }}>{(run as any).viabilityScore}</span>
             <span className="text-[14px] text-on-surface-variant mb-0.5">/10</span>
           </div>
           <div className="flex gap-0.5 mb-1">
@@ -324,6 +333,7 @@ function CommandHeader({ elapsed }: { elapsed: number }) {
 // ─── Zone 2: Agent Fleet ───────────────────────────────────────────────────────
 
 function AgentFleet() {
+  const [AGENTS] = useRunResource(api.runAgents, AGENTS_SEED);
   const [toolIdx, setToolIdx] = useState(0);
   useEffect(()=>{
     const iv = setInterval(()=>setToolIdx(i=>i+1), 2600);
@@ -352,7 +362,7 @@ function AgentFleet() {
   );
 }
 
-function AgentCard({ agent, toolIdx, delay }: { agent:typeof AGENTS[0]; toolIdx:number; delay:number }) {
+function AgentCard({ agent, toolIdx, delay }: { agent:typeof AGENTS_SEED[0]; toolIdx:number; delay:number }) {
   const isRunning = agent.status === 'running';
   const isQueued  = agent.status === 'queued';
   const currentTool = agent.toolLog.length ? agent.toolLog[toolIdx % agent.toolLog.length] : '';
@@ -465,17 +475,31 @@ function StatusBadge({ status }: { status:string }) {
 // ─── Zone 3: Live Execution Stream ────────────────────────────────────────────
 
 function ExecutionStream() {
-  const [logs, setLogs] = useState(STREAM_SEED);
+  const runId = getActiveRun();
+  const [logs, setLogs] = useState<any[]>(STREAM_SEED);
+  const [live, setLive] = useState(false);
   const [filter, setFilter] = useState('all');
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Seed from the run's event history, then append live events over the websocket.
   useEffect(()=>{
+    if (!runId) return;
+    let alive = true;
+    api.runStream(runId).then(seed=>{
+      if (alive && seed && seed.length) { setLogs(seed); setLive(true); }
+    }).catch(()=>{});
+    return ()=>{ alive = false; };
+  },[runId]);
+  useRunSocket(runId, { onEvent:(e)=> { setLive(true); setLogs(prev=>[...prev, e]); } });
+
+  useEffect(()=>{
+    if (live) return;                 // demo animation runs only until real events arrive
     let i = 0;
     const iv = setInterval(()=>{
       if (i < MORE_STREAM.length) setLogs(prev=>[...prev, MORE_STREAM[i++]]);
     }, 3400);
     return ()=>clearInterval(iv);
-  },[]);
+  },[live]);
 
   useEffect(()=>{
     if (scrollRef.current) {
@@ -547,6 +571,9 @@ function ExecutionStream() {
 // ─── Zone 4: Evidence Intelligence Hub ───────────────────────────────────────
 
 function EvidenceHub() {
+  const [evg] = useRunResource(api.evidenceGraph, { nodes: EV_NODES_SEED, edges: EV_EDGES_SEED });
+  const EV_NODES = (evg as any).nodes as typeof EV_NODES_SEED;
+  const EV_EDGES = (evg as any).edges as typeof EV_EDGES_SEED;
   const [hovered, setHovered] = useState<string|null>(null);
 
   function nodeStyle(type:string) {
@@ -660,6 +687,7 @@ function EvidenceHub() {
 // ─── Zone 5: Artifact Factory ─────────────────────────────────────────────────
 
 function ArtifactFactory() {
+  const [ARTIFACTS] = useRunResource(api.runArtifacts, ARTIFACTS_SEED);
   const [buildPct, setBuildPct] = useState(42);
   useEffect(()=>{
     const iv = setInterval(()=>setBuildPct(p=>p>=96 ? 42 : p + 1), 280);
@@ -749,6 +777,10 @@ function ArtifactFactory() {
 // ─── Zone 6: Startup Intelligence ─────────────────────────────────────────────
 
 function StartupIntelligence() {
+  const [via] = useRunResource(api.viability,
+    { score: 8.7, radarAxes: RADAR_AXES_SEED, scenarios: SCENARIOS_SEED });
+  const RADAR_AXES = (via as any).radarAxes as typeof RADAR_AXES_SEED;
+  const SCENARIOS = (via as any).scenarios as typeof SCENARIOS_SEED;
   const [scenario, setScenario] = useState(1); // 0=best,1=expected,2=worst
   const cx=130, cy=130, r=90;
   const gridLevels=[0.25,0.5,0.75,1.0];
@@ -854,6 +886,7 @@ function StartupIntelligence() {
 // ─── Agent Debate Chamber ─────────────────────────────────────────────────────
 
 function DebateChamber() {
+  const [DEBATE] = useRunResource(api.debate, DEBATE_SEED);
   const [revealed, setRevealed] = useState(3);
 
   useEffect(()=>{
@@ -1014,6 +1047,9 @@ function ReplayTimeline() {
 // ─── Startup DNA Graph (NEW) ──────────────────────────────────────────────────
 
 function StartupDNAGraph() {
+  const [dna] = useRunResource(api.dna, { nodes: DNA_NODES_SEED, edges: DNA_EDGES_SEED });
+  const DNA_NODES = (dna as any).nodes as typeof DNA_NODES_SEED;
+  const DNA_EDGES = (dna as any).edges as typeof DNA_EDGES_SEED;
   const [hovered, setHovered] = useState<string|null>(null);
 
   const pathD = (a:{x:number;y:number}, b:{x:number;y:number}) => `M${a.x},${a.y} L${b.x},${b.y}`;

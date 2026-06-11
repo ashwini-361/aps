@@ -16,7 +16,7 @@
 | Layer | What it covers | Done | Notes |
 |---|---|---:|---|
 | **Engine / backend** | orchestration · 52 tools · research fan-out · artifacts · API · infra · eval · 201 tests | **~90%** | This is genuinely strong and judge-credible. Don't spend more here. |
-| **Frontend / demo UX** | React app · live timeline · evidence graph · replay · artifact viewer | **~5%** | Only a `package.json` + one stub `.ts`. **This is the biggest gap and the biggest win.** |
+| **Frontend / demo UX** | React app · live timeline · evidence graph · replay · artifact viewer | **~55%** | 4-page design shipped (`front-architect`) + **wired to the backend** on `feat/frontend-backend-wiring` (run console, model selector, live SSE, artifact/score/debate/explain viewer, real stats). Remaining: per-tool live stream, clickable citations, Evidence Graph, Replay. **Wiring spec: [docs/WIREFRAMES.md](docs/WIREFRAMES.md) + [docs/API_CONTRACT.md](docs/API_CONTRACT.md).** |
 | **Action-taking / novelty** | GitHub gen · startup score · debate · explain-why · export | **~15%** | Building blocks exist (analysis tools, repo_plan, citations, Markdown renderer) but no "wow" feature is wired. |
 
 **Weighted "winning-product" completion ≈ 40–45%.**
@@ -52,16 +52,18 @@ Legend — effort: **S** ≤½ day · **M** 1–2 days · **L** 3+ days. Impact:
 
 ### 🥇 TIER 1 — must-have to win (the demo *is* these)
 
-- [ ] **T1.1 — Stunning React frontend shell** · L · ⭐⭐⭐⭐⭐
-  - [ ] Run console: one idea string → `POST /runs`, status badge (running/**degraded**/complete/failed)
-  - [ ] Dark, polished, single-screen layout (judges watch a screen, not a terminal)
-  - [ ] Build against the frozen `docs/API_CONTRACT.md`; use `aps.api.mock` until wired
-- [ ] **T1.2 — Live pipeline timeline (SSE)** · M · ⭐⭐⭐⭐⭐
-  - [ ] Subscribe to `/runs/{id}/events`; stream `agent_start` / `research_unit_*` / `tool_call` / `artifact_ready` / `composition` as an animated timeline
-  - [ ] Show the **3 parallel sub-researchers** firing at once — this is the "not a prompt" proof
-- [ ] **T1.3 — Artifact viewer with clickable citations** · M · ⭐⭐⭐⭐
-  - [ ] Render each artifact (use `?format=md` or the typed JSON); every requirement links to its source
-  - [ ] Download buttons (JSON + Markdown — already supported by the API)
+- [x] **T1.1 — Stunning React frontend shell** · L · ⭐⭐⭐⭐⭐ — ✅ 4 pages shipped + wired
+  - [x] Run console: idea → `POST /runs`, status badge (running/**degraded**/complete/failed)
+  - [x] Dark, polished layout (Pipeline / Dashboard / Artifacts / System)
+  - [x] Wired to the real API (`feat/frontend-backend-wiring`); bindings in `docs/WIREFRAMES.md`
+- [◑] **T1.2 — Live pipeline timeline (SSE)** · M · ⭐⭐⭐⭐⭐ — partial
+  - [x] Subscribe to `/runs/{id}/events`; stream agent/unit/`composition` events; flip the 5 stages
+  - [ ] Per-tool **`tool_call`/`tool_result`** stream — **backend doesn't emit these yet** (add to unblock)
+  - [ ] Distinct 3-parallel-sub-researcher visual (events exist: `research_unit_*` / `research_diversified`)
+- [◑] **T1.3 — Artifact viewer with clickable citations** · M · ⭐⭐⭐⭐ — partial
+  - [x] Render each artifact via `?format=md` (+ TRD `?format=mermaid` source) + Score/Debate/Explain
+  - [ ] **Clickable inline citations** (typed render so each requirement links to its `Evidence.url`)
+  - [ ] Download buttons (JSON + Markdown — endpoints already exist)
 - [x] **T1.4 — Startup Score** · M · ⭐⭐⭐⭐⭐ — ✅ done (`src/aps/scoring/`, `GET /runs/{id}/score[?format=md]`, demo prints it)
   - [ ] New analysis/scoring step: Market Opportunity, Competition, Technical Difficulty, Monetization, Founder Velocity → 0–10 each + overall, **each grounded in evidence**
   - [ ] Reuse `estimate_market_size` / `rank_opportunities` / `sentiment_breakdown` / competitor matrix

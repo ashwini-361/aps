@@ -1,7 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { api } from '../lib/api';
+import { usePolled } from '../lib/useBackend';
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
+// The consts below are the page's original hardcoded mock; each panel polls its live /v1
+// counterpart via usePolled and falls back to these when the backend is unreachable — so the
+// design + animations always render.
 
 const SYS_AGENTS = [
   { id:'research',  name:'Research Agent',     icon:'travel_explore', status:'running',  memPct:72, tasksCompleted:47, currentJob:'Evidence synthesis — cluster #3', latencyMs:230,  successRate:97.4, confidence:94, lastExec:'14:03:12', tokensUsed:128400 },
@@ -223,18 +228,19 @@ function Nav() {
 // ─── Section 1: Global System Health ─────────────────────────────────────────
 
 function SystemHealthBar({ elapsed }: { elapsed:number }) {
+  const [h] = usePolled<any>(api.systemHealth, null, 5000);
   const mm=String(Math.floor(elapsed/60)).padStart(2,'0');
   const ss=String(elapsed%60).padStart(2,'0');
   const totalTokens = 128400 + 42100 + elapsed * 12;
 
   const STATS = [
-    { label:'Agents Active', value:'5/5',     icon:'groups',        color:'#79ff5b' },
-    { label:'Tools Online',  value:'84/84',   icon:'construction',  color:'#a5e7ff' },
-    { label:'Memory Load',   value:'2.4 GB',  icon:'memory_alt',    color:'#a5e7ff' },
-    { label:'Models Ready',  value:'4/4',     icon:'psychology',    color:'#79ff5b' },
-    { label:'Evidence Items',value:'2,841',   icon:'device_hub',    color:'#a5e7ff' },
-    { label:'Runs Today',    value:'12',      icon:'play_circle',   color:'#f59e0b' },
-    { label:'Tokens Used',   value:`${(totalTokens/1000).toFixed(0)}K`, icon:'token', color:'#a5e7ff' },
+    { label:'Agents Active', value: h?.agentsActive ?? '5/5',   icon:'groups',        color:'#79ff5b' },
+    { label:'Tools Online',  value: h?.toolsOnline ?? '84/84',  icon:'construction',  color:'#a5e7ff' },
+    { label:'Memory Load',   value: h?.memoryLoad ?? '2.4 GB',  icon:'memory_alt',    color:'#a5e7ff' },
+    { label:'Models Ready',  value: h?.modelsReady ?? '4/4',    icon:'psychology',    color:'#79ff5b' },
+    { label:'Evidence Items',value: h?.evidenceItems ?? '2,841',icon:'device_hub',    color:'#a5e7ff' },
+    { label:'Runs Today',    value: String(h?.runsToday ?? '12'), icon:'play_circle', color:'#f59e0b' },
+    { label:'Tokens Used',   value: h ? `${(h.tokensUsed/1000).toFixed(0)}K` : `${(totalTokens/1000).toFixed(0)}K`, icon:'token', color:'#a5e7ff' },
     { label:'Runtime',       value:`${mm}:${ss}`, icon:'timer',    color:'#79ff5b' },
   ];
 
@@ -300,6 +306,7 @@ function SystemHealthBar({ elapsed }: { elapsed:number }) {
 // ─── Section 2: Agent Fleet ───────────────────────────────────────────────────
 
 function AgentFleet({ onInspect }: { onInspect:(id:string)=>void }) {
+  const [AG] = usePolled(api.systemAgents, SYS_AGENTS, 6000);
   return (
     <div className="flex flex-col h-full">
       <PanelHeader icon="groups" label="Agent Fleet"
@@ -307,7 +314,7 @@ function AgentFleet({ onInspect }: { onInspect:(id:string)=>void }) {
           <span className="flex h-1.5 w-1.5 rounded-full bg-secondary-fixed animate-pulse" />1 Running · 3 Queued · 1 Idle
         </span>} />
       <div className="flex-1 p-3 space-y-2 overflow-y-auto scrollbar-thin">
-        {SYS_AGENTS.map(agent=>(
+        {(AG as typeof SYS_AGENTS).map(agent=>(
           <AgentRow key={agent.id} agent={agent} onInspect={()=>onInspect(agent.id)} />
         ))}
       </div>
@@ -385,6 +392,7 @@ function AgentRow({ agent, onInspect }: { agent:typeof SYS_AGENTS[0]; onInspect:
 // ─── Section 3: Model Orchestration ──────────────────────────────────────────
 
 function ModelOrchestration() {
+  const [MODELS_LIVE] = usePolled(api.systemModels, MODELS, 6000);
   const [routePos, setRoutePos] = useState(0);
   useEffect(()=>{
     const iv = setInterval(()=>setRoutePos(p=>(p+1)%100),80);
@@ -446,7 +454,7 @@ function ModelOrchestration() {
 
         {/* Model cards */}
         <div className="space-y-2">
-          {MODELS.map(m=>(
+          {(MODELS_LIVE as typeof MODELS).map(m=>(
             <div key={m.id} className={`p-3 rounded-xl border transition-colors ${m.primary ? 'border-primary/15 bg-primary/[0.025]' : 'border-white/[0.04] hover:border-white/[0.07]'}`}>
               <div className="flex items-center gap-2 mb-2">
                 <span className="material-symbols-outlined text-[14px]" style={{ color:m.color }}>{m.icon}</span>
@@ -477,14 +485,16 @@ function ModelOrchestration() {
 
 function ToolEcosystem() {
   const [activeNs, setActiveNs] = useState('Research');
-  const group = TOOL_GROUPS.find(g=>g.ns===activeNs) ?? TOOL_GROUPS[0];
+  const [TG] = usePolled(api.systemTools, TOOL_GROUPS, 8000);
+  const TOOL_GROUPS_LIVE = TG as typeof TOOL_GROUPS;
+  const group = TOOL_GROUPS_LIVE.find(g=>g.ns===activeNs) ?? TOOL_GROUPS_LIVE[0];
 
   return (
     <div className="flex flex-col h-full">
       <PanelHeader icon="construction" label="Tool Ecosystem"
         badge={<span className="font-mono-label text-[10px] text-secondary-fixed">84 tools · 98.1% avg success</span>} />
       <div className="flex-shrink-0 flex gap-1 px-3 pt-2">
-        {TOOL_GROUPS.map(g=>(
+        {TOOL_GROUPS_LIVE.map(g=>(
           <button key={g.ns} onClick={()=>setActiveNs(g.ns)}
             className={`px-2.5 py-1 rounded-lg font-mono-label text-[9px] uppercase tracking-[0.08em] transition-all border
               ${activeNs===g.ns ? 'bg-white/[0.06] border-white/10 text-on-surface' : 'border-transparent text-on-surface-variant/35 hover:text-on-surface-variant/55'}`}>
@@ -541,12 +551,13 @@ function ToolEcosystem() {
 // ─── Section 5: Memory Engine ─────────────────────────────────────────────────
 
 function MemoryEngine() {
+  const [MT] = usePolled(api.systemMemory, MEMORY_TYPES, 8000);
   return (
     <div className="flex flex-col h-full">
       <PanelHeader icon="memory_alt" label="Memory Engine"
         badge={<span className="font-mono-label text-[10px] text-primary/60">183 MB · 22,520 nodes</span>} />
       <div className="flex-1 p-3 space-y-1.5 overflow-y-auto scrollbar-thin">
-        {MEMORY_TYPES.map((m,i)=>(
+        {(MT as typeof MEMORY_TYPES).map((m,i)=>(
           <div key={m.id} className="p-3 rounded-xl border border-white/[0.05] bg-white/[0.01] hover:border-white/[0.08] transition-colors group"
             style={{ animation:`fadeInUp 0.4s ${i*0.05}s cubic-bezier(0.16,1,0.3,1) both` }}>
             <div className="flex items-center gap-2 mb-2">
@@ -674,11 +685,12 @@ function KnowledgeGraph() {
 // ─── Section 7: Observability ─────────────────────────────────────────────────
 
 function ObservabilityCenter() {
+  const [OBS] = usePolled<typeof SPARK>(api.systemObservability, SPARK, 5000);
   const METRICS = [
-    { label:'Total Runs',     value:'12',       delta:'+2', spark:SPARK.runs,    color:'#a5e7ff' },
-    { label:'Avg Latency',    value:'1,240ms',  delta:'-8%', spark:SPARK.latency, color:'#79ff5b' },
-    { label:'Tokens Used',    value:'1.59M',    delta:'+24%', spark:SPARK.tokens,  color:'#a5e7ff' },
-    { label:'Error Rate',     value:'0.31%',    delta:'-0.1', spark:SPARK.errors,  color:'#f59e0b' },
+    { label:'Total Runs',     value:'12',       delta:'+2', spark:OBS.runs,    color:'#a5e7ff' },
+    { label:'Avg Latency',    value:'1,240ms',  delta:'-8%', spark:OBS.latency, color:'#79ff5b' },
+    { label:'Tokens Used',    value:'1.59M',    delta:'+24%', spark:OBS.tokens,  color:'#a5e7ff' },
+    { label:'Error Rate',     value:'0.31%',    delta:'-0.1', spark:OBS.errors,  color:'#f59e0b' },
   ];
 
   return (
@@ -831,12 +843,13 @@ function EventStream() {
 // ─── Section 9: Quality & Evaluation ─────────────────────────────────────────
 
 function QualityEvaluation() {
+  const [QS] = usePolled(api.systemQuality, QUALITY_SCORES, 8000);
   return (
     <div className="flex flex-col h-full">
       <PanelHeader icon="verified" label="Quality Evaluation" iconColor="text-secondary-fixed"
         badge={<span className="font-mono-label text-[10px] text-secondary-fixed">Avg 8.78 / 10</span>} />
       <div className="flex-1 p-3 space-y-3 overflow-y-auto scrollbar-thin">
-        {QUALITY_SCORES.map((q,i)=>(
+        {(QS as typeof QUALITY_SCORES).map((q,i)=>(
           <div key={i} className="p-3.5 rounded-xl border border-white/[0.05] bg-white/[0.01] hover:border-white/[0.08] transition-colors">
             <div className="flex items-center justify-between mb-3">
               <span className="font-mono-label text-[12px] font-semibold text-on-surface/70">{q.name}</span>
@@ -989,9 +1002,11 @@ function InfrastructureMap() {
 // ─── Section 11: Cost Center ──────────────────────────────────────────────────
 
 function CostCenter({ elapsed }: { elapsed:number }) {
+  const [CI_LIVE] = usePolled(api.systemCost, COST_ITEMS, 8000);
+  const COST = CI_LIVE as typeof COST_ITEMS;
   const base = 19.63;
   const live = (base + elapsed * 0.0042).toFixed(2);
-  const total = COST_ITEMS.reduce((s,i)=>s+i.value,0);
+  const total = COST.reduce((s,i)=>s+i.value,0);
 
   return (
     <div className="flex flex-col h-full">
@@ -1010,7 +1025,7 @@ function CostCenter({ elapsed }: { elapsed:number }) {
 
         {/* Breakdown */}
         <div className="space-y-1.5">
-          {COST_ITEMS.map((c,i)=>(
+          {COST.map((c,i)=>(
             <div key={i} className="flex items-center gap-3 p-2.5 rounded-lg border border-white/[0.04] bg-white/[0.01]">
               <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${c.category==='Model'?'bg-primary/60':c.category==='Tool'?'bg-secondary-fixed/60':'bg-on-surface-variant/30'}`} />
               <span className="flex-1 font-mono-label text-[11px] text-on-surface-variant/55 truncate">{c.label}</span>
@@ -1024,7 +1039,7 @@ function CostCenter({ elapsed }: { elapsed:number }) {
         <div>
           <div className="font-mono-label text-[9px] text-on-surface-variant/30 uppercase tracking-[0.12em] mb-2">Distribution</div>
           <div className="flex h-2 rounded-full overflow-hidden gap-px">
-            {COST_ITEMS.map((c,i)=>(
+            {COST.map((c,i)=>(
               <div key={i} className="rounded-sm" style={{
                 width:`${(c.value/total*100).toFixed(1)}%`,
                 background: c.category==='Model'?'#a5e7ff':c.category==='Tool'?'#79ff5b':'#3c494e',

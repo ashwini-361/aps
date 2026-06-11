@@ -12,14 +12,20 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+import time
 import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from aps.config.settings import get_settings, describe_runtime
+from aps.config.settings import (
+    get_settings, describe_runtime, resolved_provider, nvidia_key, gemini_key,
+    set_run_model, reset_run_model,
+)
+from aps.config.model_catalog import catalog as model_catalog, PROVIDERS
 from aps.state.models import StudioState, RunStatus, Event
 from aps.orchestrator.events import EventBus
 from aps.orchestrator.graph import run_sync
@@ -50,12 +56,22 @@ async def _lifespan(app: FastAPI):
 app = FastAPI(title="Autonomous Product Studio", lifespan=_lifespan)
 setup_metrics(app)   # mounts /metrics when prometheus_client is installed (no-op otherwise)
 
+# CORS so the Vite dev frontend (localhost:5173) can call this API from the browser.
+_cors = [o.strip() for o in get_settings().cors_origins.split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors or ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 # v1 in-memory stores (ADR-0003)
 _RUNS: dict[str, dict] = {}
 _STATES: dict[str, StudioState] = {}
 _BUSES: dict[str, EventBus] = {}
 
 _ARTIFACTS = ("research", "prd", "trd", "execution", "pitch")
+_STARTED = time.monotonic()   # process start, for /health uptime
 
 
 class StartReq(BaseModel):
@@ -75,29 +91,132 @@ def _auth(key: str | None) -> None:
         raise HTTPException(401, "bad api key")
 
 
-def _run_in_background(run_id: str, idea: str) -> None:
+def _run_in_background(run_id: str, idea: str, config: dict | None) -> None:
     bus = _BUSES[run_id]
+    cfg = config or {}
+    # Pin the per-run model/provider chosen in the UI for THIS thread; the research fan-out
+    # copies this context into its workers (see supervisor). Cleared in finally.
+    token = None
+    if cfg.get("provider") or cfg.get("model"):
+        token = set_run_model(cfg.get("provider"), cfg.get("model"))
     try:
         state = run_sync(idea, bus, run_id=run_id)
         _STATES[run_id] = state
         _RUNS[run_id]["status"] = state.status.value   # complete | degraded | failed (honest)
         _RUNS[run_id]["artifacts"] = [a for a in _ARTIFACTS if getattr(state, a) is not None]
         artifact_store.save_run(run_id, state)   # durable: survives restart, inspectable on disk
+        if meta := artifact_store.load_meta(run_id):
+            _RUNS[run_id].update({k: meta[k] for k in ("degrade_reason",) if k in meta})
     except Exception as e:  # never leave a run hanging
         _RUNS[run_id]["status"] = RunStatus.FAILED.value
         _RUNS[run_id]["error"] = str(e)[:300]
         bus.publish(run_id, Event(type="run_failed", data={"error": str(e)[:300]}))
+    finally:
+        if token is not None:
+            reset_run_model(token)
 
 
 @app.post("/runs", status_code=202)
 def start_run(req: StartReq, x_aps_key: str | None = Header(default=None)):
     _auth(x_aps_key)
     run_id = "run_" + uuid.uuid4().hex[:6]
+    cfg = req.config or {}
     _BUSES[run_id] = EventBus()
     _RUNS[run_id] = {"run_id": run_id, "idea": req.idea,
-                     "status": RunStatus.RUNNING.value, "artifacts": []}
-    threading.Thread(target=_run_in_background, args=(run_id, req.idea), daemon=True).start()
+                     "status": RunStatus.RUNNING.value, "artifacts": [],
+                     "provider": cfg.get("provider"), "model": cfg.get("model")}
+    threading.Thread(target=_run_in_background, args=(run_id, req.idea, req.config),
+                     daemon=True).start()
     return _RUNS[run_id]
+
+
+@app.get("/models")
+def models(x_aps_key: str | None = Header(default=None)):
+    """Catalog the frontend model-selector binds to: supported providers + their models, plus
+    the current default (what a run uses if config.model is omitted). Single source of truth is
+    config/model_catalog.py — add a model there and it appears in the UI with no frontend change."""
+    _auth(x_aps_key)
+    s = get_settings()
+    cat = model_catalog()
+    default_provider = resolved_provider()
+    default_model = s.gemini_model if default_provider == "gemini" else s.nim_model
+    return {**cat, "default": {"provider": default_provider, "model": default_model},
+            "runtime": describe_runtime()}
+
+
+@app.get("/health")
+def health():
+    """Liveness + real process uptime (no auth — used by the System page's status widget)."""
+    return {"status": "ok", "uptime_seconds": round(time.monotonic() - _STARTED, 1),
+            "runtime": describe_runtime()}
+
+
+@app.get("/providers")
+def providers(x_aps_key: str | None = Header(default=None)):
+    """Per-provider availability for the System page: which providers have a usable key set.
+    The catalog providers are 'enabled' when their key is present; resolved is the active one."""
+    _auth(x_aps_key)
+    have = {"nim": bool(nvidia_key()), "gemini": bool(gemini_key())}
+    rows = [{"id": p["id"], "label": p["label"], "key_env": p["key_env"],
+             "enabled": have.get(p["id"], False)} for p in PROVIDERS]
+    return {"providers": rows, "resolved": resolved_provider()}
+
+
+def _stats() -> dict:
+    """Honest derived metrics — real run counts, evidence/tool totals, in-flight, uptime.
+    Replaces the mockup's vanity numbers. Merges in-memory runs with the durable store."""
+    metas: dict[str, dict] = {}
+    for rid in artifact_store.list_runs():
+        m = artifact_store.load_meta(rid)
+        if m is not None:
+            metas[rid] = m
+    metas.update(_RUNS)
+    by_status: dict[str, int] = {}
+    for m in metas.values():
+        st = m.get("status", "unknown")
+        by_status[st] = by_status.get(st, 0) + 1
+    # evidence / tool-call totals from finished states we can cheaply read (in-memory first)
+    total_evidence = total_tool_calls = 0
+    for rid in metas:
+        state = _STATES.get(rid) or artifact_store.load_state(rid)
+        if state is not None:
+            total_tool_calls += getattr(state, "tool_calls", 0) or 0
+            if state.research is not None:
+                total_evidence += len(state.research.evidence)
+    return {
+        "total_runs": len(metas),
+        "by_status": by_status,
+        "in_flight": by_status.get("running", 0),
+        "total_evidence": total_evidence,
+        "total_tool_calls": total_tool_calls,
+        "providers_configured": sum(1 for p in PROVIDERS
+                                    if (nvidia_key() if p["id"] == "nim" else gemini_key())),
+        "uptime_seconds": round(time.monotonic() - _STARTED, 1),
+    }
+
+
+@app.get("/stats")
+def stats(x_aps_key: str | None = Header(default=None)):
+    """Aggregate stats feeding the Dashboard/System/decorative widgets (honest, derived)."""
+    _auth(x_aps_key)
+    return _stats()
+
+
+@app.get("/runs")
+def list_runs(x_aps_key: str | None = Header(default=None)):
+    """All runs, newest-first — the in-memory runs of this process merged with the durable
+    ones on disk (so runs from a previous process still show). Powers the Dashboard list."""
+    _auth(x_aps_key)
+    merged: dict[str, dict] = {}
+    # disk first (older / previous process), then in-memory wins (fresher status)
+    for rid in artifact_store.list_runs():
+        meta = artifact_store.load_meta(rid)
+        if meta is not None:
+            merged[rid] = meta
+    merged.update(_RUNS)
+    runs = list(merged.values())
+    runs.sort(key=lambda r: r.get("run_id", ""), reverse=True)
+    return {"runs": runs, "count": len(runs)}
 
 
 @app.get("/runs/{run_id}")
@@ -228,3 +347,12 @@ def launch(run_id: str, req: LaunchReq, x_aps_key: str | None = Header(default=N
     result = launch_github(plan, token=req.token, owner=req.owner,
                            private=req.private, dry_run=req.dry_run)
     return result.model_dump()
+
+
+# The rich "mission control" Frontend Data Contract (docs/backenddatacontract.md) lives behind
+# /v1 as an isolated sub-app: JWT auth + {success,data,meta} envelope + WebSockets. It shares
+# THIS module's single run engine (_RUNS/_STATES/_BUSES/_run_in_background) via lazy import, so
+# both APIs drive the same orchestrator. Mounted last so the engine symbols above already exist.
+from aps.api.v1 import v1_app  # noqa: E402
+
+app.mount("/v1", v1_app)

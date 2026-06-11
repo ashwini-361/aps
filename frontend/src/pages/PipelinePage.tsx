@@ -1,8 +1,28 @@
-import { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { api } from '../lib/api';
+import { setActiveRun } from '../lib/useBackend';
 
 export default function PipelinePage() {
   const terminalRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const [prompt, setPrompt] = useState('');
+  const [starting, setStarting] = useState(false);
+
+  // Wire the command center to the real backend: start an orchestrator run, remember its id,
+  // and jump to the dashboard. Falls through silently if the backend isn't reachable.
+  const handleStart = async () => {
+    const idea = prompt.trim();
+    if (!idea || starting) return;
+    setStarting(true);
+    try {
+      const { runId } = await api.startRun(idea);
+      setActiveRun(runId);
+      navigate('/dashboard');
+    } catch {
+      setStarting(false);
+    }
+  };
 
   useEffect(() => {
     const terminal = terminalRef.current;
@@ -229,11 +249,14 @@ export default function PipelinePage() {
                         <div className="pl-4 pr-2">
                           <span className="material-symbols-outlined text-primary/50 text-[22px]">magic_button</span>
                         </div>
-                        <input 
-                          type="text" 
-                          className="w-full bg-transparent border-none focus:ring-0 py-5 pl-2 pr-4 text-on-surface text-[17px] placeholder-primary/30 font-body-lg focus:outline-none" 
+                        <input
+                          type="text"
+                          className="w-full bg-transparent border-none focus:ring-0 py-5 pl-2 pr-4 text-on-surface text-[17px] placeholder-primary/30 font-body-lg focus:outline-none"
                           placeholder="Build an AI SaaS for resume screening..."
                           autoComplete="off"
+                          value={prompt}
+                          onChange={(e) => setPrompt(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') handleStart(); }}
                         />
                         <div className="absolute right-6 top-1/2 -translate-y-1/2 flex items-center gap-2 pointer-events-none opacity-0 group-focus-within/input:opacity-100 transition-opacity">
                           <div className="h-5 w-[2px] bg-primary/80 animate-pulse"></div>
@@ -285,9 +308,12 @@ export default function PipelinePage() {
 
               {/* Bottom CTA */}
               <div className="p-md border-t border-white/5 bg-white/[0.02] flex justify-end relative z-10">
-                <button className="relative group/btn overflow-hidden rounded-xl bg-primary text-[#003543] font-mono-label text-[14px] px-8 py-4 flex items-center gap-3 font-bold tracking-[0.15em] uppercase transition-all duration-300 shadow-[0_0_20px_rgba(71,214,255,0.4)] hover:shadow-[0_0_40px_rgba(71,214,255,0.8)] hover:scale-[1.02] active:scale-95 border border-white/20 hover:border-white/60">
+                <button
+                  onClick={handleStart}
+                  disabled={starting}
+                  className="relative group/btn overflow-hidden rounded-xl bg-primary text-[#003543] font-mono-label text-[14px] px-8 py-4 flex items-center gap-3 font-bold tracking-[0.15em] uppercase transition-all duration-300 shadow-[0_0_20px_rgba(71,214,255,0.4)] hover:shadow-[0_0_40px_rgba(71,214,255,0.8)] hover:scale-[1.02] active:scale-95 border border-white/20 hover:border-white/60 disabled:opacity-60 disabled:cursor-wait disabled:hover:scale-100">
                   <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/50 to-transparent -translate-x-[150%] group-hover/btn:translate-x-[150%] transition-transform duration-[800ms] ease-in-out"></span>
-                  <span className="relative z-10">Initiate Startup</span>
+                  <span className="relative z-10">{starting ? 'Initiating…' : 'Initiate Startup'}</span>
                   <span className="material-symbols-outlined relative z-10 text-[20px] group-hover/btn:rotate-12 transition-transform">bolt</span>
                 </button>
               </div>

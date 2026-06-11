@@ -1,9 +1,12 @@
 # HANDOFF.md — Autonomous Product Studio, end-to-end
 
 > Final hand-off for the work built on this project. Everything below is **implemented,
-> integrated, and tested** (`319 passing, 1 skipped-live, ruff-clean`). The **only** unbuilt
-> area is the React `frontend/` (deliberately deferred). This doc is the map: what exists, how
-> it fits, how to run/verify it, and what a next person would pick up.
+> integrated, and tested** (`347 passing, 1 skipped-live, ruff-clean`). The React `frontend/`
+> (4 pages) is **shipped and wired to the backend** (`feat/frontend-backend-wiring`); remaining
+> frontend polish + the backend additions it needs are spelled out for P3 in
+> **[docs/WIREFRAMES.md](docs/WIREFRAMES.md)** (widget→endpoint map) and
+> **[docs/API_CONTRACT.md](docs/API_CONTRACT.md)** (live-vs-planned API). This doc is the map:
+> what exists, how it fits, how to run/verify it, and what a next person would pick up.
 
 ---
 
@@ -67,8 +70,14 @@ cp .env.example .env                  # optional keys; runs without them (degrad
 python -m aps.orchestrator.run "Build an AI SaaS for resume screening"
 python scripts/demo_run.py "<idea>"   # prints score/debate/explain/launch + drops JSON+MD+Mermaid
 
-# API (the frontend's backend)
-uvicorn aps.api.main:app --reload
+# API (the frontend's backend) — serves /runs /models /stats /health /providers + SSE
+uvicorn aps.api.main:app --reload          # http://127.0.0.1:8000
+
+# Frontend (React/Vite) — in a second terminal; dev-proxies /runs etc. to :8000
+cd frontend && npm install && npm run dev  # http://localhost:5173
+#   Pipeline: enter an idea, pick a model (NVIDIA NIM free models / Gemini), Initiate →
+#             live SSE pipeline + terminal → View Artifacts (PRD/TRD/Score/Debate/Explain).
+#   The model dropdown is backed by GET /models; the run honors it per-run (config.model).
 
 # Multi-provider (never rely on one API)
 APS_PROVIDER_CHAIN="groq,cerebras,gemini,nim" python scripts/demo_run.py "<idea>"
@@ -97,11 +106,14 @@ backed run never masquerades as real.
 **Done & integrated:** core pipeline · 52 tools · reasoning/action layer · multi-provider +
 self-hosting · artifact-quality filters · eval harness · 319 tests · honest degradation.
 
-**Genuinely remaining — frontend only** (deferred area). The backend already exposes everything
-a UI needs: SSE event stream, persisted run state, and the `/score` `/debate` `/explain`
-`/launch` `?format=md|mermaid` endpoints. A next person builds `frontend/` (React, against the
-frozen `docs/API_CONTRACT.md`): run console · live SSE timeline · evidence graph · agent replay
-· artifact viewer with citations. The data for an **Evidence Graph** is already produced by
+**Frontend — now wired to the backend** (critical path complete). The React `frontend/` is no
+longer a static mock: Pipeline starts runs with a per-run **model selector** and streams the
+live SSE timeline/terminal; Artifacts renders the real PRD/TRD/Execution/Pitch + Score/Debate/
+Explain via `?format=md|mermaid`; Dashboard/System show real `/stats /health /providers /models`.
+New backend endpoints added for the UI: `GET /runs` (list), `/models`, `/stats`, `/health`,
+`/providers`, and `POST /runs` now honors `config.{provider,model}` (contextvar propagated into
+the fan-out). Deferred polish: evidence-graph visual, agent replay scrubber, auth/multi-user.
+The data for an **Evidence Graph** is already produced by
 Explain-Why + the `composition` events.
 
 **Optional polish (non-blocking):** broaden the live eval beyond `g01`; a managed datastore
