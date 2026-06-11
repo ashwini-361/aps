@@ -100,7 +100,13 @@ def _run_in_background(run_id: str, idea: str, config: dict | None) -> None:
     if cfg.get("provider") or cfg.get("model"):
         token = set_run_model(cfg.get("provider"), cfg.get("model"))
     try:
-        state = run_sync(idea, bus, run_id=run_id)
+        # Publish partial state as each artifact is produced (plan 1.6): GET …/artifacts/{name}
+        # then serves research/prd/trd/… the moment they exist, paired with the live
+        # `artifact_ready` SSE events, so the UI renders the package assembling. The final
+        # assignment below overwrites these partials with the completed state.
+        def _on_state(partial: StudioState) -> None:
+            _STATES[run_id] = partial
+        state = run_sync(idea, bus, run_id=run_id, on_state=_on_state)
         _STATES[run_id] = state
         _RUNS[run_id]["status"] = state.status.value   # complete | degraded | failed (honest)
         _RUNS[run_id]["artifacts"] = [a for a in _ARTIFACTS if getattr(state, a) is not None]

@@ -129,7 +129,14 @@ def build_graph(bus: EventBus, run_id: str):
     return g.compile()
 
 
-def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli") -> StudioState:
+def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli",
+             on_state=None) -> StudioState:
+    """Run the full graph synchronously, returning the final StudioState.
+
+    `on_state(partial)` (optional) is called with the accumulated state after each node, so a
+    caller can publish partial artifacts the moment they're produced (plan 1.6) instead of
+    only at `run_complete`. It must not raise; exceptions from it are swallowed.
+    """
     _emit(bus, run_id, "run_start", {"idea": idea})
 
     # A2: fail fast on an invalid (present-but-broken) key rather than running all five agents
@@ -146,8 +153,17 @@ def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli") -> StudioState:
 
     app = build_graph(bus, run_id)
     state = StudioState(idea=idea, status=RunStatus.RUNNING)
-    out = app.invoke(state)
-    final = StudioState(**out) if isinstance(out, dict) else out
+    # Stream the accumulated state after each node (plan 1.6) so the caller can expose partial
+    # artifacts live; the final snapshot equals what .invoke() would have returned.
+    out = None
+    for snap in app.stream(state, stream_mode="values"):
+        out = snap
+        if on_state is not None:
+            try:
+                on_state(StudioState(**snap) if isinstance(snap, dict) else snap)
+            except Exception:
+                pass
+    final = (StudioState(**out) if isinstance(out, dict) else out) or state
 
     # A1: a run that fell back to the stub fixture is DEGRADED, not COMPLETE — never let a
     # fixture-backed run masquerade as real, idea-specific output.
