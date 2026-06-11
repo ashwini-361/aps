@@ -14,12 +14,14 @@ still calls `raise_for_status()` and handles HTTP status itself.
 """
 from __future__ import annotations
 
+import os
 import re
 
 import requests
 
 from aps.infra.retry import with_retry
 from aps.infra.rate_limiter import RateLimiter
+from aps.infra.breaker import CircuitBreaker, CircuitOpen
 from aps.infra.logging import get_logger
 
 DEFAULT_TIMEOUT = 15
@@ -27,6 +29,10 @@ _HOST = re.compile(r"^https?://([^/:]+)", re.IGNORECASE)
 
 # Process-wide limiter; default 60 req/min/host, generous for free tiers as a safety net.
 _LIMITER = RateLimiter(rpm=60)
+# Per-host circuit breaker (plan 2.5): trip after N consecutive transport failures so a dead
+# source fails fast to its fixture instead of burning the retry budget on every call.
+_BREAKER = CircuitBreaker(threshold=int(os.getenv("APS_BREAKER_THRESHOLD", "5")),
+                          cooldown=float(os.getenv("APS_BREAKER_COOLDOWN", "30")))
 _LOG = get_logger("aps.http")
 
 _TRANSIENT = (
@@ -50,6 +56,11 @@ def request(method: str, url: str, *, source: str | None = None,
             attempts: int = 3, **kwargs) -> requests.Response:
     """Rate-limited, retried HTTP request. Returns the `requests.Response`."""
     src = source or _host(url)
+    # Circuit breaker (2.5): if this host's breaker is open, fail fast — don't acquire a rate
+    # token or spend three retries on a source we already know is down.
+    if not _BREAKER.allow(src):
+        _LOG.warning("http_circuit_open", source=src, url=url)
+        raise CircuitOpen(f"circuit open for {src}")
     kwargs.setdefault("timeout", DEFAULT_TIMEOUT)
     _LIMITER.acquire(src)
 
@@ -58,10 +69,13 @@ def request(method: str, url: str, *, source: str | None = None,
         return requests.request(method, url, **kwargs)
 
     try:
-        return _do()
+        resp = _do()
     except _TRANSIENT as e:
+        _BREAKER.record_failure(src)   # count toward tripping the breaker for this host
         _LOG.warning("http_transient_failure", source=src, url=url, error=str(e))
         raise
+    _BREAKER.record_success(src)       # a good response closes/clears the breaker
+    return resp
 
 
 def get(url: str, **kwargs) -> requests.Response:

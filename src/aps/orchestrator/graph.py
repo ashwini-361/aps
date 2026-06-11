@@ -22,6 +22,8 @@ from langgraph.graph import StateGraph, START, END
 
 from aps.state.models import StudioState, RunStatus, Event
 from aps.orchestrator.events import EventBus
+from aps.orchestrator import cancel
+from aps.infra import trace
 from aps.infra.llm import preflight_check, has_llm_key
 
 USE_STUBS = os.getenv("APS_USE_STUBS", "false").lower() == "true"
@@ -129,7 +131,22 @@ def build_graph(bus: EventBus, run_id: str):
     return g.compile()
 
 
-def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli") -> StudioState:
+def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli",
+             on_state=None, should_cancel=None, cancel_reason=None) -> StudioState:
+    """Run the full graph synchronously, returning the final StudioState.
+
+    `on_state(partial)` (optional) is called with the accumulated state after each node, so a
+    caller can publish partial artifacts the moment they're produced (plan 1.6) instead of
+    only at `run_complete`. It must not raise; exceptions from it are swallowed.
+
+    `should_cancel()` (optional) is polled at each stage boundary and inside the research loop
+    (via a ContextVar) for cooperative cancellation (plan 2.2/2.3); when it trips, the run
+    unwinds and returns a CANCELLED state with whatever artifacts were produced.
+
+    `cancel_reason()` (optional) returns a human reason for the cancel ("run exceeded 900s
+    deadline", "cancelled by user", …) so the run_cancelled event names WHY, not a bare
+    "cancelled". Falls back to "cancelled" when not supplied or empty.
+    """
     _emit(bus, run_id, "run_start", {"idea": idea})
 
     # A2: fail fast on an invalid (present-but-broken) key rather than running all five agents
@@ -146,8 +163,49 @@ def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli") -> StudioState:
 
     app = build_graph(bus, run_id)
     state = StudioState(idea=idea, status=RunStatus.RUNNING)
-    out = app.invoke(state)
-    final = StudioState(**out) if isinstance(out, dict) else out
+    # Install the cancel check for this run's context so the research loop + its copy_context()
+    # fan-out workers can poll it (plan 2.2). Reset in finally.
+    cancel_token = cancel.set_check(should_cancel) if should_cancel else None
+    # Install the per-tool event sink (plan §4) → every tool call streams tool_call/tool_result
+    # (with latency) onto this run's bus, including from the parallel fan-out workers.
+    sink_token = trace.set_sink(lambda t, d: _emit(bus, run_id, t, d))
+    # Stream the accumulated state after each node (plan 1.6) so the caller can expose partial
+    # artifacts live; the final snapshot equals what .invoke() would have returned.
+    out = None
+    cancelled = False
+    try:
+        for snap in app.stream(state, stream_mode="values"):
+            out = snap
+            if on_state is not None:
+                try:
+                    on_state(StudioState(**snap) if isinstance(snap, dict) else snap)
+                except Exception:
+                    pass
+            if should_cancel and should_cancel():   # stage-boundary cancel (downstream agents)
+                cancelled = True
+                break
+    except cancel.RunCancelled:                      # mid-research cancel unwound here
+        cancelled = True
+    finally:
+        trace.reset(sink_token)
+        if cancel_token is not None:
+            cancel.reset(cancel_token)
+
+    final = (StudioState(**out) if isinstance(out, dict) else out) or state
+
+    if cancelled:
+        final.status = RunStatus.CANCELLED
+        reason = "cancelled"
+        if cancel_reason is not None:
+            try:
+                reason = cancel_reason() or reason
+            except Exception:
+                pass
+        _emit(bus, run_id, "run_cancelled", {"reason": reason})
+        _emit(bus, run_id, "run_complete",
+              {"status": final.status.value, "degraded": False, "reason": reason})
+        final.events = bus.history(run_id)
+        return final
 
     # A1: a run that fell back to the stub fixture is DEGRADED, not COMPLETE — never let a
     # fixture-backed run masquerade as real, idea-specific output.

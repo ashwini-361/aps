@@ -36,8 +36,10 @@ _AGENT_ARTIFACT = {"research": "research", "product": "prd", "arch": "trd",
 _AGENT_ORDER = ["research", "product", "arch", "execution", "present"]
 
 # contract Run.status (running|complete|failed|paused) from StudioState.status.
+# cancelled has no slot in the contract enum → map to the terminal 'failed' so a cancelled run
+# settles into a terminal state in the UI instead of defaulting to 'running' forever.
 _STATUS = {"queued": "running", "running": "running", "complete": "complete",
-           "degraded": "complete", "failed": "failed"}
+           "degraded": "complete", "failed": "failed", "cancelled": "failed"}
 
 
 def _viability(state) -> float:
@@ -204,8 +206,13 @@ def _event_msg(ev) -> str:
         return f"Tool calls total · {d.get('n',0)}"
     if ev.type == "composition":
         return f"Handoff research→PRD · {d.get('prd.features', d.get('features',0))} features"
+    if ev.type == "run_cancelled":
+        return f"Run cancelled · {d.get('reason', 'cancelled')}"
     if ev.type == "run_complete":
-        return f"Run complete · status {d.get('status','')}"
+        status = d.get("status", "")
+        if status == "cancelled":
+            return f"Run cancelled · {d.get('reason', 'cancelled')}"
+        return f"Run complete · status {status}"
     if ev.type == "error":
         return f"Notice · {str(d.get('error') or d.get('fallback') or '')[:60]}"
     return ev.type

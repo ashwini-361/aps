@@ -17,6 +17,7 @@ end. That separation IS the Req-3 long-horizon context strategy.
 from __future__ import annotations
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 
@@ -26,6 +27,7 @@ from aps.tools.registry import tools_for
 from aps.tools.binding import bind, drain_results
 from aps.infra.retry import with_retry
 from aps.infra.llm import acquire_llm
+from aps.orchestrator.cancel import checkpoint
 
 _SYSTEM = """You are a market-research agent for a startup studio.
 Given a product idea, investigate it using the tools available. Find:
@@ -78,7 +80,8 @@ def gather_evidence(idea: str, *, focus: str | None = None,
     # recovers; if it still fails the exception propagates to the supervisor's per-unit guard.
     invoke = with_retry(attempts=3)(bound.invoke)
 
-    for _ in range(s.max_tool_calls_per_agent):           # recursion cap (TRD C2)
+    for _ in range(s.tool_budget()):                      # recursion cap (TRD C2); depth knob 1.7
+        checkpoint()                                      # cooperative cancel (plan 2.2)
         if not chain_mode:
             acquire_llm()                                 # single-provider: throttle here
         ai = invoke(messages)                             # chain mode: failover throttles per provider
@@ -87,24 +90,47 @@ def gather_evidence(idea: str, *, focus: str | None = None,
         if not calls:                                     # model is done gathering
             break
         n_calls += len(calls)                            # count each real invocation
-        for call in calls:                                # actually EXECUTE each tool
-            tool = lc_by_name.get(call.get("name"))
-            if tool is None:
-                content = f"[error] unknown tool {call.get('name')}"
-            else:
-                try:
-                    # invoking the wrapped tool runs the real tool and captures its
-                    # structured ToolResult out-of-band (binding._LAST_RESULTS); the
-                    # model only sees the compact text we return here (Req-3 discipline).
-                    content = tool.invoke(call.get("args", {}))
-                except Exception as e:
-                    content = f"[error] {call.get('name')}: {e}"
-            messages.append(ToolMessage(content=content, tool_call_id=call["id"]))
+        # Scatter-gather (1.1): the model often requests several independent tools in one
+        # round; running them back-to-back serializes ~2 s of network each. Execute the
+        # round in parallel — the infra they touch is thread-safe (per-host rate limiter,
+        # with_retry, GIL-atomic _LAST_RESULTS append), and drain_results() runs below on
+        # THIS loop thread after every call has joined. ToolMessages are appended in the
+        # model's original call order so the message history stays deterministic.
+        by_id = _execute_round(calls, lc_by_name)
+        for call in calls:                                # preserve order for the transcript
+            messages.append(ToolMessage(content=by_id[call["id"]], tool_call_id=call["id"]))
         for _name, result in drain_results():             # pull structured Evidence
             if result.ok:
                 collected.extend(result.evidence)
 
     return collected, n_calls
+
+
+def _execute_round(calls: list, lc_by_name: dict) -> dict[str, str]:
+    """Run one round of tool calls in parallel, returning {tool_call_id: compact_text}.
+
+    Each call is independent I/O, so concurrency turns the round's cost from the SUM of the
+    tool latencies into the MAX. Bounded at 4 workers (the typical round is 1–4 calls); a
+    single-call round skips the pool entirely. Per-host rate limiting still serializes calls
+    to the same source, so this can't stampede a free-tier quota.
+    """
+    def _one(call: dict) -> tuple[str, str]:
+        name = call.get("name")
+        tool = lc_by_name.get(name)
+        if tool is None:
+            return call["id"], f"[error] unknown tool {name}"
+        try:
+            # invoking the wrapped tool runs the real tool and captures its structured
+            # ToolResult out-of-band (binding._LAST_RESULTS); the model only sees the
+            # compact text we return here (Req-3 discipline).
+            return call["id"], tool.invoke(call.get("args", {}))
+        except Exception as e:
+            return call["id"], f"[error] {name}: {e}"
+
+    if len(calls) <= 1:
+        return dict(_one(c) for c in calls)
+    with ThreadPoolExecutor(max_workers=min(len(calls), 4)) as pool:
+        return dict(pool.map(_one, calls))
 
 
 def run_research(idea: str) -> ResearchReturn:

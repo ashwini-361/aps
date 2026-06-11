@@ -82,7 +82,7 @@ def plan_subtopics(idea: str, *, k: int | None = None) -> list[str]:
     model returning more than k angles is a deliberate, capped cut (not silent truncation).
     """
     s = get_settings()
-    k = k or s.max_concurrent_researchers
+    k = k or s.research_units()          # depth knob (plan 1.7): fast=3, deep=6
     try:
         acquire_llm()                                     # throttle under the free RPM cap
         resp = get_chat_model().invoke([
@@ -153,7 +153,7 @@ def run_research_fanout(idea: str, on_event: Callable | None = None) -> Research
 
     merged: list[Evidence] = []
     total_calls = 0
-    with ThreadPoolExecutor(max_workers=max(1, s.max_concurrent_researchers)) as pool:
+    with ThreadPoolExecutor(max_workers=max(1, s.research_units())) as pool:
         for ev, n in pool.map(_run_unit, ctxs, units, assigned):
             merged.extend(ev)
             total_calls += n

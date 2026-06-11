@@ -55,9 +55,24 @@ def agents_ready(user=Depends(current_user)):
 # --------------------------------------------------------------------------- #
 # §6 — system page
 # --------------------------------------------------------------------------- #
+@router.get("/system/ping")
+def system_ping():
+    """Cheap, dependency-free liveness for the frontend's high-frequency poll (plan 2.6).
+
+    No auth, no engine touch — kept deliberately trivial so it can never queue behind the
+    heavier /system/health (which lists runs and reads the artifact store). This is the
+    health/ping lane the plan protects: liveness must stay fast under load."""
+    return ok({"ok": True})
+
+
 @router.get("/system/health")
 def system_health(user=Depends(current_user)):
-    s = engine.stats()
+    # Defensive (plan 2.6): a transient artifact-store error must not 500 the health lane —
+    # degrade to zeros rather than take liveness reporting down with it.
+    try:
+        s = engine.stats()
+    except Exception:
+        s = {}
     runtime = _uptime_sec()
     return ok({
         "agentsActive": "5/5",

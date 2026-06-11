@@ -6,12 +6,8 @@ create an import cycle. Also bridges the RUN_NNNN ↔ backend run_id alias and 4
 """
 from __future__ import annotations
 
-import threading
-import uuid
-
 from aps.api.v1 import idmap
 from aps.api.v1.envelope import V1Error
-from aps.state.models import RunStatus
 
 
 def _main():
@@ -19,17 +15,21 @@ def _main():
     return main
 
 
-def start_run(idea: str, config: dict | None = None) -> str:
-    """Start a real orchestrator run via the shared engine; return its RUN_NNNN alias."""
+def start_run(idea: str, config: dict | None = None,
+              idempotency_key: str | None = None) -> str:
+    """Start a real orchestrator run via the shared engine; return its RUN_NNNN alias.
+
+    Routes through the single admission path (queue + worker pool + idempotency, plan §2) so
+    /v1 and the lean API share one set of concurrency guards rather than two run spawners."""
     m = _main()
-    run_id = "run_" + uuid.uuid4().hex[:6]
-    cfg = config or {}
-    m._BUSES[run_id] = m.EventBus()
-    m._RUNS[run_id] = {"run_id": run_id, "idea": idea, "status": RunStatus.RUNNING.value,
-                       "artifacts": [], "provider": cfg.get("provider"), "model": cfg.get("model")}
-    threading.Thread(target=m._run_in_background, args=(run_id, idea, config),
-                     daemon=True).start()
-    return idmap.alias_for(run_id)
+    rec = m.submit_run(idea, config, idempotency_key=idempotency_key)
+    return idmap.alias_for(rec["run_id"])
+
+
+def cancel_run(alias: str) -> bool:
+    """Cooperatively cancel the run behind an alias (plan 2.2)."""
+    m = _main()
+    return m.cancel_run(resolve(alias))
 
 
 def resolve(alias: str) -> str:
@@ -61,6 +61,15 @@ def bus_history(alias: str) -> list:
     bid = resolve(alias)
     bus = m._BUSES.get(bid)
     return bus.history(bid) if bus else []
+
+
+def bus_wait(alias: str, seen: int, timeout: float) -> list:
+    """Block (off the event loop) until the run's history grows past `seen`, then return the
+    new tail — the push primitive (plan 1.3) the WebSocket stream uses instead of polling."""
+    m = _main()
+    bid = resolve(alias)
+    bus = m._BUSES.get(bid)
+    return bus.wait(bid, seen, timeout) if bus else []
 
 
 def launch_github(alias: str, *, dry_run: bool = True, token: str | None = None) -> dict:

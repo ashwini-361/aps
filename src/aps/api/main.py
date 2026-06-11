@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import queue
 import threading
 import time
 import uuid
@@ -18,7 +20,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse, PlainTextResponse
+from fastapi.responses import StreamingResponse, PlainTextResponse, HTMLResponse
 from pydantic import BaseModel
 
 from aps.config.settings import (
@@ -30,7 +32,7 @@ from aps.state.models import StudioState, RunStatus, Event
 from aps.orchestrator.events import EventBus
 from aps.orchestrator.graph import run_sync
 from aps.infra.metrics import setup_metrics
-from aps.infra.logging import get_logger
+from aps.infra.logging import get_logger, install_log_capture, get_log_lines
 from aps.infra import artifact_store
 from aps.render import render_artifact
 from aps.render import score_md
@@ -47,6 +49,9 @@ _LOG = get_logger("aps.api")
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
+    # Mirror all logs (uvicorn/httpx/openai/langchain + our events) into the ring buffer
+    # so GET / and GET /logs.json can show them. Done here so uvicorn's own loggers exist.
+    install_log_capture()
     # First line in the server log makes a key/provider misconfig obvious immediately,
     # instead of it surfacing only as silent `degraded` artifacts later.
     _LOG.info("aps_api_startup", runtime=describe_runtime())
@@ -65,13 +70,169 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+_LOG_VIEWER_HTML = """<!doctype html><html><head><meta charset=utf-8>
+<title>APS backend logs</title><style>
+ body{margin:0;background:#0b0e14;color:#cdd6f4;font:12px/1.45 ui-monospace,Consolas,monospace}
+ header{position:sticky;top:0;background:#11151f;padding:8px 12px;border-bottom:1px solid #222a3a;
+   display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+ header b{color:#89b4fa} select,input,button{background:#1a2030;color:#cdd6f4;border:1px solid #2a3450;
+   border-radius:4px;padding:3px 6px;font:inherit} #log{padding:8px 12px;white-space:pre-wrap;word-break:break-word}
+ .row{padding:1px 0;border-bottom:1px solid #161b26} .t{color:#6c7393} .lg{color:#94e2d5}
+ .INFO{color:#cdd6f4}.WARNING{color:#f9e2af}.ERROR{color:#f38ba8}.CRITICAL{color:#f38ba8;font-weight:700}
+ .DEBUG{color:#7f849c} .lvl{display:inline-block;width:62px}
+</style></head><body>
+<header><b>APS backend logs</b>
+ <label>level <select id=level>
+  <option value="">all</option><option>DEBUG</option><option selected>INFO</option>
+  <option>WARNING</option><option>ERROR</option></select></label>
+ <label>filter <input id=q placeholder="429, RUN_0002, /chat ..." size=22></label>
+ <label><input type=checkbox id=auto checked> auto-refresh</label>
+ <label><input type=checkbox id=follow checked> follow tail</label>
+ <button id=clear>clear view</button>
+ <span id=stat class=t></span></header>
+<div id=log></div>
+<script>
+const $=s=>document.querySelector(s), log=$('#log');
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+async function pull(){
+ const lvl=$('#level').value, q=$('#q').value.trim();
+ const u=new URL('/logs.json',location.origin); u.searchParams.set('limit','1500');
+ if(lvl)u.searchParams.set('level',lvl); if(q)u.searchParams.set('contains',q);
+ let rows; try{rows=await (await fetch(u)).json();}catch(e){$('#stat').textContent='backend unreachable';return;}
+ log.innerHTML=rows.map(r=>{const d=new Date(r.ts*1000).toISOString().slice(11,23);
+  return `<div class="row"><span class=t>${d}</span> <span class="lvl ${r.level}">${r.level}</span> `
+   +`<span class=lg>${esc(r.logger)}</span> <span class="${r.level}">${esc(r.msg)}</span></div>`}).join('');
+ $('#stat').textContent=rows.length+' lines';
+ if($('#follow').checked)window.scrollTo(0,document.body.scrollHeight);
+}
+$('#clear').onclick=()=>{log.innerHTML='';};
+['level','q'].forEach(id=>$('#'+id).addEventListener('input',pull));
+setInterval(()=>{if($('#auto').checked)pull();},2000); pull();
+</script></body></html>"""
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def log_viewer() -> str:
+    """Browser log console — live-tails the in-memory buffer (uvicorn/httpx/429/our events)."""
+    return _LOG_VIEWER_HTML
+
+
+@app.get("/logs.json", include_in_schema=False)
+def logs_json(limit: int = Query(1000, le=4000), level: str | None = None,
+              contains: str | None = None):
+    """Raw buffered log lines (newest last) — powers the / console; also curl-friendly."""
+    return get_log_lines(limit=limit, level=level, contains=contains)
+
+
 # v1 in-memory stores (ADR-0003)
 _RUNS: dict[str, dict] = {}
 _STATES: dict[str, StudioState] = {}
 _BUSES: dict[str, EventBus] = {}
 
+# ── concurrency, fairness & reliability (plan §2) ─────────────────────────────
+# Admission control (2.1): runs are enqueued onto a bounded queue drained by a fixed worker
+# pool, so concurrent runs are capped (FIFO fairness, back-pressure) instead of each POST
+# spawning an unbounded daemon thread that fights over the shared rate buckets.
+_MAX_CONCURRENT_RUNS = int(os.getenv("APS_MAX_CONCURRENT_RUNS", "2"))
+_QUEUE_BACKLOG = int(os.getenv("APS_RUN_QUEUE_BACKLOG", "32"))
+_RUN_DEADLINE_S = float(os.getenv("APS_RUN_DEADLINE_SECONDS", "180"))   # 2.3 per-run cap
+_RUN_QUEUE: "queue.Queue[tuple[str, str, dict | None]]" = queue.Queue(maxsize=_QUEUE_BACKLOG)
+_CANCEL: dict[str, threading.Event] = {}          # 2.2 per-run cooperative cancel flag
+_CANCEL_REASON: dict[str, str] = {}               # why a run was cancelled (deadline vs user)
+_IDEM: dict[str, str] = {}                         # 2.4 idempotency key -> run_id
+_workers_started = False
+_workers_lock = threading.Lock()
+
 _ARTIFACTS = ("research", "prd", "trd", "execution", "pitch")
 _STARTED = time.monotonic()   # process start, for /health uptime
+
+
+def _idem_key(idea: str, cfg: dict, header_key: str | None = None) -> str:
+    """Idempotency key (2.4): an explicit Idempotency-Key header wins; else a stable hash of
+    idea + provider/model, so a double-click / retried POST collapses to the in-flight run."""
+    if header_key:
+        return f"hdr:{header_key}"
+    import hashlib
+    raw = f"{idea}|{cfg.get('provider')}|{cfg.get('model')}"
+    return "auto:" + hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
+def _ensure_workers() -> None:
+    """Start the fixed run-worker pool once, lazily on first submission."""
+    global _workers_started
+    if _workers_started:
+        return
+    with _workers_lock:
+        if _workers_started:
+            return
+        for n in range(max(1, _MAX_CONCURRENT_RUNS)):
+            threading.Thread(target=_run_worker, name=f"aps-run-worker-{n}",
+                             daemon=True).start()
+        _workers_started = True
+
+
+def _run_worker() -> None:
+    while True:
+        run_id, idea, config = _RUN_QUEUE.get()
+        try:
+            # A run can be cancelled while still queued — skip it without doing the work.
+            ev = _CANCEL.get(run_id)
+            if ev is not None and ev.is_set():
+                _RUNS[run_id]["status"] = RunStatus.CANCELLED.value
+                _RUNS[run_id]["cancel_reason"] = _CANCEL_REASON.get(
+                    run_id, "cancelled before it started")
+            else:
+                _RUNS[run_id]["status"] = RunStatus.RUNNING.value
+                _run_in_background(run_id, idea, config)
+        except Exception:  # a worker must never die — the pool drains forever
+            pass
+        finally:
+            _RUN_QUEUE.task_done()
+
+
+def submit_run(idea: str, config: dict | None, *,
+               idempotency_key: str | None = None) -> dict:
+    """Register a run and enqueue it for a worker (the single admission path for both APIs).
+
+    Returns the run record. Idempotent (2.4): a duplicate submission of an in-flight idea
+    returns the existing record. Raises HTTPException(503) when the backlog is full (2.1
+    back-pressure) so a flood gets a clean signal instead of unbounded thread growth.
+    """
+    cfg = config or {}
+    key = _idem_key(idea, cfg, idempotency_key)
+    existing = _IDEM.get(key)
+    if existing and _RUNS.get(existing, {}).get("status") in (
+            RunStatus.QUEUED.value, RunStatus.RUNNING.value):
+        return _RUNS[existing]
+
+    run_id = "run_" + uuid.uuid4().hex[:6]
+    _BUSES[run_id] = EventBus()
+    _CANCEL[run_id] = threading.Event()
+    _RUNS[run_id] = {"run_id": run_id, "idea": idea,
+                     "status": RunStatus.QUEUED.value, "artifacts": [],
+                     "provider": cfg.get("provider"), "model": cfg.get("model")}
+    _IDEM[key] = run_id
+    _ensure_workers()
+    try:
+        _RUN_QUEUE.put_nowait((run_id, idea, config))
+    except queue.Full:
+        for store in (_RUNS, _BUSES, _CANCEL):
+            store.pop(run_id, None)
+        _IDEM.pop(key, None)
+        raise HTTPException(503, "run queue full; retry shortly")
+    return _RUNS[run_id]
+
+
+def cancel_run(run_id: str, reason: str = "cancelled by user") -> bool:
+    """Signal a run to stop (2.2). Returns False if the run is unknown. The run unwinds at its
+    next checkpoint (research loop / stage boundary) and reaches a CANCELLED terminal state.
+    `reason` is recorded so the run_cancelled event names WHY (user vs deadline)."""
+    ev = _CANCEL.get(run_id)
+    if ev is None:
+        return False
+    _CANCEL_REASON.setdefault(run_id, reason)   # first cause wins (don't let user-cancel mask a deadline)
+    ev.set()
+    return True
 
 
 class StartReq(BaseModel):
@@ -99,11 +260,36 @@ def _run_in_background(run_id: str, idea: str, config: dict | None) -> None:
     token = None
     if cfg.get("provider") or cfg.get("model"):
         token = set_run_model(cfg.get("provider"), cfg.get("model"))
+    # Per-run deadline (2.3): a wall-clock cap that trips the SAME cancel flag the cancel
+    # endpoint uses, so a run that hangs past the budget unwinds cleanly instead of holding a
+    # worker slot forever. The clock starts HERE (work begins), not at enqueue, so queue wait
+    # doesn't eat the budget. Layered above the per-tool HTTP timeout in infra/http.py.
+    cancel_ev = _CANCEL.get(run_id) or threading.Event()
+
+    def _trip_deadline() -> None:
+        # Record WHY before flipping the flag, so run_cancelled names the deadline (not a bare
+        # "cancelled"). setdefault: if the user already cancelled, keep their reason.
+        _CANCEL_REASON.setdefault(run_id, f"run exceeded {int(_RUN_DEADLINE_S)}s deadline")
+        cancel_ev.set()
+
+    deadline = threading.Timer(_RUN_DEADLINE_S, _trip_deadline)
+    deadline.daemon = True
+    deadline.start()
     try:
-        state = run_sync(idea, bus, run_id=run_id)
+        # Publish partial state as each artifact is produced (plan 1.6): GET …/artifacts/{name}
+        # then serves research/prd/trd/… the moment they exist, paired with the live
+        # `artifact_ready` SSE events, so the UI renders the package assembling. The final
+        # assignment below overwrites these partials with the completed state.
+        def _on_state(partial: StudioState) -> None:
+            _STATES[run_id] = partial
+        state = run_sync(idea, bus, run_id=run_id, on_state=_on_state,
+                         should_cancel=cancel_ev.is_set,
+                         cancel_reason=lambda: _CANCEL_REASON.get(run_id))
         _STATES[run_id] = state
-        _RUNS[run_id]["status"] = state.status.value   # complete | degraded | failed (honest)
+        _RUNS[run_id]["status"] = state.status.value   # complete|degraded|failed|cancelled (honest)
         _RUNS[run_id]["artifacts"] = [a for a in _ARTIFACTS if getattr(state, a) is not None]
+        if state.status == RunStatus.CANCELLED:        # surface the specific cause in GET /runs
+            _RUNS[run_id]["cancel_reason"] = _CANCEL_REASON.get(run_id, "cancelled")
         artifact_store.save_run(run_id, state)   # durable: survives restart, inspectable on disk
         if meta := artifact_store.load_meta(run_id):
             _RUNS[run_id].update({k: meta[k] for k in ("degrade_reason",) if k in meta})
@@ -112,22 +298,30 @@ def _run_in_background(run_id: str, idea: str, config: dict | None) -> None:
         _RUNS[run_id]["error"] = str(e)[:300]
         bus.publish(run_id, Event(type="run_failed", data={"error": str(e)[:300]}))
     finally:
+        deadline.cancel()
+        _CANCEL_REASON.pop(run_id, None)
         if token is not None:
             reset_run_model(token)
 
 
 @app.post("/runs", status_code=202)
-def start_run(req: StartReq, x_aps_key: str | None = Header(default=None)):
+def start_run(req: StartReq, x_aps_key: str | None = Header(default=None),
+              idempotency_key: str | None = Header(default=None, alias="Idempotency-Key")):
     _auth(x_aps_key)
-    run_id = "run_" + uuid.uuid4().hex[:6]
-    cfg = req.config or {}
-    _BUSES[run_id] = EventBus()
-    _RUNS[run_id] = {"run_id": run_id, "idea": req.idea,
-                     "status": RunStatus.RUNNING.value, "artifacts": [],
-                     "provider": cfg.get("provider"), "model": cfg.get("model")}
-    threading.Thread(target=_run_in_background, args=(run_id, req.idea, req.config),
-                     daemon=True).start()
-    return _RUNS[run_id]
+    # Admission control + idempotency (plan 2.1/2.4): enqueue onto the bounded queue drained by
+    # the worker pool; a duplicate in-flight idea collapses to the existing run.
+    return submit_run(req.idea, req.config, idempotency_key=idempotency_key)
+
+
+@app.post("/runs/{run_id}/cancel", status_code=202)
+def cancel(run_id: str, x_aps_key: str | None = Header(default=None)):
+    """Cooperatively cancel a queued or running run (plan 2.2). The run stops at its next
+    checkpoint and settles into a CANCELLED terminal state; idempotent (cancel-twice is fine)."""
+    _auth(x_aps_key)
+    if run_id not in _RUNS and not cancel_run(run_id):
+        raise HTTPException(404, "no such run")
+    cancel_run(run_id)
+    return {"run_id": run_id, "cancelling": True}
 
 
 @app.get("/models")
@@ -183,6 +377,7 @@ def _stats() -> dict:
             total_tool_calls += getattr(state, "tool_calls", 0) or 0
             if state.research is not None:
                 total_evidence += len(state.research.evidence)
+    from aps.infra import cache
     return {
         "total_runs": len(metas),
         "by_status": by_status,
@@ -192,6 +387,11 @@ def _stats() -> dict:
         "providers_configured": sum(1 for p in PROVIDERS
                                     if (nvidia_key() if p["id"] == "nim" else gemini_key())),
         "uptime_seconds": round(time.monotonic() - _STARTED, 1),
+        # plan §4 observability: surface the concurrency + cache subsystems honestly.
+        "queue_depth": _RUN_QUEUE.qsize(),
+        "max_concurrent_runs": _MAX_CONCURRENT_RUNS,
+        "queued": by_status.get("queued", 0),
+        "tool_cache": cache.stats(),
     }
 
 
@@ -238,16 +438,17 @@ def stream(run_id: str):
 
     async def gen():
         sent = 0
-        # ~2 min safety cap so a stuck run can't hold the connection forever
-        for _ in range(600):
-            history = bus.history(run_id)
-            while sent < len(history):
-                ev = history[sent]
+        loop = asyncio.get_event_loop()
+        # Push delivery (plan 1.3): block off-loop on the bus condition until new events land
+        # (or a 1 s liveness tick) instead of polling every 0.2 s — near-zero event latency.
+        deadline = time.monotonic() + 120   # ~2 min safety cap (unchanged)
+        while time.monotonic() < deadline:
+            new = await loop.run_in_executor(None, bus.wait, run_id, sent, 1.0)
+            for ev in new:
                 sent += 1
                 yield f"event: {ev.type}\ndata: {json.dumps(ev.data, default=str)}\n\n"
                 if ev.type in ("run_complete", "run_failed"):
                     return
-            await asyncio.sleep(0.2)
 
     return StreamingResponse(gen(), media_type="text/event-stream")
 
