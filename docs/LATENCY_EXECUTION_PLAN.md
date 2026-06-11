@@ -84,12 +84,16 @@ raises the concurrency ceiling.
 across calls to the same host — a free latency cut on GitHub/HN where you hit one host
 repeatedly).
 
-### 1.5 Parallelize the deterministic downstream
+### 1.5 Parallelize the deterministic downstream — ❌ NOT APPLICABLE (verified)
 **Where:** `orchestrator/graph.py`.
-**Fix:** Architecture and Execution both consume only Product's output and don't depend on
-each other — run them concurrently after Product. Saves ~1–2 s.
-**Industry name:** DAG parallelism. LangGraph supports parallel edges; or a simple
-`ThreadPoolExecutor` over the two deterministic nodes.
+**Original idea:** run Architecture and Execution concurrently after Product, ~1–2 s.
+**Finding (2026-06-11):** they are **not** independent in this codebase. `run_execution(trd,
+prd)` consumes `trd.stack`, `trd.api_spec`, and `trd.scale_estimate`
+(`agents/execution/agent.py:23-31`), so Execution depends on Architecture's output. The real
+downstream shape is a chain — product → architecture → execution → presentation — with no
+parallel pair. Implementing the split would feed Execution an empty TRD and corrupt the
+artifact. **Skipped deliberately.** (To unlock it later, Execution would have to stop reading
+the TRD — a design change, not a scheduling one.)
 
 ### 1.6 Stream partial artifacts
 **Where:** orchestrator → SSE.
@@ -224,7 +228,8 @@ What to *add* on top: the **cache (1.2)**, **circuit breaker (2.5)**, **deadline
 > either can be cancelled, nothing hangs.
 
 ### Phase 3 — Robustness polish (half a day)
-9. **Circuit breaker** (2.5) + **parallel downstream** (1.5) + **deep-mode knob** (1.7).
+9. **Circuit breaker** (2.5) + **deep-mode knob** (1.7). *(1.5 parallel downstream dropped —
+   Execution depends on the TRD; see §1.5.)*
 10. **OTel traces + k6 load test** (§4) to prove the numbers.
 
 ### Phase 4 — Production ceiling (post-demo, optional)
