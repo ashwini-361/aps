@@ -441,6 +441,35 @@ def evidence_graph(state) -> dict:
 # --------------------------------------------------------------------------- #
 # §6.3 — REAL model cards from the model catalog + live key availability.
 # --------------------------------------------------------------------------- #
+# --------------------------------------------------------------------------- #
+# Explain-Why (from explain_prd) — per-feature provenance + confidence.
+# --------------------------------------------------------------------------- #
+def explain(state) -> dict:
+    from aps.explain import explain_prd
+    if state.prd is None:
+        return {"overallConfidence": 0, "features": []}
+    x = explain_prd(state.prd, state.research)
+    return {
+        "overallConfidence": round(x.overall_confidence * 100),
+        "features": [{
+            "title": f.feature_title, "priority": f.priority, "why": f.why,
+            "inspiredBy": f.inspired_by, "confidence": round(f.confidence * 100),
+            "evidence": [{"source": e.source, "url": e.url,
+                          "title": e.title or (e.snippet or "")[:60]} for e in f.evidence],
+        } for f in x.features],
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Architecture Mermaid (TRD only) — the system flowchart + ER diagram.
+# --------------------------------------------------------------------------- #
+def artifact_mermaid(state, artifact_id: str) -> dict | None:
+    if artifact_id != "trd" or state.trd is None:
+        return None
+    from aps.render import architecture_mmd
+    return {"id": artifact_id, "format": "mermaid", "body": architecture_mmd.render(state.trd)}
+
+
 _PROV_ICON = {"nim": ("memory", "#79ff5b"), "gemini": ("auto_awesome", "#a5e7ff")}
 
 

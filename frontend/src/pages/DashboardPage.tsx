@@ -1145,6 +1145,129 @@ function StartupDNAGraph() {
   );
 }
 
+// ─── Explain-Why (per-feature provenance + confidence) ────────────────────────
+
+const EXPLAIN_SEED = {
+  overallConfidence: 86,
+  features: [
+    { title:'AI resume parsing', priority:'Must', why:'Core retrieval capability inspired by Greenhouse', inspiredBy:'Greenhouse', confidence:91,
+      evidence:[{ source:'github', title:'resume-screening/issues#12: "good candidates rejected"' }] },
+    { title:'Bias-free ranking', priority:'Must', why:'Addresses the highest-severity pain in research', inspiredBy:null, confidence:84,
+      evidence:[{ source:'reddit', title:'r/recruiting: "ATS keyword bias drops strong devs"' }] },
+    { title:'Candidate match score', priority:'Should', why:'Differentiator vs. competitor gap analysis', inspiredBy:'Lever', confidence:77,
+      evidence:[{ source:'hn', title:'HN: "every ATS is a keyword grep, none rank on signal"' }] },
+  ],
+};
+
+function ExplainWhy() {
+  const [data] = useRunResource(api.explain, EXPLAIN_SEED);
+  const feats = data.features ?? [];
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.05] flex-shrink-0">
+        <div className="flex items-center gap-2">
+          <span className="material-symbols-outlined text-primary text-[15px]">psychology</span>
+          <span className="font-mono-label text-[11px] text-on-surface uppercase tracking-[0.15em]">Explain Why</span>
+        </div>
+        <span className="px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20 font-mono-label text-[9px] text-primary uppercase">
+          {data.overallConfidence}% grounded
+        </span>
+      </div>
+      <div className="flex-1 overflow-y-auto p-3 space-y-2 scrollbar-thin">
+        {feats.map((f:any,i:number)=>(
+          <div key={i} className="p-2.5 rounded-lg border border-white/[0.06] bg-white/[0.015]"
+            style={{ animation:'fadeInUp 0.4s ease both', animationDelay:`${i*0.08}s` }}>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[12px] text-on-surface/85 font-medium">{f.title}</span>
+              <span className="font-mono-label text-[9px] text-on-surface-variant/40 uppercase">{f.priority}</span>
+            </div>
+            <p className="text-[11px] text-on-surface/55 leading-snug mb-1.5">{f.why}</p>
+            <div className="flex items-center gap-2">
+              <div className="flex-1 h-1 rounded-full bg-white/[0.06] overflow-hidden">
+                <div className="h-full rounded-full bg-gradient-to-r from-primary/60 to-secondary-fixed/60"
+                  style={{ width:`${f.confidence}%` }} />
+              </div>
+              <span className="font-mono-label text-[9px] text-primary/70">{f.confidence}%</span>
+              {f.inspiredBy && (
+                <span className="px-1.5 py-0.5 rounded bg-secondary-fixed/8 border border-secondary-fixed/15 font-mono-label text-[8px] text-secondary-fixed/70">
+                  ↪ {f.inspiredBy}
+                </span>
+              )}
+            </div>
+            {f.evidence?.[0] && (
+              <div className="mt-1 flex items-center gap-1 text-on-surface-variant/35">
+                <span className="material-symbols-outlined text-[11px]">link</span>
+                <span className="font-mono-label text-[9px] truncate">{f.evidence[0].title || f.evidence[0].source}</span>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── GitHub Launch Mode (ships a real repo + milestones + issues) ──────────────
+
+function LaunchMode() {
+  const [result, setResult] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string|null>(null);
+
+  async function launch() {
+    const runId = getActiveRun();
+    if (!runId) { setErr('No active run — start a pipeline first.'); return; }
+    setBusy(true); setErr(null);
+    try { setResult(await api.launch(runId, { dryRun:true })); }
+    catch { setErr('Run not ready (needs a completed PRD).'); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.05] flex-shrink-0">
+        <div className="flex items-center gap-2">
+          <span className="material-symbols-outlined text-on-surface text-[15px]">rocket_launch</span>
+          <span className="font-mono-label text-[11px] text-on-surface uppercase tracking-[0.15em]">Launch Mode</span>
+        </div>
+        <span className="px-2 py-0.5 rounded-full bg-[#f59e0b]/10 border border-[#f59e0b]/20 font-mono-label text-[9px] text-[#f59e0b] uppercase">GitHub</span>
+      </div>
+      <div className="flex-1 overflow-y-auto p-3 scrollbar-thin">
+        <p className="text-[11px] text-on-surface/55 leading-snug mb-3">
+          Turn the execution package into a <span className="text-on-surface/80">real GitHub repository</span> — README,
+          milestones from the roadmap, and an issue per backlog item. Preview is safe; shipping needs a PAT.
+        </p>
+        <button onClick={launch} disabled={busy}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-primary/25 bg-primary/[0.06] hover:bg-primary/[0.12] transition-colors disabled:opacity-50">
+          <span className="material-symbols-outlined text-primary text-[15px]">{busy?'progress_activity':'preview'}</span>
+          <span className="font-mono-label text-[11px] text-primary uppercase tracking-[0.1em]">{busy?'Building plan…':'Preview Launch'}</span>
+        </button>
+        {err && <p className="mt-2 text-[10px] text-[#f59e0b]/80 font-mono-label">{err}</p>}
+        {result && (
+          <div className="mt-3 space-y-2" style={{ animation:'fadeInUp 0.4s ease both' }}>
+            <div className="flex items-center gap-2 p-2 rounded-lg border border-secondary-fixed/15 bg-secondary-fixed/[0.03]">
+              <span className="material-symbols-outlined text-secondary-fixed text-[14px]">folder</span>
+              <span className="font-mono-label text-[11px] text-on-surface/80">{result.repoName}</span>
+              {result.dryRun && <span className="ml-auto px-1.5 py-0.5 rounded bg-white/[0.05] font-mono-label text-[8px] text-on-surface-variant/50 uppercase">Preview</span>}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="p-2 rounded-lg border border-white/[0.06] text-center">
+                <div className="font-mono-num text-[18px] text-primary">{result.milestoneCount}</div>
+                <div className="font-mono-label text-[8px] text-on-surface-variant/45 uppercase">Milestones</div>
+              </div>
+              <div className="p-2 rounded-lg border border-white/[0.06] text-center">
+                <div className="font-mono-num text-[18px] text-secondary-fixed">{result.issueCount}</div>
+                <div className="font-mono-label text-[8px] text-on-surface-variant/45 uppercase">Issues</div>
+              </div>
+            </div>
+            <p className="text-[10px] text-on-surface/50 leading-snug">{result.message}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Dashboard ───────────────────────────────────────────────────────────
 
 export default function DashboardPage() {
@@ -1241,6 +1364,16 @@ export default function DashboardPage() {
             </div>
             <div className="rounded-xl border border-white/[0.055] bg-[#0A0C11]/85 overflow-hidden flex flex-col">
               <StartupDNAGraph />
+            </div>
+          </div>
+
+          {/* Row 4: Explain-Why + GitHub Launch Mode */}
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 pb-10" style={{ minHeight:320 }}>
+            <div className="lg:col-span-3 rounded-xl border border-white/[0.055] bg-[#0A0C11]/85 overflow-hidden flex flex-col">
+              <ExplainWhy />
+            </div>
+            <div className="lg:col-span-2 rounded-xl border border-white/[0.055] bg-[#0A0C11]/85 overflow-hidden flex flex-col">
+              <LaunchMode />
             </div>
           </div>
 

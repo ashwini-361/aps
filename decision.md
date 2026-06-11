@@ -530,3 +530,36 @@ panel) now reflect real run data; the rest is honest decorative telemetry.
 > Rounds 1–2 left `orchestrator/`, `api/`, and `agents/research/` alone; **round 3
 > brought those into scope** (full LangGraph orchestrator, wired API backend, fixed
 > research loop) — only the React `frontend/` + `mock.py` remain out of scope now.
+
+## D32 — Surface the three action features that were backend-only (Explain / Launch / Mermaid)
+
+**Context:** an audit of root-API vs `/v1` vs the frontend client found three flagship "action,
+not just documents" features that the backend already implemented but the `/v1` contract never
+exposed — so the UI could not reach them:
+
+| Feature | Backend (root API) | Was on `/v1`? | Was on frontend? |
+|---|---|---|---|
+| **Explain-Why** (per-feature provenance + confidence) | `/runs/{id}/explain` | ❌ | ❌ |
+| **GitHub Launch Mode** (ship a real repo) | `/runs/{id}/launch/github` | ❌ | ❌ |
+| **Architecture diagrams** (mermaid) | `?format=mermaid` | ❌ | ❌ |
+
+**Wired (backend `/v1` + frontend):**
+- **`GET /v1/runs/{id}/explain`** → `mappers.explain` (from `aps.explain.explain_prd`): per PRD
+  feature — the pain/competitor it came from, grounding evidence, and a 0–100 confidence — plus
+  an overall grounded %. Surfaced as a new **"Explain Why"** dashboard panel (auto-hydrating).
+- **`POST /v1/runs/{id}/launch`** → `engine.launch_github` (from `aps.launch`): preview by
+  default (`dryRun`, no token), or creates a **real repo + README + milestones + issues** with a
+  PAT. Surfaced as a **"Launch Mode"** dashboard panel with a Preview button + repo/issue/
+  milestone summary. 404s cleanly until the run has a PRD.
+- **`GET /v1/artifacts/trd/content?format=mermaid`** → `mappers.artifact_mermaid` (from
+  `aps.render.architecture_mmd`): the TRD's flowchart + ER diagram as mermaid. The Artifacts page
+  now renders the **TRD as live diagrams** via a new `MermaidDiagram` component (mermaid added as
+  a frontend dep, dynamically code-split so it never bloats the main bundle). The TRD artifact
+  seed flipped `building → complete` so the renderer is reachable.
+
+**Why:** these are the demo-defining "it takes real action" surfaces. Leaving them backend-only
+meant judges would never see them. Each follows the established non-invasive hydration pattern
+(seed mock → real data on success), and the GitHub action defaults to a safe preview.
+
+**Tests:** 5 new `/v1` integration tests (explain shape + confidence, launch preview, launch-404
+without PRD, TRD mermaid content) — full suite 381 pass / 1 skip, ruff clean, `npm run build` ok.

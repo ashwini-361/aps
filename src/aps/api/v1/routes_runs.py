@@ -110,6 +110,26 @@ def run_evidence_graph(alias: str, user=Depends(current_user)):
     return ok(mappers.evidence_graph(st))   # REAL: pains + source links from run data
 
 
+@router.get("/runs/{alias}/explain")
+def run_explain(alias: str, user=Depends(current_user)):
+    """Explain-Why — per PRD feature: the pain/competitor it came from, grounding evidence,
+    and a confidence score (from aps.explain.explain_prd)."""
+    return ok(mappers.explain(_state_or_shell(alias)))
+
+
+class LaunchReq(BaseModel):
+    dryRun: bool = True
+    token: str | None = None     # falls back to APS_GITHUB_PAT; omit → preview only
+
+
+@router.post("/runs/{alias}/launch")
+def run_launch(alias: str, req: LaunchReq | None = None, user=Depends(current_user)):
+    """GitHub Launch Mode — create a real repo + README + milestones + issues (with a PAT),
+    or a safe preview (no token / dryRun=true)."""
+    req = req or LaunchReq()
+    return ok(engine.launch_github(alias, dry_run=req.dryRun, token=req.token))
+
+
 @router.get("/runs/{alias}/dna")
 def run_dna(alias: str, user=Depends(current_user)):
     st = _state_or_shell(alias)
@@ -126,8 +146,14 @@ def run_timeline(alias: str, user=Depends(current_user)):
 # §5 — artifacts page
 # --------------------------------------------------------------------------- #
 @router.get("/artifacts/{artifact_id}/content")
-def artifact_content(artifact_id: str, run: str = Query(...), user=Depends(current_user)):
+def artifact_content(artifact_id: str, run: str = Query(...),
+                     format: str | None = Query(default=None), user=Depends(current_user)):
     st = _state_or_shell(run)
+    if format == "mermaid":     # architecture diagrams (TRD → flowchart + ER mermaid blocks)
+        mmd = mappers.artifact_mermaid(st, artifact_id)
+        if mmd is None:
+            raise V1Error("ARTIFACT_NOT_FOUND", "No diagram for this artifact.", status=404)
+        return ok(mmd)
     body = mappers.artifact_content(st, artifact_id)
     if body is None:
         raise V1Error("ARTIFACT_NOT_FOUND", "Artifact not available yet.", status=404)

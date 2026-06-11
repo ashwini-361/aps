@@ -63,6 +63,24 @@ def bus_history(alias: str) -> list:
     return bus.history(bid) if bus else []
 
 
+def launch_github(alias: str, *, dry_run: bool = True, token: str | None = None) -> dict:
+    """GitHub Launch Mode for a run — preview (no token / dry_run) or create the real repo.
+    Reshaped into the frontend contract; the REAL action lives in aps.launch."""
+    from aps.launch import build_launch_plan, launch_github as do_launch
+    st = state_for(alias)
+    if st is None or st.prd is None:
+        raise V1Error("RUN_NOT_FOUND", "Run not finished or has no PRD yet.", status=404)
+    plan = build_launch_plan(st.idea, st.prd, st.execution, st.pitch)
+    res = do_launch(plan, dry_run=dry_run, token=token)
+    return {
+        "created": res.created, "dryRun": res.dry_run, "repoUrl": res.repo_url,
+        "fullName": res.full_name, "issueUrls": res.issue_urls,
+        "milestonesCreated": res.milestones_created, "message": res.message,
+        "repoName": plan.repo_name, "issueCount": len(plan.issues),
+        "milestoneCount": len(plan.milestones),
+    }
+
+
 def stats() -> dict:
     return _main()._stats()
 
