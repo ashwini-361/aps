@@ -21,8 +21,8 @@ def test_floor_promotes_competitor_signal_when_thin():
     assert len(feats) >= 3
     # every promoted feature traces to real competitor wording (no fabrication)
     promoted = [f for f in feats if f.title.startswith("Differentiator:")]
-    pool = " ".join(f.lower() for c in comps for f in c.features)
-    assert all(f.title.split(":", 1)[1].strip() in pool for f in promoted)
+    pool_lower = " ".join(f.lower() for c in comps for f in c.features)
+    assert all(f.title.split(":", 1)[1].strip().lower() in pool_lower for f in promoted)
 
 
 def test_no_signal_stays_honestly_short():
