@@ -120,7 +120,11 @@ class ExtractPainPoints(BaseTool):
         for e in ev:
             # html.unescape first: raw snippets carry entities like &#x27; / &amp; that, left
             # encoded, leak into pains/features as junk ("I& x27" once the punctuation is stripped).
-            picked = _pick_pain(html.unescape(evidence_text(e)))   # complaint sentence, noise rejected
+            # Try snippet first — avoids title-template contamination ("Feature request: …")
+            # blocking the pain cue that lives in the snippet. Falls back to combined
+            # title+snippet so Reddit/HN post-titles-as-pain-sentences still work.
+            snippet = html.unescape((getattr(e, "snippet", "") or "").strip())
+            picked = (_pick_pain(snippet) if snippet else None) or _pick_pain(html.unescape(evidence_text(e)))
             if picked is None:
                 continue
             summary, sev = picked
