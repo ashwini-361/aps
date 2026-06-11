@@ -46,6 +46,15 @@ def start_run(req: StartReq, user=Depends(current_user)):
     return ok({"runId": alias, "status": "running"})
 
 
+@router.post("/runs/{alias}/cancel", status_code=202)
+def cancel_run(alias: str, user=Depends(current_user)):
+    """Cooperatively cancel a queued/running run (plan 2.2). 404 if the alias is unknown; the
+    run unwinds at its next checkpoint into a CANCELLED terminal state."""
+    if not engine.cancel_run(alias):
+        raise V1Error("RUN_NOT_FOUND", "Run ID does not exist.", status=404)
+    return ok({"runId": alias, "cancelling": True})
+
+
 @router.get("/models")
 def models(user=Depends(current_user)):
     """Selector catalog (providers → models) + the current default, from config.model_catalog —

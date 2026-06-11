@@ -22,6 +22,7 @@ from langgraph.graph import StateGraph, START, END
 
 from aps.state.models import StudioState, RunStatus, Event
 from aps.orchestrator.events import EventBus
+from aps.orchestrator import cancel
 from aps.infra.llm import preflight_check, has_llm_key
 
 USE_STUBS = os.getenv("APS_USE_STUBS", "false").lower() == "true"
@@ -130,12 +131,16 @@ def build_graph(bus: EventBus, run_id: str):
 
 
 def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli",
-             on_state=None) -> StudioState:
+             on_state=None, should_cancel=None) -> StudioState:
     """Run the full graph synchronously, returning the final StudioState.
 
     `on_state(partial)` (optional) is called with the accumulated state after each node, so a
     caller can publish partial artifacts the moment they're produced (plan 1.6) instead of
     only at `run_complete`. It must not raise; exceptions from it are swallowed.
+
+    `should_cancel()` (optional) is polled at each stage boundary and inside the research loop
+    (via a ContextVar) for cooperative cancellation (plan 2.2/2.3); when it trips, the run
+    unwinds and returns a CANCELLED state with whatever artifacts were produced.
     """
     _emit(bus, run_id, "run_start", {"idea": idea})
 
@@ -153,17 +158,39 @@ def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli",
 
     app = build_graph(bus, run_id)
     state = StudioState(idea=idea, status=RunStatus.RUNNING)
+    # Install the cancel check for this run's context so the research loop + its copy_context()
+    # fan-out workers can poll it (plan 2.2). Reset in finally.
+    cancel_token = cancel.set_check(should_cancel) if should_cancel else None
     # Stream the accumulated state after each node (plan 1.6) so the caller can expose partial
     # artifacts live; the final snapshot equals what .invoke() would have returned.
     out = None
-    for snap in app.stream(state, stream_mode="values"):
-        out = snap
-        if on_state is not None:
-            try:
-                on_state(StudioState(**snap) if isinstance(snap, dict) else snap)
-            except Exception:
-                pass
+    cancelled = False
+    try:
+        for snap in app.stream(state, stream_mode="values"):
+            out = snap
+            if on_state is not None:
+                try:
+                    on_state(StudioState(**snap) if isinstance(snap, dict) else snap)
+                except Exception:
+                    pass
+            if should_cancel and should_cancel():   # stage-boundary cancel (downstream agents)
+                cancelled = True
+                break
+    except cancel.RunCancelled:                      # mid-research cancel unwound here
+        cancelled = True
+    finally:
+        if cancel_token is not None:
+            cancel.reset(cancel_token)
+
     final = (StudioState(**out) if isinstance(out, dict) else out) or state
+
+    if cancelled:
+        final.status = RunStatus.CANCELLED
+        _emit(bus, run_id, "run_cancelled", {"reason": "deadline_or_user"})
+        _emit(bus, run_id, "run_complete",
+              {"status": final.status.value, "degraded": False, "reason": "cancelled"})
+        final.events = bus.history(run_id)
+        return final
 
     # A1: a run that fell back to the stub fixture is DEGRADED, not COMPLETE — never let a
     # fixture-backed run masquerade as real, idea-specific output.

@@ -27,6 +27,7 @@ from aps.tools.registry import tools_for
 from aps.tools.binding import bind, drain_results
 from aps.infra.retry import with_retry
 from aps.infra.llm import acquire_llm
+from aps.orchestrator.cancel import checkpoint
 
 _SYSTEM = """You are a market-research agent for a startup studio.
 Given a product idea, investigate it using the tools available. Find:
@@ -80,6 +81,7 @@ def gather_evidence(idea: str, *, focus: str | None = None,
     invoke = with_retry(attempts=3)(bound.invoke)
 
     for _ in range(s.max_tool_calls_per_agent):           # recursion cap (TRD C2)
+        checkpoint()                                      # cooperative cancel (plan 2.2)
         if not chain_mode:
             acquire_llm()                                 # single-provider: throttle here
         ai = invoke(messages)                             # chain mode: failover throttles per provider

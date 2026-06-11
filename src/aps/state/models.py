@@ -129,6 +129,7 @@ class RunStatus(str, Enum):
     COMPLETE = "complete"
     DEGRADED = "degraded"   # ran to the end but on the stub fixture (no live evidence)
     FAILED = "failed"
+    CANCELLED = "cancelled"  # cooperatively stopped (user cancel or deadline) — honest terminal
 
 
 class Event(BaseModel):
