@@ -181,6 +181,7 @@ export default function PipelinePage() {
             <Link to="/dashboard" className="px-3 py-1.5 rounded-md font-mono-label text-[11px] tracking-[0.15em] uppercase text-on-surface-variant hover:text-on-surface hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-200">Dashboard</Link>
             <Link to="/artifacts" className="px-3 py-1.5 rounded-md font-mono-label text-[11px] tracking-[0.15em] uppercase text-on-surface-variant hover:text-on-surface hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-200">Artifacts</Link>
             <Link to="/system" className="px-3 py-1.5 rounded-md font-mono-label text-[11px] tracking-[0.15em] uppercase text-on-surface-variant hover:text-on-surface hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-200">System</Link>
+            <Link to="/pricing" className="px-3 py-1.5 rounded-md font-mono-label text-[11px] tracking-[0.15em] uppercase text-on-surface-variant hover:text-on-surface hover:bg-white/[0.05] border border-transparent hover:border-white/[0.06] transition-all duration-200">Pricing</Link>
           </div>
         </div>
 
@@ -519,7 +520,9 @@ export default function PipelinePage() {
                 Skip the hiring process. Skip the infrastructure setup. APS agents are standing by to build your vision at production scale.
               </p>
               <div className="flex flex-col sm:flex-row justify-center gap-md">
-                <button className="bg-primary text-on-primary font-mono-label text-mono-label px-xl py-lg rounded-full hover:scale-105 active:scale-95 transition-all shadow-xl hover:shadow-primary/20">
+                <button
+                  onClick={() => navigate('/login')}
+                  className="bg-primary text-on-primary font-mono-label text-mono-label px-xl py-lg rounded-full hover:scale-105 active:scale-95 transition-all shadow-xl hover:shadow-primary/20">
                   START MISSION
                 </button>
                 <button className="glass-panel border-outline-variant/40 text-on-surface font-mono-label text-mono-label px-xl py-lg rounded-full hover:bg-surface-variant/30 transition-all">
