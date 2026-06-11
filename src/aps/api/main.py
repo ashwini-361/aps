@@ -20,7 +20,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse, PlainTextResponse
+from fastapi.responses import StreamingResponse, PlainTextResponse, HTMLResponse
 from pydantic import BaseModel
 
 from aps.config.settings import (
@@ -32,7 +32,7 @@ from aps.state.models import StudioState, RunStatus, Event
 from aps.orchestrator.events import EventBus
 from aps.orchestrator.graph import run_sync
 from aps.infra.metrics import setup_metrics
-from aps.infra.logging import get_logger
+from aps.infra.logging import get_logger, install_log_capture, get_log_lines
 from aps.infra import artifact_store
 from aps.render import render_artifact
 from aps.render import score_md
@@ -49,6 +49,9 @@ _LOG = get_logger("aps.api")
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
+    # Mirror all logs (uvicorn/httpx/openai/langchain + our events) into the ring buffer
+    # so GET / and GET /logs.json can show them. Done here so uvicorn's own loggers exist.
+    install_log_capture()
     # First line in the server log makes a key/provider misconfig obvious immediately,
     # instead of it surfacing only as silent `degraded` artifacts later.
     _LOG.info("aps_api_startup", runtime=describe_runtime())
@@ -67,6 +70,60 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+_LOG_VIEWER_HTML = """<!doctype html><html><head><meta charset=utf-8>
+<title>APS backend logs</title><style>
+ body{margin:0;background:#0b0e14;color:#cdd6f4;font:12px/1.45 ui-monospace,Consolas,monospace}
+ header{position:sticky;top:0;background:#11151f;padding:8px 12px;border-bottom:1px solid #222a3a;
+   display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+ header b{color:#89b4fa} select,input,button{background:#1a2030;color:#cdd6f4;border:1px solid #2a3450;
+   border-radius:4px;padding:3px 6px;font:inherit} #log{padding:8px 12px;white-space:pre-wrap;word-break:break-word}
+ .row{padding:1px 0;border-bottom:1px solid #161b26} .t{color:#6c7393} .lg{color:#94e2d5}
+ .INFO{color:#cdd6f4}.WARNING{color:#f9e2af}.ERROR{color:#f38ba8}.CRITICAL{color:#f38ba8;font-weight:700}
+ .DEBUG{color:#7f849c} .lvl{display:inline-block;width:62px}
+</style></head><body>
+<header><b>APS backend logs</b>
+ <label>level <select id=level>
+  <option value="">all</option><option>DEBUG</option><option selected>INFO</option>
+  <option>WARNING</option><option>ERROR</option></select></label>
+ <label>filter <input id=q placeholder="429, RUN_0002, /chat ..." size=22></label>
+ <label><input type=checkbox id=auto checked> auto-refresh</label>
+ <label><input type=checkbox id=follow checked> follow tail</label>
+ <button id=clear>clear view</button>
+ <span id=stat class=t></span></header>
+<div id=log></div>
+<script>
+const $=s=>document.querySelector(s), log=$('#log');
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+async function pull(){
+ const lvl=$('#level').value, q=$('#q').value.trim();
+ const u=new URL('/logs.json',location.origin); u.searchParams.set('limit','1500');
+ if(lvl)u.searchParams.set('level',lvl); if(q)u.searchParams.set('contains',q);
+ let rows; try{rows=await (await fetch(u)).json();}catch(e){$('#stat').textContent='backend unreachable';return;}
+ log.innerHTML=rows.map(r=>{const d=new Date(r.ts*1000).toISOString().slice(11,23);
+  return `<div class="row"><span class=t>${d}</span> <span class="lvl ${r.level}">${r.level}</span> `
+   +`<span class=lg>${esc(r.logger)}</span> <span class="${r.level}">${esc(r.msg)}</span></div>`}).join('');
+ $('#stat').textContent=rows.length+' lines';
+ if($('#follow').checked)window.scrollTo(0,document.body.scrollHeight);
+}
+$('#clear').onclick=()=>{log.innerHTML='';};
+['level','q'].forEach(id=>$('#'+id).addEventListener('input',pull));
+setInterval(()=>{if($('#auto').checked)pull();},2000); pull();
+</script></body></html>"""
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def log_viewer() -> str:
+    """Browser log console — live-tails the in-memory buffer (uvicorn/httpx/429/our events)."""
+    return _LOG_VIEWER_HTML
+
+
+@app.get("/logs.json", include_in_schema=False)
+def logs_json(limit: int = Query(1000, le=4000), level: str | None = None,
+              contains: str | None = None):
+    """Raw buffered log lines (newest last) — powers the / console; also curl-friendly."""
+    return get_log_lines(limit=limit, level=level, contains=contains)
+
+
 # v1 in-memory stores (ADR-0003)
 _RUNS: dict[str, dict] = {}
 _STATES: dict[str, StudioState] = {}
@@ -81,6 +138,7 @@ _QUEUE_BACKLOG = int(os.getenv("APS_RUN_QUEUE_BACKLOG", "32"))
 _RUN_DEADLINE_S = float(os.getenv("APS_RUN_DEADLINE_SECONDS", "180"))   # 2.3 per-run cap
 _RUN_QUEUE: "queue.Queue[tuple[str, str, dict | None]]" = queue.Queue(maxsize=_QUEUE_BACKLOG)
 _CANCEL: dict[str, threading.Event] = {}          # 2.2 per-run cooperative cancel flag
+_CANCEL_REASON: dict[str, str] = {}               # why a run was cancelled (deadline vs user)
 _IDEM: dict[str, str] = {}                         # 2.4 idempotency key -> run_id
 _workers_started = False
 _workers_lock = threading.Lock()
@@ -121,6 +179,8 @@ def _run_worker() -> None:
             ev = _CANCEL.get(run_id)
             if ev is not None and ev.is_set():
                 _RUNS[run_id]["status"] = RunStatus.CANCELLED.value
+                _RUNS[run_id]["cancel_reason"] = _CANCEL_REASON.get(
+                    run_id, "cancelled before it started")
             else:
                 _RUNS[run_id]["status"] = RunStatus.RUNNING.value
                 _run_in_background(run_id, idea, config)
@@ -163,12 +223,14 @@ def submit_run(idea: str, config: dict | None, *,
     return _RUNS[run_id]
 
 
-def cancel_run(run_id: str) -> bool:
+def cancel_run(run_id: str, reason: str = "cancelled by user") -> bool:
     """Signal a run to stop (2.2). Returns False if the run is unknown. The run unwinds at its
-    next checkpoint (research loop / stage boundary) and reaches a CANCELLED terminal state."""
+    next checkpoint (research loop / stage boundary) and reaches a CANCELLED terminal state.
+    `reason` is recorded so the run_cancelled event names WHY (user vs deadline)."""
     ev = _CANCEL.get(run_id)
     if ev is None:
         return False
+    _CANCEL_REASON.setdefault(run_id, reason)   # first cause wins (don't let user-cancel mask a deadline)
     ev.set()
     return True
 
@@ -203,7 +265,14 @@ def _run_in_background(run_id: str, idea: str, config: dict | None) -> None:
     # worker slot forever. The clock starts HERE (work begins), not at enqueue, so queue wait
     # doesn't eat the budget. Layered above the per-tool HTTP timeout in infra/http.py.
     cancel_ev = _CANCEL.get(run_id) or threading.Event()
-    deadline = threading.Timer(_RUN_DEADLINE_S, cancel_ev.set)
+
+    def _trip_deadline() -> None:
+        # Record WHY before flipping the flag, so run_cancelled names the deadline (not a bare
+        # "cancelled"). setdefault: if the user already cancelled, keep their reason.
+        _CANCEL_REASON.setdefault(run_id, f"run exceeded {int(_RUN_DEADLINE_S)}s deadline")
+        cancel_ev.set()
+
+    deadline = threading.Timer(_RUN_DEADLINE_S, _trip_deadline)
     deadline.daemon = True
     deadline.start()
     try:
@@ -214,10 +283,13 @@ def _run_in_background(run_id: str, idea: str, config: dict | None) -> None:
         def _on_state(partial: StudioState) -> None:
             _STATES[run_id] = partial
         state = run_sync(idea, bus, run_id=run_id, on_state=_on_state,
-                         should_cancel=cancel_ev.is_set)
+                         should_cancel=cancel_ev.is_set,
+                         cancel_reason=lambda: _CANCEL_REASON.get(run_id))
         _STATES[run_id] = state
         _RUNS[run_id]["status"] = state.status.value   # complete|degraded|failed|cancelled (honest)
         _RUNS[run_id]["artifacts"] = [a for a in _ARTIFACTS if getattr(state, a) is not None]
+        if state.status == RunStatus.CANCELLED:        # surface the specific cause in GET /runs
+            _RUNS[run_id]["cancel_reason"] = _CANCEL_REASON.get(run_id, "cancelled")
         artifact_store.save_run(run_id, state)   # durable: survives restart, inspectable on disk
         if meta := artifact_store.load_meta(run_id):
             _RUNS[run_id].update({k: meta[k] for k in ("degrade_reason",) if k in meta})
@@ -227,6 +299,7 @@ def _run_in_background(run_id: str, idea: str, config: dict | None) -> None:
         bus.publish(run_id, Event(type="run_failed", data={"error": str(e)[:300]}))
     finally:
         deadline.cancel()
+        _CANCEL_REASON.pop(run_id, None)
         if token is not None:
             reset_run_model(token)
 

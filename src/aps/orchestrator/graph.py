@@ -132,7 +132,7 @@ def build_graph(bus: EventBus, run_id: str):
 
 
 def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli",
-             on_state=None, should_cancel=None) -> StudioState:
+             on_state=None, should_cancel=None, cancel_reason=None) -> StudioState:
     """Run the full graph synchronously, returning the final StudioState.
 
     `on_state(partial)` (optional) is called with the accumulated state after each node, so a
@@ -142,6 +142,10 @@ def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli",
     `should_cancel()` (optional) is polled at each stage boundary and inside the research loop
     (via a ContextVar) for cooperative cancellation (plan 2.2/2.3); when it trips, the run
     unwinds and returns a CANCELLED state with whatever artifacts were produced.
+
+    `cancel_reason()` (optional) returns a human reason for the cancel ("run exceeded 900s
+    deadline", "cancelled by user", …) so the run_cancelled event names WHY, not a bare
+    "cancelled". Falls back to "cancelled" when not supplied or empty.
     """
     _emit(bus, run_id, "run_start", {"idea": idea})
 
@@ -191,9 +195,15 @@ def run_sync(idea: str, bus: EventBus, run_id: str = "run_cli",
 
     if cancelled:
         final.status = RunStatus.CANCELLED
-        _emit(bus, run_id, "run_cancelled", {"reason": "deadline_or_user"})
+        reason = "cancelled"
+        if cancel_reason is not None:
+            try:
+                reason = cancel_reason() or reason
+            except Exception:
+                pass
+        _emit(bus, run_id, "run_cancelled", {"reason": reason})
         _emit(bus, run_id, "run_complete",
-              {"status": final.status.value, "degraded": False, "reason": "cancelled"})
+              {"status": final.status.value, "degraded": False, "reason": reason})
         final.events = bus.history(run_id)
         return final
 
