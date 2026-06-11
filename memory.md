@@ -278,3 +278,14 @@ never on `/v1`. Closed it:
 - **Verified:** 382 pass / 1 skip, ruff clean, `npm run build` ok. Remaining `/v1` mock endpoints
   (dna, timeline, system memory/kg/quality/cost/observability/heatmap) are genuinely cosmetic —
   no real backing exists (per [`D31`](decision.md)); `api.timeline` isn't even consumed by the UI.
+
+### Round 11 (deeper backend hardening — adversarial quality pass, decision [`D34`](decision.md))
+Stress-tested the three quality-critical heuristics; found + fixed 4 real defects:
+- [x] **Startup Score rewarded absence of evidence** — empty/degraded brief scored ~7/10
+  "Promising". Whitespace no longer maxes without competitor data, Velocity neutral without a
+  PRD, and a grounding gate caps degraded (≤4.5) / thin (≤5.5) overalls. Stub demo: 7.0 → **4.5**.
+- [x] **Pain: bare URL → pain** (`…/broken-links-guide`) and **space-separated nav bar → pain**
+  (`Home Products Pricing About Login broken`). Now reject URL-dominated / <2-prose-word / nav-bar
+  segments. Short real complaints + demand signals preserved.
+- [x] **Competitor: IP host → competitor "1"** (`192.168.1.1`). Reject IP/localhost/numeric labels.
+- **Verified:** +14 adversarial tests, full suite **396 pass / 1 skip**, ruff clean.

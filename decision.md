@@ -588,3 +588,36 @@ providers are configured, available, and tripped — real operational truth, dem
 
 **Tests:** +1 `/v1` test (chain is ordered, registry contains the real gemini/nim/groq, every
 row has bool availability + breaker state). Full suite 382 pass / 1 skip, ruff clean, build ok.
+
+## D34 — Deeper backend hardening: stop the quality heuristics rewarding noise / absence
+
+An adversarial pass on the three quality-critical heuristics (Startup Score, pain extraction,
+competitor matrix) found four real defects, each fixed and pinned with tests.
+
+**1. Startup Score rewarded ABSENCE of evidence (the worst one).** An empty/degraded brief
+scored **~7/10 "Promising — worth a focused MVP"**: Competitive Whitespace maxed at 10 (no
+competitors *found* ≠ greenfield) and Founder Velocity sat at 9 (no features defined ≠ ships
+fast). A judge typing nonsense got an encouraging verdict.
+- Whitespace with **no competitor data** is now "unknown" — `4.0 + evidence*0.15` (4→7), not a
+  flat 10. Genuine greenfield (lots of evidence, still no rivals) still out-ranks no-data.
+- Velocity with **no PRD** is neutral `6.0` (unscoped), not a free max; a tight defined scope
+  beats it.
+- A **grounding gate** caps the overall: a *degraded* (stub) brief ⇒ ≤ 4.5 with verdict
+  "Insufficient evidence — research degraded …"; near-empty research ⇒ ≤ 5.5 "Thin evidence …".
+  The stub demo now honestly reads **4.5/10** instead of 7.0. A well-evidenced idea is untouched.
+
+**2. Pain extraction mined a bare URL into a pain.** `https://example.com/broken-links-guide`
+→ a HIGH pain `"Com/broken-links-guide"` (the sentence splitter broke the URL on its dot, so the
+path fragment dodged the URL check). Now `_looks_like_noise` drops URL-dominated text and any
+segment without ≥2 real prose words.
+
+**3. Pain extraction accepted a space-separated nav bar.** `"Home Products Pricing About Login
+broken"` → a HIGH pain (the old CamelCase check only caught *jammed* chrome). Now ≥3 nav-label
+words in a row, or ≥4 Capitalized words with no sentence connective, is rejected as chrome.
+
+**4. Competitor matrix mined an IP host into a competitor named "1".** `192.168.1.1` → name
+`"1"`. Now IP addresses / `localhost` / purely-numeric or single-char labels are rejected.
+
+Short genuine complaints ("it is unusable") and demand signals ("can't find an app that…") are
+preserved throughout. **+14 tests** (7 scoring-grounding, URL/nav-bar pain guards, IP-host
+competitor guard). Full suite **396 pass / 1 skip**, ruff clean.
