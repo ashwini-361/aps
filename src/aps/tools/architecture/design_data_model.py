@@ -56,14 +56,46 @@ _STOP_ENTITY = {
     # time / narrative words that leak from conversational forum snippets
     "year", "years", "month", "months", "week", "weeks", "day", "days", "hour", "hours",
     "ago", "response", "responses", "today", "yesterday", "tomorrow",
+    # common ADJECTIVES that modify the real head noun ("personal FINANCE", "social MEDIA",
+    # "multiplayer CHESS") — they tokenize first but are never the domain entity.
+    "personal", "multiplayer", "singleplayer", "social", "realtime", "distributed",
+    "centralized", "decentralized", "weird", "damn", "freaking", "darn", "nice", "cool",
+    "neat", "fancy", "handy", "tiny", "huge", "massive", "dumb", "clever", "sleek", "minimal",
+    "minimalist", "lightweight", "everyday", "comprehensive", "complete", "entire", "whole",
+    "various", "multiple", "several", "general", "specific", "particular", "main", "primary",
+    "secondary", "essential", "critical", "important", "central", "global", "national",
+    "international", "regional", "digital", "virtual", "physical", "remote", "automated",
+    "integrated", "dedicated", "enhanced", "improved",
+    # pure-verb GERUNDS that are never a domain entity (unlike nominal -ing words such as
+    # planning/screening/ranking/tracking/voting, which we keep). Their base verbs are already
+    # denied above; listing the -ing forms avoids a blanket -ing rule that would drop the good ones.
+    "managing", "building", "making", "getting", "using", "handling", "running", "doing",
+    "trying", "looking", "working", "helping", "keeping", "putting", "taking", "giving",
+    "creating", "providing", "ensuring", "allowing", "enabling", "improving", "reducing",
+    "increasing", "automating", "integrating", "generating", "delivering", "supporting",
 }
+# -ly words that are genuinely NOUNS — exempt from the adverb rule below.
+_LY_NOUNS = {"family", "supply", "assembly", "anomaly", "ally", "rally", "tally", "bully",
+             "belly", "jelly", "monopoly", "duopoly", "reply", "panoply", "homily"}
+
+
+def _is_modifier(t: str) -> bool:
+    """Morphological adjective/adverb test for the long tail the denylist can't enumerate:
+    -ly adverbs ('quickly', 'daily') and -ized/-ised participles ('decentralized', 'optimized')
+    are never domain entities. High-precision (a tiny -ly noun allowlist guards 'family' etc.)."""
+    if t.endswith("ly") and t not in _LY_NOUNS:
+        return True
+    if t.endswith(("ized", "ised", "izing", "ising")):
+        return True
+    return False
 
 
 def _candidate_nouns(text: str) -> list[str]:
     """Clean, noun-like tokens from free text: alpha-only (drops hyphenated fragments like
-    'privacy-first' / 'non-cons'), length >= 4, and not a known verb/adjective/filler."""
+    'privacy-first' / 'non-cons'), length >= 4, not a known verb/adjective/filler, and not a
+    morphological adverb/participle."""
     return [t for t in tokenize(text or "")
-            if len(t) >= 4 and t.isalpha() and t not in _STOP_ENTITY]
+            if len(t) >= 4 and t.isalpha() and t not in _STOP_ENTITY and not _is_modifier(t)]
 
 
 class Args(BaseModel):

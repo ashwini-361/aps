@@ -645,3 +645,28 @@ Clean noun phrases are untouched: "The resume parser is broken" → "Resume pars
 "Candidate ranking is slow" → "Candidate ranking", "Integration with ATS …" preserved.
 **+5 tests** (pronoun guard, demand extraction, theme mapping, no-dangling-preposition,
 good-path preserved). Full suite **401 pass / 1 skip**, ruff clean.
+
+## D36 — Data-model hardening: domain-noun entities only, never adjectives/adverbs/gerunds
+
+`design_data_model` mines entity names from the idea/features — and these become OpenAPI schemas
++ API paths, so a junk entity pollutes the TRD. Probing real ideas exposed **adjectives, adverbs,
+and pure-verb gerunds minted as database entities**:
+- "a privacy-first **personal** finance tracker" → entity `Personal`
+- "**realtime multiplayer** chess" → `Realtime`, `Multiplayer`
+- "**quickly** delete spam… the best **damn** app" → `Quickly`, `Damn`
+- "platform for **managing** … posts" → `Managing`; "**decentralized** voting" → `Decentralized`
+
+The existing `_STOP_ENTITY` denylist is inherently incomplete. Hardened (still deterministic):
+1. **Extended the denylist** with ~70 common adjectives (personal, social, realtime, multiplayer,
+   digital, virtual, distributed, …) and unambiguous pure-verb gerunds (managing, building,
+   using, …) that modify the real head noun.
+2. **Morphological guard `_is_modifier`** for the long tail the denylist can't enumerate:
+   `-ly` adverbs (quickly, daily) and `-ized/-izing` participles (decentralized, optimizing) are
+   never entities — high-precision, with a small `-ly` **noun allowlist** (family, supply,
+   assembly, anomaly, …) so real nouns survive.
+
+Crucially, **nominal `-ing` entities are preserved** — Planning, Screening, Ranking, Voting,
+Tracking are kept (only pure-verb gerunds are listed); and the head nouns always win (Finance,
+Tracker, Couple, Chess, Media, Post, Workout, Plan). The demo TRD for the finance-tracker idea now
+yields `User, Finance, Tracker, Couple` (was `…, Personal, …`). **+4 tests**. Full suite **405
+pass / 1 skip**, ruff clean.
