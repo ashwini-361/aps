@@ -75,6 +75,24 @@ class Settings(BaseSettings):
     tools_visible_per_agent: int = 20    # ADR-0005
     llm_rpm: int = 30                    # throttle model calls under NIM's ~40 RPM free cap
 
+    # ── research depth knob (plan 1.7) ──────────────────────────────────────
+    # One switch scales fan-out width + per-unit tool budget. "fast" (default) is the quick
+    # demo run; "deep" matches deep-research breadth on demand (wider fan-out, more tools per
+    # unit, slower). APS_RESEARCH_MODE flips it. The fast values reuse the limits above.
+    research_mode: str = "fast"          # "fast" | "deep"
+    deep_concurrent_researchers: int = 6
+    deep_tool_calls_per_agent: int = 20
+
+    def research_units(self) -> int:
+        """Number of parallel sub-researchers for the active depth mode (1.7)."""
+        return (self.deep_concurrent_researchers if self.research_mode == "deep"
+                else self.max_concurrent_researchers)
+
+    def tool_budget(self) -> int:
+        """Per-unit tool-call cap for the active depth mode (1.7)."""
+        return (self.deep_tool_calls_per_agent if self.research_mode == "deep"
+                else self.max_tool_calls_per_agent)
+
     # ── demo resilience ─────────────────────────────────────────────────────
     allow_fixture_fallback: bool = True
 

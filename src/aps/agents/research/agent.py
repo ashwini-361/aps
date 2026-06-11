@@ -80,7 +80,7 @@ def gather_evidence(idea: str, *, focus: str | None = None,
     # recovers; if it still fails the exception propagates to the supervisor's per-unit guard.
     invoke = with_retry(attempts=3)(bound.invoke)
 
-    for _ in range(s.max_tool_calls_per_agent):           # recursion cap (TRD C2)
+    for _ in range(s.tool_budget()):                      # recursion cap (TRD C2); depth knob 1.7
         checkpoint()                                      # cooperative cancel (plan 2.2)
         if not chain_mode:
             acquire_llm()                                 # single-provider: throttle here
