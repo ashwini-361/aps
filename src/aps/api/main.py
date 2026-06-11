@@ -347,3 +347,12 @@ def launch(run_id: str, req: LaunchReq, x_aps_key: str | None = Header(default=N
     result = launch_github(plan, token=req.token, owner=req.owner,
                            private=req.private, dry_run=req.dry_run)
     return result.model_dump()
+
+
+# The rich "mission control" Frontend Data Contract (docs/backenddatacontract.md) lives behind
+# /v1 as an isolated sub-app: JWT auth + {success,data,meta} envelope + WebSockets. It shares
+# THIS module's single run engine (_RUNS/_STATES/_BUSES/_run_in_background) via lazy import, so
+# both APIs drive the same orchestrator. Mounted last so the engine symbols above already exist.
+from aps.api.v1 import v1_app  # noqa: E402
+
+app.mount("/v1", v1_app)

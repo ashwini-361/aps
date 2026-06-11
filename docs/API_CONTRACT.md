@@ -1,5 +1,11 @@
 # API_CONTRACT.md — Backend ⇄ Frontend contract
 
+> **Two contracts exist.** This is the **lean root API** (`/`, `X-APS-Key`, SSE, raw JSON)
+> that the shipped `frontend/` consumes. The separate, richer "mission control" contract lives
+> in [backenddatacontract.md](backenddatacontract.md) and is implemented behind **`/v1`** (JWT +
+> `{success,data,meta}` envelope + WebSockets) — see [API_V1_STATUS.md](API_V1_STATUS.md) for
+> its per-endpoint real/derived/mock status. Both APIs share one orchestrator engine.
+
 **Owner:** P1 (defines) · **Consumes:** P3 (frontend). This revision reconciles the contract
 with the **shipped** backend (`src/aps/api/main.py`, post-`front-architect`). It is the single
 reference P3 wires against; pair it with [WIREFRAMES.md](WIREFRAMES.md) (widget→endpoint map).
