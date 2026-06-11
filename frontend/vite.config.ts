@@ -9,7 +9,9 @@ export default defineConfig({
   server: {
     proxy: {
       '/v1': {
-        target: 'http://localhost:8000',
+        // Backend port. 8000 is often blocked on Windows (Hyper-V reserved range → WinError
+        // 10013); 8011 avoids it. Override with VITE_API_PORT if needed.
+        target: `http://localhost:${process.env.VITE_API_PORT ?? 8011}`,
         changeOrigin: true,
         ws: true,
       },
