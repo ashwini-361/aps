@@ -41,17 +41,32 @@ class BaseTool:
 
     def run(self, **kwargs) -> ToolResult:
         # Central instrumentation: every tool call is counted + logged here, so
-        # observability is wired once rather than in 52 tools (NFR-3/§9).
+        # observability is wired once rather than in 52 tools (NFR-3/§9). Cached hits are
+        # still counted — the metric reflects what the model asked for, not cache state.
         try:
             args = self.args_schema(**kwargs)
         except Exception as e:  # bad args -> typed error, not a crash
             record_tool_call(self.name, self.namespace, ok=False)
             return ToolResult(ok=False, error=f"bad_args: {e}")
-        result = self._run(args)
+        result = self._cached_or_run(args, kwargs)
         record_tool_call(self.name, self.namespace, ok=result.ok)
         _LOG.debug("tool_call", tool=self.name, namespace=self.namespace,
                    ok=result.ok, evidence=len(result.evidence))
         return result
+
+    def _cached_or_run(self, args: BaseModel, kwargs: dict) -> ToolResult:
+        """Read-through cache for retrieval tools (plan 1.2); compute directly otherwise.
+
+        Only retrieval tools (network I/O, hashable args) are cached — analysis tools are
+        deterministic and take `list[Evidence]`, which isn't usefully hashable. A cache hit
+        is returned as a DEEP COPY so a downstream in-place mutation (fixture title stamping,
+        compression filtering) on one run can never corrupt the shared cached entry.
+        """
+        from aps.infra import cache
+        if not (cache.enabled() and self.namespace == "retrieval"):
+            return self._run(args)
+        result = cache.get_or_call(self.name, kwargs, lambda: self._run(args))
+        return result.model_copy(deep=True) if hasattr(result, "model_copy") else result
 
     def _run(self, args: BaseModel) -> ToolResult:  # P2 implements per tool
         raise NotImplementedError
