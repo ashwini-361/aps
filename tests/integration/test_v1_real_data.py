@@ -104,6 +104,18 @@ def test_launch_404_when_no_prd(auth):
     assert r.status_code == 404 and r.json()["error"]["code"] == "RUN_NOT_FOUND"
 
 
+def test_system_providers_is_real_failover_chain(auth):
+    d = client.get("/v1/system/providers", headers=auth).json()["data"]
+    assert isinstance(d["chain"], list) and d["chain"]                 # ordered failover path
+    names = {p["name"] for p in d["registry"]}
+    assert {"gemini", "nim", "groq"} <= names                          # real registry, not GPT-4o
+    p0 = d["chain"][0]
+    assert p0["primary"] is True
+    assert set(p0) >= {"name", "model", "available", "breakerOpen", "signup"}
+    assert all(isinstance(p["available"], bool) and isinstance(p["breakerOpen"], bool)
+               for p in d["registry"])
+
+
 def test_trd_mermaid_artifact_content(auth):
     from aps.state.models import TRD
     trd = TRD(stack=["FastAPI", "Postgres"],

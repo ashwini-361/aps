@@ -391,8 +391,27 @@ function AgentRow({ agent, onInspect }: { agent:typeof SYS_AGENTS[0]; onInspect:
 
 // ─── Section 3: Model Orchestration ──────────────────────────────────────────
 
+const PROV_SEED = {
+  resolved: 'gemini', configured: false,
+  chain: [
+    { name:'gemini', label:'Gemini', model:'gemini-2.0-flash', available:true,  breakerOpen:false, primary:true },
+    { name:'groq',   label:'GROQ',   model:'llama-3.3-70b',    available:false, breakerOpen:false, primary:false },
+    { name:'nim',    label:'NIM',    model:'nemotron-nano-9b', available:false, breakerOpen:false, primary:false },
+  ],
+  registry: [] as any[],
+};
+
+const PROV_ICON: Record<string, string> = {
+  gemini:'auto_awesome', nim:'memory', groq:'bolt', cerebras:'developer_board',
+  sambanova:'dns', mistral:'air', openrouter:'router', openai:'smart_toy',
+};
+
 function ModelOrchestration() {
   const [MODELS_LIVE] = usePolled(api.systemModels, MODELS, 6000);
+  const [PROV] = usePolled<typeof PROV_SEED>(api.systemProviders, PROV_SEED, 8000);
+  const chain = PROV.chain ?? [];
+  const primary = chain.find((p:any)=>p.primary) ?? chain[0];
+  const fallbacks = chain.filter((p:any)=>p!==primary);
   const [routePos, setRoutePos] = useState(0);
   useEffect(()=>{
     const iv = setInterval(()=>setRoutePos(p=>(p+1)%100),80);
@@ -418,30 +437,37 @@ function ModelOrchestration() {
               <div className="absolute w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(165,231,255,0.8)]"
                 style={{ top:`${routePos > 50 ? 0 : routePos * 2}%`, transition:'top 0.08s linear', filter:'drop-shadow(0 0 6px rgba(165,231,255,0.9))' }} />
             </div>
-            {/* Claude PRIMARY */}
-            <div className="relative flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/[0.06] border border-primary/25 w-full max-w-[200px] shadow-[0_0_14px_rgba(165,231,255,0.07)]">
-              <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary rounded-l-lg" />
-              <span className="material-symbols-outlined text-primary text-[14px]">psychology</span>
-              <div className="flex-1">
-                <div className="font-mono-label text-[11px] text-primary/80 font-bold">Claude Sonnet 4.6</div>
-                <div className="font-mono-label text-[8px] text-primary/40">PRIMARY · Anthropic</div>
-              </div>
-              <span className="flex h-1.5 w-1.5 rounded-full bg-secondary-fixed shadow-[0_0_5px_rgba(121,255,91,0.8)] animate-pulse" />
-            </div>
-            <div className="w-px h-3 bg-white/[0.06]" />
-            <div className="font-mono-label text-[8px] text-on-surface-variant/20 uppercase tracking-wider">fallback chain</div>
-            <div className="w-px h-2 bg-white/[0.05]" />
-            {/* Fallbacks */}
-            {[{name:'GPT-4o', provider:'OpenAI', icon:'smart_toy'},{name:'Gemini 1.5 Pro', provider:'Google', icon:'auto_awesome'}].map((m,i)=>(
-              <div key={i} className="flex flex-col items-center gap-0 w-full max-w-[200px]">
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-white/[0.05] bg-white/[0.01] w-full">
-                  <span className="material-symbols-outlined text-on-surface-variant/30 text-[13px]">{m.icon}</span>
-                  <div className="flex-1">
-                    <div className="font-mono-label text-[10px] text-on-surface-variant/45">{m.name}</div>
-                    <div className="font-mono-label text-[8px] text-on-surface-variant/25">{m.provider}</div>
-                  </div>
+            {/* PRIMARY — the resolved provider at the head of the real failover chain */}
+            {primary && (
+              <div className="relative flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/[0.06] border border-primary/25 w-full max-w-[200px] shadow-[0_0_14px_rgba(165,231,255,0.07)]">
+                <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary rounded-l-lg" />
+                <span className="material-symbols-outlined text-primary text-[14px]">{PROV_ICON[primary.name] ?? 'psychology'}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="font-mono-label text-[11px] text-primary/80 font-bold truncate">{primary.model || primary.label}</div>
+                  <div className="font-mono-label text-[8px] text-primary/40 uppercase">PRIMARY · {primary.label}</div>
                 </div>
-                {i===0 && <div className="w-px h-1.5 bg-white/[0.04]" />}
+                <span className={`flex h-1.5 w-1.5 rounded-full ${primary.available ? 'bg-secondary-fixed shadow-[0_0_5px_rgba(121,255,91,0.8)] animate-pulse' : 'bg-on-surface-variant/30'}`} />
+              </div>
+            )}
+            <div className="w-px h-3 bg-white/[0.06]" />
+            <div className="font-mono-label text-[8px] text-on-surface-variant/20 uppercase tracking-wider">
+              fallback chain{PROV.configured===false && ' · default'}
+            </div>
+            <div className="w-px h-2 bg-white/[0.05]" />
+            {/* Fallbacks — the rest of the resolved chain, with live availability + breaker state */}
+            {fallbacks.map((m:any,i:number)=>(
+              <div key={m.name} className="flex flex-col items-center gap-0 w-full max-w-[200px]">
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-white/[0.05] bg-white/[0.01] w-full">
+                  <span className="material-symbols-outlined text-on-surface-variant/30 text-[13px]">{PROV_ICON[m.name] ?? 'smart_toy'}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-mono-label text-[10px] text-on-surface-variant/45 truncate">{m.model || m.label}</div>
+                    <div className="font-mono-label text-[8px] text-on-surface-variant/25 uppercase">{m.label}</div>
+                  </div>
+                  {m.breakerOpen
+                    ? <span className="material-symbols-outlined text-[#f59e0b] text-[12px]" title="circuit open">bolt</span>
+                    : <span className={`flex h-1.5 w-1.5 rounded-full ${m.available ? 'bg-secondary-fixed/60' : 'bg-on-surface-variant/20'}`} title={m.available?'key set':'no key'} />}
+                </div>
+                {i < fallbacks.length-1 && <div className="w-px h-1.5 bg-white/[0.04]" />}
               </div>
             ))}
             <div className="w-px h-2 bg-white/[0.04]" />
@@ -1065,13 +1091,25 @@ function CostCenter({ elapsed }: { elapsed:number }) {
 
 // ─── Section 12: Security & Governance ───────────────────────────────────────
 
+const APIS_SEED = [
+  { name:'Anthropic API',  status:'active',  icon:'psychology',   lastUsed:'14:03:44' },
+  { name:'OpenAI API',     status:'standby', icon:'smart_toy',    lastUsed:'13:52:11' },
+  { name:'Google APIs',    status:'standby', icon:'auto_awesome', lastUsed:'13:41:28' },
+  { name:'GitHub API',     status:'active',  icon:'code',         lastUsed:'14:02:58' },
+];
+
 function SecurityGovernance() {
-  const APIS = [
-    { name:'Anthropic API',  status:'active',  icon:'psychology',   lastUsed:'14:03:44' },
-    { name:'OpenAI API',     status:'standby', icon:'smart_toy',    lastUsed:'13:52:11' },
-    { name:'Google APIs',    status:'standby', icon:'auto_awesome', lastUsed:'13:41:28' },
-    { name:'GitHub API',     status:'active',  icon:'code',         lastUsed:'14:02:58' },
-  ];
+  const [PROV] = usePolled<typeof PROV_SEED>(api.systemProviders, PROV_SEED, 8000);
+  // Real provider access: each registry provider → active (key set) / open (breaker) / standby.
+  const reg = PROV.registry ?? PROV.chain ?? [];
+  const APIS = reg.length
+    ? reg.slice(0, 6).map((p:any)=>({
+        name: `${p.label} API`,
+        status: p.breakerOpen ? 'open' : (p.available ? 'active' : 'standby'),
+        icon: PROV_ICON[p.name] ?? 'smart_toy',
+        lastUsed: p.model || p.name,
+      }))
+    : APIS_SEED;
   const AUDIT = [
     { t:'14:03:22', event:'Artifact materialization authorized',  level:'info'    },
     { t:'14:02:58', event:'GitHub API rate limit check passed',   level:'info'    },

@@ -265,3 +265,16 @@ exposed on `/v1`, so the React UI could not reach them. Wired all three end-to-e
   flipped `building → complete` so the renderer is reachable.
 - Client: `api.explain` / `api.launch` / `api.artifactMermaid` added to `frontend/src/lib/api.ts`.
 - **Verified:** 381 pass / 1 skip, ruff clean, `npm run build` ok.
+
+### Round 10 (surface the multi-provider failover chain — decision [`D33`](decision.md))
+Audit of the System page found its "fallback chain" + "Provider Access" panels hardcoded to
+fictional providers (Claude→GPT-4o→Gemini), while the real `multipleAPIplan` failover layer was
+never on `/v1`. Closed it:
+- [x] **`GET /v1/system/providers`** (`mappers.system_providers`) — real resolved failover chain,
+  per-provider live key availability + circuit-breaker open/closed, full registry (rpm/tools/
+  signup). Falls back to `DEFAULT_CHAIN` (`configured:false`) so it's never empty.
+- [x] System page "fallback chain" → real primary + fallbacks (availability dots, ⚡ on open
+  breaker); "Provider Access" → real registry providers (active/standby/open). `api.systemProviders()`.
+- **Verified:** 382 pass / 1 skip, ruff clean, `npm run build` ok. Remaining `/v1` mock endpoints
+  (dna, timeline, system memory/kg/quality/cost/observability/heatmap) are genuinely cosmetic —
+  no real backing exists (per [`D31`](decision.md)); `api.timeline` isn't even consumed by the UI.

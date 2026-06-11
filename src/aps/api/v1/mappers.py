@@ -461,6 +461,43 @@ def explain(state) -> dict:
 
 
 # --------------------------------------------------------------------------- #
+# Multi-provider failover — the REAL chain + circuit-breaker + registry health.
+# (root /providers only shows nim/gemini; this exposes the full multipleAPIplan layer)
+# --------------------------------------------------------------------------- #
+def system_providers() -> dict:
+    from aps.config.providers import (
+        REGISTRY, DEFAULT_CHAIN, resolved_provider_chain, provider_available,
+    )
+    from aps.config.quota import BREAKER
+    chain_names = resolved_provider_chain() or list(DEFAULT_CHAIN)   # show DEFAULT if none configured
+
+    def row(name: str, *, primary: bool = False) -> dict:
+        spec = REGISTRY.get(name)
+        return {
+            "name": name,
+            "label": name.upper() if spec and spec.kind == "openai" else (name.capitalize()),
+            "kind": spec.kind if spec else "openai",
+            "model": spec.default_model if spec else "",
+            "available": provider_available(name),
+            "breakerOpen": BREAKER.is_open(name),
+            "rpm": spec.rpm if spec else 0,
+            "tools": spec.tools if spec else "false",
+            "keyless": bool(spec.keyless) if spec else False,
+            "signup": spec.signup if spec else "",
+            "primary": primary,
+        }
+
+    chain = [row(n, primary=(i == 0)) for i, n in enumerate(chain_names)]
+    extras = [row(n) for n in REGISTRY if n not in chain_names]
+    return {
+        "resolved": chain_names[0] if chain_names else None,
+        "configured": bool(resolved_provider_chain()),    # False → showing DEFAULT_CHAIN preview
+        "chain": chain,                                    # the ordered failover path
+        "registry": chain + extras,                        # full catalog with live availability
+    }
+
+
+# --------------------------------------------------------------------------- #
 # Architecture Mermaid (TRD only) — the system flowchart + ER diagram.
 # --------------------------------------------------------------------------- #
 def artifact_mermaid(state, artifact_id: str) -> dict | None:
