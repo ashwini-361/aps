@@ -720,3 +720,29 @@ Driving the live smoke scripts against real keys (groq + cerebras + gemini + nvi
 
 Live result after the fix: **3/4 providers tool-call end-to-end** (nim, groq, cerebras); gemini is
 account-quota-limited but the chain fails over past it. Offline suite stays **434 pass / 1 skip**, ruff clean.
+
+## D40 — Live-data pain hardening: real GitHub/HN/web snippets are far noisier than test fixtures
+
+The full live vertical (123 real evidence items) exposed the biggest quality gap: on **real**
+forum/repo/web text the pain extractor produced **5/5 garbage pains**, which cascaded into junk
+feature titles, persona goals, and even TRD entities (`Couple`, `Friend`). The offline tests used
+clean synthetic complaints; real evidence is messier. Each garbage pain traced to a fixable cause:
+
+| Garbage pain | Real source | Root cause → fix |
+|---|---|---|
+| "Couple friends … we hated the" | Show-HN **founder pitch** | pitch/"we built"/"is an open"/"designed to" → reject as DESCRIPTION |
+| "4★ The Fair Hiring … is an" | GitHub **repo blurb** | leading `4★` star-count prefix → strip; pitch markers → reject |
+| "Looking for Employers …" | job-fair post (`1 points, 0 comments`) | "looking for **<people-role>**" + listing-**metadata** → reject |
+| "It does not exist into the repo" | GitHub missing-file issue | VCS terms (repo/readme/.txt) + missing/not-found → reject |
+| "Sourcing is slower …, **and**" | review article | over-truncation → keep the full clause + trim trailing function words |
+
+Also fixed the **sentence splitter** (`[.!?]+` → split only on punctuation *followed by whitespace*)
+so `resume.txt` / `v2.0` / `U.S.` no longer fragment into junk candidates, and added comparative
+complaint cues (`slower/harder/worse/fiercer`) so `pain_to_feature_title` cuts "Sourcing is slower"
+→ "Sourcing" cleanly. Verified by re-running the extractor on the saved 123-evidence set: garbage
+gone, the one genuine market pain survives intact, clean synthetic pains unaffected. **+5
+regression tests** (the exact real snippets). Full suite **439 pass / 1 skip**, ruff clean.
+
+> Note: pain *richness* on this run was thin (1 clean pain) mainly because **Reddit — the primary
+> user-complaint source — was 403-blocked** (no OAuth keys); the remaining sources are pitch/listing
+> heavy. The lever for more pains is adding `REDDIT_CLIENT_ID/SECRET`, which the tool already supports.
