@@ -689,3 +689,19 @@ training no longer trigger ML; real cues (AI scoring, search, realtime, email no
 do. Also added a few honest cues (llm, recommend, classif, real-time, collab).
 
 **+6 tests**. Full suite **411 pass / 1 skip**, ruff clean.
+
+## D38 — Persona goals name the capability, not a quoted raw pain
+
+Probed the presentation layer (investor memo, pitch outline) and the product layer (personas,
+MVP scope). The **memo and pitch are correctly data-driven** — they incorporate real
+market_size / competitors / mvp_scope / infra_cost when present and degrade to honest generic
+phrasing only when those are empty (verified, no change). **MVP scope** handles empty/Could-only
+feature sets cleanly (no change).
+
+The one leak: **persona `goals` pasted the raw pain** — `goals=["Resolve: It is unusable",
+"Resolve: no way to bulk delete"]`. The docstring says goals are "the inverse of the pains" (the
+capability the user wants), so now `goals` are derived via `pain_to_feature_title`
+("Reliability & stability", "Bulk delete", "Candidate ranking") and deduped, while `frustrations`
+keep the raw pains (they ARE the frustrations). Completes the raw-pain-leak sweep across the
+artifacts (features → D35, user stories → D37, personas → here). **+1 test**. Full suite **412
+pass / 1 skip**, ruff clean.

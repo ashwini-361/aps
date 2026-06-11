@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult, PainPoint, Persona
+from aps.tools.analysis._text import pain_to_feature_title
 
 _ROLES = ["Primary user", "Team lead / buyer", "Power user"]
 
@@ -37,10 +38,18 @@ class GeneratePersonas(BaseTool):
         personas: list[Persona] = []
         for i in range(n):
             chunk = frustrations[i::n] or ["unmet need in this space"]
+            # GOALS are the positive inverse of the pains → the capability the user wants,
+            # not a "Resolve: <raw complaint>" paste ("Resolve: It is unusable"). FRUSTRATIONS
+            # stay the raw pains (they ARE the frustrations). Dedupe goals within the persona.
+            goals: list[str] = []
+            for c in chunk[:3]:
+                cap = pain_to_feature_title(c) if c.strip() else c
+                if cap and cap not in goals:
+                    goals.append(cap)
             personas.append(Persona(
                 name=f"{_ROLES[i % len(_ROLES)]}",
                 role=_ROLES[i % len(_ROLES)],
-                goals=[f"Resolve: {c}" for c in chunk[:3]],
+                goals=goals or ["Accomplish the core task"],
                 frustrations=chunk[:4],
             ))
         return ToolResult(ok=True, payload=personas)

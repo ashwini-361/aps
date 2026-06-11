@@ -31,6 +31,20 @@ def test_personas_from_pains():
     assert out.payload[0].frustrations
 
 
+def test_persona_goals_are_clean_capabilities_not_raw_pain():
+    # goals = the positive inverse (a capability), NOT a "Resolve: <raw complaint>" paste
+    pains = [PainPoint(text="It is unusable", severity=Severity.HIGH),
+             PainPoint(text="no way to bulk delete", severity=Severity.MED)]
+    personas = generate_personas.TOOL.run(idea="x", pain_points=pains).payload
+    all_goals = [g for p in personas for g in p.goals]
+    assert all_goals
+    assert not any(g.startswith("Resolve:") for g in all_goals)
+    assert not any("it is unusable" in g.lower() or "no way to" in g.lower() for g in all_goals)
+    # frustrations still carry the raw pains (they ARE the frustrations)
+    all_frust = [f for p in personas for f in p.frustrations]
+    assert any("unusable" in f.lower() for f in all_frust)
+
+
 def test_prioritize_maps_severity_to_moscow():
     out = prioritize_features.TOOL.run(pain_points=PAINS, competitors=[])
     pri = {f.priority for f in out.payload}
