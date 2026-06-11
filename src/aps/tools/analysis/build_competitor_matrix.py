@@ -8,6 +8,7 @@ competitors. Deterministic, no LLM, no network.
 """
 from __future__ import annotations
 
+import html
 import re
 
 from pydantic import BaseModel, Field
@@ -15,11 +16,7 @@ from pydantic import BaseModel, Field
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult, Evidence, Competitor
 from aps.tools.analysis._text import as_evidence_list, evidence_text, clean_label
-
-# Evidence sources that are never a product/company. Job postings (source="jobs") were the
-# worst offender: a Remotive listing became a "competitor" whose posting text ("Copywriter @
-# Coalition Technologies …") was mined as capabilities and promoted into PRD features.
-_NON_PRODUCT_SOURCES = {"jobs", "job", "arxiv", "wikipedia", "stackexchange", "stackoverflow"}
+from aps.tools.analysis._sources import extractable
 
 # domains that are research sources, never "competitors"
 _RESEARCH_HOSTS = (
@@ -28,15 +25,6 @@ _RESEARCH_HOSTS = (
     "stackoverflow.com", "google.com", "example.com", "producthunt.com",
 )
 
-# A page that is really a market-research/SEO report or a press release — it discusses the
-# market, it is not a product in it. Detected from the text so we catch the long tail of
-# report domains we can't enumerate (wiseguyreports, dataintelo, marketsandmarkets, …).
-_MARKET_REPORT = re.compile(
-    r"market size|market share|\bcagr\b|forecast (?:to|period|20)|market research report|"
-    r"market is (?:expected|projected|anticipated)|billion by 20|million by 20|"
-    r"during the forecast period|market report|industry report|press release",
-    re.I,
-)
 # Registrable names that are integrations / dev-or-source platforms / generic category or
 # page words — never a competitor (this is what let Github, Zapier, Productivity slip in).
 _DENY_NAMES = {
@@ -109,7 +97,7 @@ def _structured_name(e: Evidence) -> str | None:
     ProductHunt posts (title == product name) and 'Show HN: <name>' HN posts. Returns None
     for everything else — this is title-only, deliberately NOT free-text extraction, so it
     surfaces real competitors (ProductHunt/Show-HN products) without false positives."""
-    title = (getattr(e, "title", "") or "").strip()
+    title = html.unescape(getattr(e, "title", "") or "").strip()
     src = (getattr(e, "source", "") or "").lower()
     if not title or title.lower().startswith("[fixture]"):
         return None
@@ -150,16 +138,13 @@ class BuildCompetitorMatrix(BaseTool):
     args_schema = Args
 
     def _run(self, args: Args) -> ToolResult:
-        ev = as_evidence_list(args.evidence)
+        # STRUCTURAL GATE: bar job postings, market-research/SEO reports, news and fixtures
+        # before any extraction (same idea as the [fixture] drop). This is the root-cause fix
+        # for Remotive job listings being mined into "capabilities" → PRD features → pitch →
+        # backlog. Only product/discussion/reference evidence reaches the matrix.
+        ev = extractable(as_evidence_list(args.evidence))
         groups: dict[str, list[Evidence]] = {}
         for e in ev:
-            # Never a competing product: job postings + research/reference sources (by source),
-            # and market-research/SEO/PR pages (by content). This is the root-cause fix for
-            # Remotive job listings being mined into "capabilities" → PRD features.
-            if (getattr(e, "source", "") or "").lower() in _NON_PRODUCT_SOURCES:
-                continue
-            if _MARKET_REPORT.search(evidence_text(e) or ""):
-                continue
             # High-precision: a ProductHunt / Show-HN title IS a real product name — surface it
             # even though its host is a research source (which the domain rule would skip).
             name = _structured_name(e) or _competitor_name(e.url)
@@ -175,7 +160,7 @@ class BuildCompetitorMatrix(BaseTool):
             pricing: str | None = None
             url = items[0].url if items else None
             for e in items:
-                text = evidence_text(e)
+                text = html.unescape(evidence_text(e))   # decode &#x27;/&amp; before mining claims
                 if pricing is None:
                     pm = _PRICE.search(text)
                     if pm:

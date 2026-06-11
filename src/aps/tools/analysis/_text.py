@@ -80,6 +80,48 @@ _BOILERPLATE = re.compile(
 _CLAUSE = re.compile(r"(?<=[.!?])\s|[\n;…—–]| - ")  # sentence / newline / ellipsis / dash
 
 
+# --------------------------------------------------------------------------- #
+# pain_to_feature_title — transform a complaint sentence into a feature noun phrase
+# --------------------------------------------------------------------------- #
+_ARTICLE_LEAD = re.compile(r"^(the\s+|a\s+(?=[a-zA-Z]{2,})|an\s+)", re.I)
+
+# Where a pain sentence stops describing the domain and starts voicing the complaint.
+# Everything from this match onward is dropped; what remains is the subject noun phrase.
+_COMPLAINT_CUT = re.compile(
+    r"\b("
+    r"is\s+(broken|slow|missing|confusing|painful|hard|difficult|terrible|awful"
+    r"|unusable|frustrating|annoying|unreliable|buggy|limited)"
+    r"|are\s+(broken|slow|missing|confusing|painful|terrible|unusable|frustrating)"
+    r"|doesn'?t\s+work|don'?t\s+work|won'?t\s+\w+"
+    r"|can'?t\s+\w+|cannot\s+\w+"
+    r"|(fails?|failing|failed)(\s+to)?"
+    r"|keeps?\s+(dropping|crashing|failing|losing|breaking)"
+    r"|(drops?|crashes?|breaks?)\s"
+    r"|and\s+(we|i|you)\s+(waste|can'?t|lose|spend)"
+    r")\b",
+    re.I,
+)
+
+
+def pain_to_feature_title(text: str, max_words: int = 4) -> str:
+    """Turn a pain-point sentence into a short product-feature noun phrase (no LLM).
+
+    'The resume parser is broken and keeps dropping' → 'Resume Parser'
+    'Integration with ATS platforms doesn't work'   → 'Integration with ATS'
+    'Candidate ranking is slow and confusing'        → 'Candidate Ranking'
+    """
+    s = clean_label(text)                          # strip boilerplate/markdown first
+    m = _COMPLAINT_CUT.search(s)
+    if m:
+        s = s[: m.start()].strip(" -–—:.,")       # drop from complaint signal onward
+    s = _ARTICLE_LEAD.sub("", s).strip()           # strip leading "the / a / an"
+    words = s.split()[:max_words]
+    if not words:
+        return clean_label(text, max_words=max_words)
+    result = " ".join(words).strip(" -–—:.,")
+    return (result[0].upper() + result[1:]) if result else clean_label(text, max_words=max_words)
+
+
 def clean_label(text: str, max_words: int = 8, max_chars: int = 64) -> str:
     """Turn raw issue/snippet text into a short, clean label.
 

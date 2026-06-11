@@ -20,6 +20,8 @@ from aps.tools.analysis._inflect import singularize
 # first remaining noun-like token; if none survives we return None and the caller pads with a
 # generic entity rather than minting a verb/adjective entity (e.g. `Rejects`, `Great`).
 _STOP_ENTITY = {
+    # tech-category words that tokenize from ideas like "AI SaaS for X" — never domain entities
+    "saas", "paas", "iaas", "startup", "venture", "mvp", "platform",
     # filler / framing
     "solve", "feature", "request", "core", "table", "stakes", "with", "that", "from",
     "this", "your", "their", "into", "more", "than", "when", "what", "which", "where",

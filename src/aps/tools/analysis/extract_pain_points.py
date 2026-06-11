@@ -8,6 +8,7 @@ reproduce") so they can't become the PRD's headline feature. No LLM, no network.
 """
 from __future__ import annotations
 
+import html
 import re
 
 from pydantic import BaseModel, Field
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult, Evidence, PainPoint, Severity
 from aps.tools.analysis._text import as_evidence_list, evidence_text, clean_label
+from aps.tools.analysis._sources import extractable
 
 _HIGH = ("unusable", "broken", "crash", "terrible", "awful", "hate", "waste",
          "blocker", "useless", "nightmare", "infuriating")
@@ -110,11 +112,15 @@ class ExtractPainPoints(BaseTool):
     args_schema = Args
 
     def _run(self, args: Args) -> ToolResult:
-        ev = as_evidence_list(args.evidence)
+        # Structural gate (same as the competitor matrix): a job posting or a market-research
+        # report is never a user pain — bar those kinds before extraction.
+        ev = extractable(as_evidence_list(args.evidence))
         points: list[PainPoint] = []
         seen: set[str] = set()
         for e in ev:
-            picked = _pick_pain(evidence_text(e))   # complaint sentence, noise rejected
+            # html.unescape first: raw snippets carry entities like &#x27; / &amp; that, left
+            # encoded, leak into pains/features as junk ("I& x27" once the punctuation is stripped).
+            picked = _pick_pain(html.unescape(evidence_text(e)))   # complaint sentence, noise rejected
             if picked is None:
                 continue
             summary, sev = picked

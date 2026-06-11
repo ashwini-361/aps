@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult, PainPoint, Competitor, Feature, Severity
-from aps.tools.analysis._text import clean_label
+from aps.tools.analysis._text import clean_label, pain_to_feature_title
 
 _PRI = {Severity.HIGH: "Must", Severity.MED: "Should", Severity.LOW: "Could"}
 
@@ -49,24 +49,30 @@ class PrioritizeFeatures(BaseTool):
                 seen.add(key)
                 feats.append(feature)
 
-        # 1) one feature per pain — clean_label keeps the title a short capability phrase
-        #    instead of pasting a raw, truncated issue body ("Solve: ## Feature Request…"),
-        #    which otherwise cascades into junk TRD entities and API paths.
+        # 1) one feature per pain — pain_to_feature_title extracts the subject noun phrase
+        #    ("The resume parser is broken" → "Resume Parser") instead of pasting a
+        #    truncated complaint sentence, which cascades into junk TRD entities/API paths.
         for p in args.pain_points:
-            add(Feature(title=clean_label(p.text),
+            add(Feature(title=pain_to_feature_title(p.text),
                         description=f"Addresses the user pain: '{p.text}'.",
                         priority=_PRI.get(p.severity, "Should")))
 
-        # 2) table-stakes: capabilities offered by 2+ competitors
+        # 2) table-stakes: capabilities offered by 2+ competitors.
+        #    Keep a display label (clean, title-cased) separate from the dedup key (lowercase).
         common: Counter = Counter()
+        _display: dict[str, str] = {}          # dedup_key → display label
         for c in args.competitors:
             for f in c.features:
-                label = f.strip().lower()[:50]
-                if label:
-                    common[label] += 1
-        for label, n in common.most_common():
+                key = f.strip().lower()[:50]
+                if key:
+                    common[key] += 1
+                    if key not in _display:
+                        _display[key] = clean_label(f.strip(), max_words=5) or f.strip()[:50]
+
+        for key, n in common.most_common():
             if n >= 2:
-                add(Feature(title=f"Table stakes: {label}",
+                display = _display.get(key, key).strip()
+                add(Feature(title=f"Table stakes: {display}",
                             description=f"Offered by {n} competitors; expected baseline.",
                             priority="Should"))
 
@@ -74,10 +80,11 @@ class PrioritizeFeatures(BaseTool):
         #    candidate differentiators — real signal, never invented. If none exist, the PRD
         #    stays honestly short (the eval records the thinness rather than masking it).
         if len(feats) < args.min_features:
-            for label, n in common.most_common():
+            for key, n in common.most_common():
                 if len(feats) >= args.min_features:
                     break
-                add(Feature(title=f"Differentiator: {label}",
+                display = _display.get(key, key).strip()
+                add(Feature(title=f"Differentiator: {display}",
                             description=f"Capability seen in the competitive set ({n}×); "
                                         f"candidate parity/differentiator feature.",
                             priority="Could"))
