@@ -35,9 +35,10 @@ class ProviderSpec:
 # ── registry (researched June 2026; see multipleAPIplan.md §3) ────────────────────────────
 REGISTRY: dict[str, ProviderSpec] = {
     "gemini": ProviderSpec(
-        "gemini", "gemini", "gemini-2.0-flash",
+        # gemini-2.0-flash free tier is now limit:0 on new keys; 2.5-flash has the free quota.
+        "gemini", "gemini", "gemini-2.5-flash",
         env_keys=("GEMINI_API_KEY", "GOOGLE_API_KEY"),
-        compression_model="gemini-2.0-flash", rpm=15, tools="true",
+        compression_model="gemini-2.5-flash", rpm=15, tools="true",
         signup="https://aistudio.google.com/apikey"),
     "nim": ProviderSpec(
         "nim", "openai", "nvidia/nvidia-nemotron-nano-9b-v2",
@@ -48,7 +49,8 @@ REGISTRY: dict[str, ProviderSpec] = {
         env_keys=("GROQ_API_KEY",), base_url="https://api.groq.com/openai/v1",
         rpm=30, tools="true", signup="https://console.groq.com/keys"),
     "cerebras": ProviderSpec(
-        "cerebras", "openai", "llama-3.3-70b",
+        # llama-3.3-70b is no longer exposed on the Cerebras free tier (404); gpt-oss-120b is.
+        "cerebras", "openai", "gpt-oss-120b",
         env_keys=("CEREBRAS_API_KEY",), base_url="https://api.cerebras.ai/v1",
         rpm=30, tools="true", signup="https://cloud.cerebras.ai"),
     "sambanova": ProviderSpec(

@@ -705,3 +705,18 @@ capability the user wants), so now `goals` are derived via `pain_to_feature_titl
 keep the raw pains (they ARE the frustrations). Completes the raw-pain-leak sweep across the
 artifacts (features → D35, user stories → D37, personas → here). **+1 test**. Full suite **412
 pass / 1 skip**, ruff clean.
+
+## D39 — Live-testing fix: default provider models that actually work on current free tiers
+
+Driving the live smoke scripts against real keys (groq + cerebras + gemini + nvidia) surfaced two
+**default model IDs that 429/404 on fresh free-tier keys** — they would silently fail for any judge:
+- **gemini**: `gemini-2.0-flash` now returns `429 RESOURCE_EXHAUSTED, limit: 0` on new free keys.
+  `gemini-2.5-flash` still has free quota (verified live) → made it the default in `providers.py`,
+  `settings.py`, and the UI catalog (`model_catalog.py`). (Even 2.5-flash's free quota is small — it
+  exhausts under a full research turn; the failover chain is what makes this a non-issue in real runs.)
+- **cerebras**: `llama-3.3-70b` returns `404 — model does not exist` (delisted from the free tier).
+  `gpt-oss-120b` is the accessible one → new default. **Verified live: cerebras now runs a full
+  research turn (24 evidence / 12 tool calls).**
+
+Live result after the fix: **3/4 providers tool-call end-to-end** (nim, groq, cerebras); gemini is
+account-quota-limited but the chain fails over past it. Offline suite stays **434 pass / 1 skip**, ruff clean.
