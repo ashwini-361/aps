@@ -319,3 +319,11 @@ Probing exposed adjectives/adverbs/gerunds as DB entities ("personal finance" �
   "ml" on ht**ml** → spurious "ML serving". Switched to leading word-boundary match (`\b<cue>`);
   prefix/stem matching preserved (stream→streaming, notif→notification).
 - **Verified:** +6 tests, full suite **411 pass / 1 skip**, ruff clean.
+
+### Round 15 (persona goals + presentation-layer audit — decision [`D38`](decision.md))
+- [x] **Persona goals** pasted raw pain ("Resolve: It is unusable"). Now the positive inverse
+  capability via `pain_to_feature_title` ("Reliability & stability"); frustrations keep raw pains.
+  Completes the raw-pain-leak sweep (features→D35, user stories→D37, personas→here).
+- Investor memo + pitch outline verified **data-driven** (use real market/competitors/scope/cost,
+  degrade to generic only when empty) — no change. MVP scope handles empty/Could-only — no change.
+- **Verified:** +1 test, full suite **412 pass / 1 skip**, ruff clean.
