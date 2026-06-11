@@ -300,3 +300,14 @@ Probed `pain_to_feature_title` (pain → PRD feature title → TRD entities/API 
 - [x] Strip trailing prepositions ("Export my data ~~to~~"), route ALL-CAPS shouts to the theme,
   never emit empty/pronoun (worst case "Core capability"). Clean noun phrases untouched.
 - **Verified:** +5 tests, full suite **401 pass / 1 skip**, ruff clean.
+
+### Round 13 (data-model entity hardening — decision [`D36`](decision.md))
+`design_data_model` mints entities from idea/features → these become OpenAPI schemas + API paths.
+Probing exposed adjectives/adverbs/gerunds as DB entities ("personal finance" → `Personal`,
+"realtime multiplayer chess" → `Realtime`/`Multiplayer`, "managing posts" → `Managing`):
+- [x] Extended `_STOP_ENTITY` with ~70 adjectives + pure-verb gerunds.
+- [x] Added `_is_modifier` morphological guard: `-ly` adverbs + `-ized/-izing` participles dropped,
+  with a small `-ly` noun allowlist (family, supply, …) so real nouns survive.
+- [x] Nominal `-ing` entities preserved (Planning/Screening/Ranking/Voting); head nouns win
+  (Finance, Tracker, Couple, Chess, Media, Post). Demo TRD: `User, Finance, Tracker, Couple`.
+- **Verified:** +4 tests, full suite **405 pass / 1 skip**, ruff clean.
