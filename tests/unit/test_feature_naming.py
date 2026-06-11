@@ -45,6 +45,41 @@ def test_fallback_when_only_complaint():
     assert isinstance(result, str) and len(result) > 0
 
 
+# ── adversarial hardening: pronoun-subject complaints must NOT become a feature titled "It"/"I",
+#    demand pains name the WANTED capability, and shouts/fragments get a clean theme. ──────────
+def test_pronoun_subject_never_becomes_the_title():
+    for raw in ["It is unusable", "I can't find a good app", "it is unusable and i hate it",
+                "Is broken", "this is slow"]:
+        title = pain_to_feature_title(raw)
+        toks = title.lower().split()
+        # never a bare pronoun / stopword, and never starts with a complaint/aux verb
+        assert title.lower() not in {"it", "i", "this", "that", "is", "are"}
+        assert toks and toks[0] not in {"it", "i", "is", "are", "cant", "cannot", "doesnt"}
+        assert len(title) >= 3
+
+
+def test_demand_pain_extracts_the_wanted_capability():
+    assert "bulk delete" in pain_to_feature_title("no way to bulk delete").lower()
+    assert "habit tracker" in pain_to_feature_title("looking for a privacy-first habit tracker").lower()
+
+
+def test_subjectless_complaint_maps_to_a_theme():
+    assert pain_to_feature_title("It is unusable") == "Reliability & stability"
+    assert pain_to_feature_title("THIS APP IS USELESS") == "Reliability & stability"
+
+
+def test_no_dangling_trailing_preposition():
+    title = pain_to_feature_title("can't export my data to csv")
+    assert not title.lower().rstrip().endswith((" to", " with", " for", " of", " and", " my"))
+
+
+def test_clean_noun_phrases_are_preserved():
+    # the good path must be untouched by the new guards
+    assert pain_to_feature_title("The resume parser is broken").lower() == "resume parser"
+    assert pain_to_feature_title("Candidate ranking is slow").lower() == "candidate ranking"
+    assert "integration with ats" in pain_to_feature_title("Integration with ATS doesn't work").lower()
+
+
 def test_table_stakes_are_title_cased():
     pains = [PainPoint(text="slow export", severity=Severity.HIGH)]
     comps = [

@@ -289,3 +289,14 @@ Stress-tested the three quality-critical heuristics; found + fixed 4 real defect
   segments. Short real complaints + demand signals preserved.
 - [x] **Competitor: IP host → competitor "1"** (`192.168.1.1`). Reject IP/localhost/numeric labels.
 - **Verified:** +14 adversarial tests, full suite **396 pass / 1 skip**, ruff clean.
+
+### Round 12 (feature-title hardening — decision [`D35`](decision.md))
+Probed `pain_to_feature_title` (pain → PRD feature title → TRD entities/API paths); fixed degenerate output:
+- [x] Pronoun-subject complaints → feature titled **"It"/"I"** (e.g. "It is unusable" → "It"). Now
+  strip pronoun leads; map subject-less complaints to a capability **theme** (broken→"Reliability &
+  stability", slow→"Performance & speed", etc.).
+- [x] **Demand pains name the wanted capability**: "no way to bulk delete" → "Bulk delete";
+  "looking for a privacy-first habit tracker" → "Privacy-first habit tracker".
+- [x] Strip trailing prepositions ("Export my data ~~to~~"), route ALL-CAPS shouts to the theme,
+  never emit empty/pronoun (worst case "Core capability"). Clean noun phrases untouched.
+- **Verified:** +5 tests, full suite **401 pass / 1 skip**, ruff clean.
