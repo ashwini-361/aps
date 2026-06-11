@@ -563,3 +563,28 @@ meant judges would never see them. Each follows the established non-invasive hyd
 
 **Tests:** 5 new `/v1` integration tests (explain shape + confidence, launch preview, launch-404
 without PRD, TRD mermaid content) — full suite 381 pass / 1 skip, ruff clean, `npm run build` ok.
+
+## D33 — Surface the multi-provider failover chain on the System page (was hardcoded mock)
+
+**Context:** the System page's *Model Orchestration* "fallback chain" and *Security & Governance*
+"Provider Access" panels were hardcoded to fictional providers (Claude Sonnet → GPT-4o → Gemini
+1.5 Pro, "Anthropic/OpenAI/Google API"). Meanwhile the real `multipleAPIplan` layer
+(`aps.config.providers` REGISTRY + `resolved_provider_chain()` + circuit `BREAKER`) was never
+exposed on `/v1` — the root API's `/providers` only covers nim/gemini, not the full chain.
+
+**Wired (backend `/v1` + frontend):**
+- **`GET /v1/system/providers`** → `mappers.system_providers`: the **real resolved failover
+  chain** (ordered), each provider's live **key availability** and **circuit-breaker open/closed**
+  state, plus the full registry with `rpm`/`tools`/`signup`. Falls back to showing `DEFAULT_CHAIN`
+  (flagged `configured:false`) when no chain is configured, so the panel is never empty.
+- **System page** — the "fallback chain" now renders the **real primary + real fallbacks** from
+  the resolved chain (live availability dots; a ⚡ when a breaker is open), and "Provider Access"
+  lists the **real registry providers** with active/standby/open status. `api.systemProviders()`
+  added to the client; both panels keep their seed until live data lands (`usePolled`).
+
+**Why:** multi-provider failover is one of the project's biggest backend investments; showing
+fake Claude/GPT-4o providers actively misrepresented it. Now the page reflects exactly which
+providers are configured, available, and tripped — real operational truth, demo-credible.
+
+**Tests:** +1 `/v1` test (chain is ordered, registry contains the real gemini/nim/groq, every
+row has bool availability + breaker state). Full suite 382 pass / 1 skip, ruff clean, build ok.

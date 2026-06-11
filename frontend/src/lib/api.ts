@@ -110,6 +110,7 @@ export const api = {
   systemHealth: () => authedGet<any>('/v1/system/health'),
   systemAgents: () => authedGet<any[]>('/v1/system/agents'),
   systemModels: () => authedGet<any[]>('/v1/system/models'),
+  systemProviders: () => authedGet<any>('/v1/system/providers'),
   systemTools: () => authedGet<any[]>('/v1/system/tools'),
   systemMemory: () => authedGet<any[]>('/v1/system/memory'),
   systemKnowledgeGraph: () => authedGet<any[]>('/v1/system/knowledge-graph'),

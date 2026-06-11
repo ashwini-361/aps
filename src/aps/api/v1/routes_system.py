@@ -87,6 +87,12 @@ def system_models(user=Depends(current_user)):
     return ok(mappers.model_cards())   # REAL: provider/model names + live key availability
 
 
+@router.get("/system/providers")
+def system_providers(user=Depends(current_user)):
+    # REAL: the multi-provider failover chain + circuit-breaker state + registry availability
+    return ok(mappers.system_providers())
+
+
 @router.get("/system/tools")
 def system_tools(user=Depends(current_user)):
     return ok(mockdata.system_tools(engine.tool_names_by_namespace()))
