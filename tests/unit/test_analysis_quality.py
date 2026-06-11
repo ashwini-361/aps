@@ -101,6 +101,17 @@ def test_demand_evidence_yields_a_pain():
     assert len(pains) >= 1                    # unmet-need is a pain (was 0 before the demand tier)
 
 
+def test_html_entities_are_decoded_in_pains():
+    """A snippet with HTML entities ('I&#x27;m looking … couldn&#x27;t find') must decode to
+    real text, not leak as junk like 'I& x27' after punctuation stripping."""
+    ev = [Evidence(source="reddit", url="https://r/1", title="ask",
+                   snippet="I&#x27;m looking for a privacy-first habit tracker but couldn&#x27;t find one.")]
+    pains = pp.TOOL.run(evidence=[e.model_dump() for e in ev]).payload
+    assert pains, "demand pain should still be extracted"
+    joined = " ".join(p.text for p in pains).lower()
+    assert "x27" not in joined and "&#" not in joined and "&amp;" not in joined
+
+
 def test_nav_and_template_chrome_still_rejected():
     ev = [
         Evidence(source="web", url="https://x/1", title="nav", snippet="Log in Get Started Book a Demo"),

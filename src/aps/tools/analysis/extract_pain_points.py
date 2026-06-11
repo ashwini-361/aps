@@ -8,6 +8,7 @@ reproduce") so they can't become the PRD's headline feature. No LLM, no network.
 """
 from __future__ import annotations
 
+import html
 import re
 
 from pydantic import BaseModel, Field
@@ -117,7 +118,9 @@ class ExtractPainPoints(BaseTool):
         points: list[PainPoint] = []
         seen: set[str] = set()
         for e in ev:
-            picked = _pick_pain(evidence_text(e))   # complaint sentence, noise rejected
+            # html.unescape first: raw snippets carry entities like &#x27; / &amp; that, left
+            # encoded, leak into pains/features as junk ("I& x27" once the punctuation is stripped).
+            picked = _pick_pain(html.unescape(evidence_text(e)))   # complaint sentence, noise rejected
             if picked is None:
                 continue
             summary, sev = picked

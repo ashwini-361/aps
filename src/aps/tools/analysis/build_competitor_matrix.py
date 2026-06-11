@@ -8,6 +8,7 @@ competitors. Deterministic, no LLM, no network.
 """
 from __future__ import annotations
 
+import html
 import re
 
 from pydantic import BaseModel, Field
@@ -96,7 +97,7 @@ def _structured_name(e: Evidence) -> str | None:
     ProductHunt posts (title == product name) and 'Show HN: <name>' HN posts. Returns None
     for everything else — this is title-only, deliberately NOT free-text extraction, so it
     surfaces real competitors (ProductHunt/Show-HN products) without false positives."""
-    title = (getattr(e, "title", "") or "").strip()
+    title = html.unescape(getattr(e, "title", "") or "").strip()
     src = (getattr(e, "source", "") or "").lower()
     if not title or title.lower().startswith("[fixture]"):
         return None
@@ -159,7 +160,7 @@ class BuildCompetitorMatrix(BaseTool):
             pricing: str | None = None
             url = items[0].url if items else None
             for e in items:
-                text = evidence_text(e)
+                text = html.unescape(evidence_text(e))   # decode &#x27;/&amp; before mining claims
                 if pricing is None:
                     pm = _PRICE.search(text)
                     if pm:
