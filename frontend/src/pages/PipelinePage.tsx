@@ -8,15 +8,34 @@ export default function PipelinePage() {
   const navigate = useNavigate();
   const [prompt, setPrompt] = useState('');
   const [starting, setStarting] = useState(false);
+  const [catalog, setCatalog] = useState<any | null>(null);
+  const [provider, setProvider] = useState('');
+  const [model, setModel] = useState('');
 
-  // Wire the command center to the real backend: start an orchestrator run, remember its id,
-  // and jump to the dashboard. Falls through silently if the backend isn't reachable.
+  // Load the REAL model catalog (providers → models) for the selector; default is pre-selected.
+  useEffect(() => {
+    let alive = true;
+    api.models().then((c) => {
+      if (!alive || !c) return;
+      setCatalog(c);
+      if (c.default) { setProvider(c.default.provider); setModel(c.default.model); }
+    }).catch(() => { /* selector hides if backend is down */ });
+    return () => { alive = false; };
+  }, []);
+
+  const modelOptions: { value: string; label: string }[] = (catalog?.providers ?? []).flatMap(
+    (p: any) => (p.models ?? []).map((m: any) => ({ value: `${p.id}|${m.id}`, label: `${p.label} · ${m.label}` })),
+  );
+
+  // Wire the command center to the real backend: start an orchestrator run with the selected
+  // model/provider, remember its id, and jump to the dashboard. Silent if the backend is down.
   const handleStart = async () => {
     const idea = prompt.trim();
     if (!idea || starting) return;
     setStarting(true);
     try {
-      const { runId } = await api.startRun(idea);
+      const opts = provider && model ? { provider, model } : undefined;
+      const { runId } = await api.startRun(idea, opts);
       setActiveRun(runId);
       navigate('/dashboard');
     } catch {
@@ -264,6 +283,26 @@ export default function PipelinePage() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Model selector — real catalog (providers → models), wired to start config */}
+                  {modelOptions.length > 0 && (
+                    <div className="mt-8">
+                      <span className="text-[11px] font-mono-label text-on-surface-variant uppercase tracking-[0.2em] mb-3 block">Model</span>
+                      <div className="relative">
+                        <span className="material-symbols-outlined text-primary/50 text-[18px] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">memory</span>
+                        <select
+                          value={provider && model ? `${provider}|${model}` : ''}
+                          onChange={(e) => { const [pid, mid] = e.target.value.split('|'); setProvider(pid); setModel(mid); }}
+                          className="w-full bg-[#05070A]/80 border border-white/10 rounded-xl py-3 pl-10 pr-10 text-on-surface text-[14px] font-body-lg focus:outline-none focus:border-primary/50 appearance-none cursor-pointer hover:border-white/20 transition-colors"
+                        >
+                          {modelOptions.map((o) => (
+                            <option key={o.value} value={o.value} className="bg-[#0B0D12] text-on-surface">{o.label}</option>
+                          ))}
+                        </select>
+                        <span className="material-symbols-outlined text-on-surface-variant/50 text-[18px] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">expand_more</span>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Deliverables */}
                   <div className="mt-12">
