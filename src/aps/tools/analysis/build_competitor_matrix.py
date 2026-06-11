@@ -14,13 +14,28 @@ from pydantic import BaseModel, Field
 
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult, Evidence, Competitor
-from aps.tools.analysis._text import as_evidence_list, evidence_text
+from aps.tools.analysis._text import as_evidence_list, evidence_text, clean_label
+
+# Evidence sources that are never a product/company. Job postings (source="jobs") were the
+# worst offender: a Remotive listing became a "competitor" whose posting text ("Copywriter @
+# Coalition Technologies …") was mined as capabilities and promoted into PRD features.
+_NON_PRODUCT_SOURCES = {"jobs", "job", "arxiv", "wikipedia", "stackexchange", "stackoverflow"}
 
 # domains that are research sources, never "competitors"
 _RESEARCH_HOSTS = (
     "github.com", "reddit.com", "news.ycombinator.com", "ycombinator.com",
     "wikipedia.org", "arxiv.org", "pypi.org", "npmjs.com", "stackexchange.com",
     "stackoverflow.com", "google.com", "example.com", "producthunt.com",
+)
+
+# A page that is really a market-research/SEO report or a press release — it discusses the
+# market, it is not a product in it. Detected from the text so we catch the long tail of
+# report domains we can't enumerate (wiseguyreports, dataintelo, marketsandmarkets, …).
+_MARKET_REPORT = re.compile(
+    r"market size|market share|\bcagr\b|forecast (?:to|period|20)|market research report|"
+    r"market is (?:expected|projected|anticipated)|billion by 20|million by 20|"
+    r"during the forecast period|market report|industry report|press release",
+    re.I,
 )
 # Registrable names that are integrations / dev-or-source platforms / generic category or
 # page words — never a competitor (this is what let Github, Zapier, Productivity slip in).
@@ -44,8 +59,23 @@ _DENY_NAMES = {
     # news / generic category-page words
     "techcrunch", "forbes", "wired", "venturebeat", "review", "reviews", "compare",
     "comparison", "best", "top", "alternatives", "list", "category", "directory",
-    "marketplace", "news",
+    "marketplace", "news", "yahoo", "bloomberg", "reuters", "cnbc", "businessinsider",
+    "washingtonpost", "nytimes", "theguardian", "globenewswire", "prnewswire", "businesswire",
+    # job boards — postings are not products (source="jobs" is filtered too, but the job's
+    # own URL can be any host, so deny the boards by name as a second guard)
+    "remotive", "weworkremotely", "indeed", "glassdoor", "ziprecruiter", "lever",
+    "greenhouse", "wellfound", "angellist", "monster", "dice", "linkedinjobs", "jobs",
+    # market-research / SEO-report publishers — they SELL reports about the market
+    "wiseguyreports", "dataintelo", "marketsandmarkets", "grandviewresearch",
+    "mordorintelligence", "statista", "alliedmarketresearch", "fortunebusinessinsights",
+    "researchandmarkets", "marketresearch", "knack", "verifiedmarketresearch",
+    "futuremarketinsights", "polarismarketresearch", "precedenceresearch",
+    "marketresearchfuture", "privacyguides", "nih", "ncbi", "pubmed", "researchgate",
 }
+# Substrings that mark a registrable name as a research/report publisher or reference site —
+# catches the long tail (marketresearchfuture, xyz-market-research) without enumerating each.
+_DENY_SUBSTR = ("marketresearch", "marketreport", "marketsand", "researchreport",
+                "intelligence", "marketinsights")
 _FEATURE_CUES = ("support", "integrat", "offer", "feature", "allow", "enable",
                  "provide", "export", "import", "sync", "automat", "dashboard",
                  "api", "real-time", "collaborat", "template", "analytics", "search")
@@ -64,9 +94,40 @@ def _competitor_name(url: str) -> str | None:
     label = host.split(":")[0].split(".")
     # registrable label: second-to-last segment for normal domains
     name = label[-2] if len(label) >= 2 else label[0]
-    if not name or name.lower() in _DENY_NAMES:
+    low = name.lower()
+    if not name or low in _DENY_NAMES or any(sub in low for sub in _DENY_SUBSTR):
         return None
     return name.replace("-", " ").title()
+
+
+_SHOW_HN = re.compile(r"^\s*show\s+hn:\s*(.+)$", re.I)
+_NAME_SEP = re.compile(r"\s*[–—\-:|(]\s*")  # split a product name from its tagline
+
+
+def _structured_name(e: Evidence) -> str | None:
+    """A clean product name from a STRUCTURED source where the title IS the product:
+    ProductHunt posts (title == product name) and 'Show HN: <name>' HN posts. Returns None
+    for everything else — this is title-only, deliberately NOT free-text extraction, so it
+    surfaces real competitors (ProductHunt/Show-HN products) without false positives."""
+    title = (getattr(e, "title", "") or "").strip()
+    src = (getattr(e, "source", "") or "").lower()
+    if not title or title.lower().startswith("[fixture]"):
+        return None
+    if src == "producthunt":
+        raw = title
+    else:
+        m = _SHOW_HN.match(title)
+        if not m:
+            return None
+        raw = m.group(1)
+    name = _NAME_SEP.split(raw, 1)[0].strip()        # drop the tagline after a dash/colon
+    name = re.sub(r"[*_`#\"']", "", name).strip()    # strip stray markdown/quotes
+    words = name.split()
+    if not (1 <= len(words) <= 4):                   # a product name is short; longer = a sentence
+        return None
+    if len(name) < 2 or name.lower() in _DENY_NAMES:
+        return None
+    return name
 
 
 class Args(BaseModel):
@@ -92,7 +153,16 @@ class BuildCompetitorMatrix(BaseTool):
         ev = as_evidence_list(args.evidence)
         groups: dict[str, list[Evidence]] = {}
         for e in ev:
-            name = _competitor_name(e.url)
+            # Never a competing product: job postings + research/reference sources (by source),
+            # and market-research/SEO/PR pages (by content). This is the root-cause fix for
+            # Remotive job listings being mined into "capabilities" → PRD features.
+            if (getattr(e, "source", "") or "").lower() in _NON_PRODUCT_SOURCES:
+                continue
+            if _MARKET_REPORT.search(evidence_text(e) or ""):
+                continue
+            # High-precision: a ProductHunt / Show-HN title IS a real product name — surface it
+            # even though its host is a research source (which the domain rule would skip).
+            name = _structured_name(e) or _competitor_name(e.url)
             if name:
                 groups.setdefault(name, []).append(e)
         for seed in args.competitors:
@@ -117,7 +187,9 @@ class BuildCompetitorMatrix(BaseTool):
                         key = low[:50]
                         if key not in seen:
                             seen.add(key)
-                            feats.append(s)
+                            # clean to a short readable phrase — these can be promoted into
+                            # the PRD as differentiator features, so they must not be raw chrome.
+                            feats.append(clean_label(s) or s)
                     if len(feats) >= args.max_features_each:
                         break
             rows.append(Competitor(name=name, url=url, features=feats, pricing=pricing,
