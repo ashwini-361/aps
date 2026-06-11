@@ -18,6 +18,8 @@ router = APIRouter()
 
 class StartReq(BaseModel):
     prompt: str
+    model: str | None = None      # optional per-run model (from the UI selector / GET /v1/models)
+    provider: str | None = None
 
 
 def _require_state(alias: str):
@@ -37,8 +39,23 @@ def _require_state(alias: str):
 def start_run(req: StartReq, user=Depends(current_user)):
     if len(req.prompt) > 500:
         raise V1Error("VALIDATION_ERROR", "Prompt must be ≤ 500 characters.", field="prompt")
-    alias = engine.start_run(req.prompt)
+    # pass the UI-selected model/provider through to the shared engine (it pins them per-run);
+    # omitted → the run uses the resolved default. The engine already supports this config.
+    config = {k: v for k, v in (("model", req.model), ("provider", req.provider)) if v}
+    alias = engine.start_run(req.prompt, config or None)
     return ok({"runId": alias, "status": "running"})
+
+
+@router.get("/models")
+def models(user=Depends(current_user)):
+    """Selector catalog (providers → models) + the current default, from config.model_catalog —
+    the same single source of truth the lean API's /models exposes."""
+    from aps.config.model_catalog import catalog
+    from aps.config.settings import resolved_provider, get_settings
+    s = get_settings()
+    prov = resolved_provider()
+    default_model = s.gemini_model if prov == "gemini" else s.nim_model
+    return ok({**catalog(), "default": {"provider": prov, "model": default_model}})
 
 
 # --------------------------------------------------------------------------- #
@@ -90,7 +107,7 @@ def run_debate_route(alias: str, user=Depends(current_user)):
 @router.get("/runs/{alias}/evidence-graph")
 def run_evidence_graph(alias: str, user=Depends(current_user)):
     st = _state_or_shell(alias)
-    return ok(mockdata.evidence_graph(mappers.source_counts(st)))
+    return ok(mappers.evidence_graph(st))   # REAL: pains + source links from run data
 
 
 @router.get("/runs/{alias}/dna")

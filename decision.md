@@ -491,6 +491,33 @@ Verified end-to-end by `test_noisy_idea_quality` (the contributor's exact noise 
 plus unit tests on the reported strings. With this + the competitor denylist (D28), the
 "complete vs credible" gap the contributor flagged is closed.
 
+## D31 — Frontend↔backend: connect the high-value mock endpoints to real data
+
+**Context:** the merged `/v1` frontend-contract layer served several endpoints from `mockdata`
+even though real run data existed. The frontend auto-hydrates from real responses (keeps mock
+until the backend returns real data), so the fix is backend-side.
+
+**Connected (mock → real):**
+- **`/v1/runs/{id}/evidence-graph`** — now built from the run: real source counts, **real pain
+  text** as node labels, and **real source→pain edges** from each `PainPoint.source_evidence`,
+  with the requirement node labeled from the real PRD feature. (Kept the fixed 5 source-node
+  ids so the layout is stable and the contract's `github` node/count test holds.)
+- **`/v1/system/models`** — now the **real model catalog** (NVIDIA NIM / Gemini models) with
+  **live key availability**, instead of hard-coded Claude/GPT-4o. (Capped to 4 cards, 1 primary
+  = the resolved default, to honor the existing contract test.)
+- **`POST /v1/runs`** — accepts `model`/`provider` and passes them to the shared engine (which
+  already pins them per-run); added **`GET /v1/models`** (selector catalog) and the matching
+  `api.startRun(prompt, opts)` / `api.models()` on the frontend client.
+
+**Left deliberately mock (no real backend source — cosmetic mission-control telemetry):**
+per-agent cpu/mem/latency, `dna`, `timeline` (a fixed planned-phase bar), and the System page's
+memory/knowledge-graph/quality/cost/observability/heatmap panels. These are stylized dashboards
+with no real data behind them; the contract fills them deterministically so the UI always
+renders. Documented rather than faked-as-real.
+
+**Why:** the genuinely-traceable, demo-defining surfaces (the Evidence Graph and the model
+panel) now reflect real run data; the rest is honest decorative telemetry.
+
 ## What did NOT change (guardrails honored)
 
 - `src/aps/state/models.py` — frozen contract, untouched through every round.

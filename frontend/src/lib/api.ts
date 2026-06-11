@@ -79,7 +79,9 @@ export const api = {
   // pipeline
   systemStatus: () => authedGet<any>('/v1/system/status'),
   agentsReady: () => authedGet<any[]>('/v1/agents'),
-  startRun: (prompt: string) => authedPost<{ runId: string; status: string }>('/v1/runs', { prompt }),
+  startRun: (prompt: string, opts?: { model?: string; provider?: string }) =>
+    authedPost<{ runId: string; status: string }>('/v1/runs', { prompt, ...(opts ?? {}) }),
+  models: () => authedGet<any>('/v1/models'),
   // dashboard
   run: (id: string) => authedGet<any>(`/v1/runs/${id}`),
   runAgents: (id: string) => authedGet<any[]>(`/v1/runs/${id}/agents`),

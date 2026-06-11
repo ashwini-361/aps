@@ -84,7 +84,7 @@ def system_agents(user=Depends(current_user)):
 
 @router.get("/system/models")
 def system_models(user=Depends(current_user)):
-    return ok(mockdata.system_models())
+    return ok(mappers.model_cards())   # REAL: provider/model names + live key availability
 
 
 @router.get("/system/tools")
