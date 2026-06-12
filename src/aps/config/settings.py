@@ -102,6 +102,13 @@ class Settings(BaseSettings):
     # APS_ENABLE_BRAND directly (default on). This is the typed surface for the same switch.
     enable_brand: bool = True
 
+    # ── launch studio (Phase 2: legal docs) ─────────────────────────────────
+    # Legal agent runs as a parallel branch off architecture (default on via APS_ENABLE_LEGAL).
+    # Jurisdiction drives the cited privacy regime + employment framing (env:
+    # APS_LEGAL_JURISDICTION; default India/DPDP — EU/UK/US-Delaware also supported).
+    enable_legal: bool = True
+    legal_jurisdiction: str = "India"
+
     # ── api auth ─────────────────────────────────────────────────────────────
     api_key: str = "dev-key"
 

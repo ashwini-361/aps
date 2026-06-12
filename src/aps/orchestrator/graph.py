@@ -44,6 +44,13 @@ def _brand_enabled() -> bool:
     return os.getenv("APS_ENABLE_BRAND", "true").lower() == "true"
 
 
+# Launch Studio Phase 2: the Legal agent runs as a PARALLEL branch off `architecture` (so its
+# privacy policy can read the TRD data model), terminating at END alongside the
+# execution→presentation chain. Default ON; APS_ENABLE_LEGAL=false restores the prior graph.
+def _legal_enabled() -> bool:
+    return os.getenv("APS_ENABLE_LEGAL", "true").lower() == "true"
+
+
 # --------------------------------------------------------------------------- #
 # Nodes — one per subagent. Each emits start/artifact/end and returns a typed update.
 # --------------------------------------------------------------------------- #
@@ -126,6 +133,24 @@ def _brand_node(bus: EventBus, run_id: str):
     return node
 
 
+def _legal_node(bus: EventBus, run_id: str):
+    """Parallel branch (Launch Studio Phase 2): idea/brand/TRD → LegalPackage.
+
+    Returns ONLY {"legal": ...} — like the brand node, it must never write a key another
+    parallel node writes (e.g. `current_agent`). Runs after `architecture`, so it can read the
+    TRD data model for the privacy policy. Tool calls stream live via the `trace` sink.
+    """
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "legal"})
+        from aps.agents.legal.agent import run_legal
+        legal = _safe(bus, run_id, "legal", lambda: run_legal(state))
+        if legal is not None:
+            _emit(bus, run_id, "artifact_ready", {"name": "legal"})
+        _emit(bus, run_id, "agent_end", {"agent": "legal"})
+        return {"legal": legal}
+    return node
+
+
 def _presentation_node(bus: EventBus, run_id: str):
     def node(state: StudioState) -> dict:
         _emit(bus, run_id, "agent_start", {"agent": "presentation"})
@@ -164,6 +189,14 @@ def build_graph(bus: EventBus, run_id: str):
         g.add_node("brand", _brand_node(bus, run_id))
         g.add_edge("product", "brand")
         g.add_edge("brand", END)
+    # Launch Studio Phase 2: fan `legal` out from architecture (it reads the TRD data model for
+    # the privacy policy), in parallel with execution→presentation, terminating at END. Like
+    # brand, the legal node writes only `{"legal": ...}`, so there's no concurrent write to the
+    # single-writer `current_agent` channel. Off ⇒ the graph is unchanged.
+    if _legal_enabled():
+        g.add_node("legal", _legal_node(bus, run_id))
+        g.add_edge("architecture", "legal")
+        g.add_edge("legal", END)
     return g.compile()
 
 

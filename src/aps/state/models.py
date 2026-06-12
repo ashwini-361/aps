@@ -129,6 +129,28 @@ class BrandPackage(BaseModel):
     sample_posts: list[dict[str, Any]] = []
 
 
+class LegalDocument(BaseModel):
+    """One generated legal document. A deterministic template, NOT legal advice."""
+    title: str = ""
+    kind: str = ""              # privacy_policy | tos | nda | founders_agreement | employment
+    body: str = ""             # Markdown
+    placeholders: list[str] = []   # party-specific fields a lawyer must still fill in
+
+
+class LegalPackage(BaseModel):
+    """Founder-grade legal scaffolding (Launch Studio Phase 2). Deterministic templates from
+    jurisdiction + company facts already in state — no LLM, no network. Additive to the
+    contract; produced by the Legal agent in a parallel branch behind APS_ENABLE_LEGAL.
+
+    These are templates only — every document carries a NOT-LEGAL-ADVICE disclaimer.
+    """
+    company_name: str = ""
+    jurisdiction: str = ""
+    governing_law: str = ""
+    disclaimer: str = ""
+    documents: list[LegalDocument] = []
+
+
 # --------------------------------------------------------------------------- #
 # Tool I/O
 # --------------------------------------------------------------------------- #
@@ -170,5 +192,6 @@ class StudioState(BaseModel):
     execution: ExecutionPlan | None = None
     pitch: PitchPackage | None = None
     brand: BrandPackage | None = None
+    legal: LegalPackage | None = None
     tool_calls: int = 0
     events: list[Event] = []
