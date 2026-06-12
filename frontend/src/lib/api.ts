@@ -86,6 +86,7 @@ async function authedPost<T>(path: string, body: unknown): Promise<T> {
 export const api = {
   // auth
   ensureToken,
+  token,
   // pipeline
   systemStatus: () => authedGet<any>('/v1/system/status'),
   agentsReady: () => authedGet<any[]>('/v1/agents'),
@@ -116,6 +117,9 @@ export const api = {
     authedGet<any[]>(`/v1/artifacts/${artifactId}/evidence-traces?run=${run}`),
   versions: (artifactId: string, run: string) =>
     authedGet<any[]>(`/v1/artifacts/${artifactId}/versions?run=${run}`),
+  // exports
+  exportNotion: (runId: string) =>
+    authedPost<any>(`/v1/runs/${runId}/export/notion`, {}),
   // system
   systemHealth: () => authedGet<any>('/v1/system/health'),
   systemAgents: () => authedGet<any[]>('/v1/system/agents'),
