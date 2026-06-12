@@ -1,7 +1,6 @@
 """Availability agent pipeline: AvailabilityReport with/without Brand; renders to Markdown."""
 from __future__ import annotations
 
-from aps.agents.availability import agent as av_agent
 from aps.agents.availability.agent import run_availability
 from aps.state.models import StudioState, BrandPackage, AvailabilityReport
 from aps.infra import http

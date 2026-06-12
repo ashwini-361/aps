@@ -60,8 +60,7 @@ def assess(country: str, data_model: dict[str, Any] | None,
     """
     fields = _field_names(data_model)
     blob = (idea or "").lower().replace("_", "")
-    cats = data_categories(data_model)
-    has_pii = bool(cats) and cats != []  # data_categories always returns a non-empty default
+    cats = data_categories(data_model)  # always non-empty → the privacy regime always applies
     has_health = (any(any(h in f for h in _HEALTH) for f in fields)
                   or any(h in blob for h in _HEALTH))
     has_payment = (any(any(p in f for p in _PAYMENT) for f in fields)
