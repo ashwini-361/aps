@@ -179,6 +179,21 @@ class AvailabilityReport(BaseModel):
     summary: str = ""
 
 
+class ComplianceReport(BaseModel):
+    """Regulatory-compliance scaffolding (Launch Studio Phase 5, gated hard). Deterministic
+    applicability + checklist from the TRD data model + country, plus best-effort cached live
+    guidance citations. Additive; produced by the Compliance agent ONLY when APS_ENABLE_COMPLIANCE
+    is set (default off). Scaffolding, not legal/compliance advice.
+    """
+    country: str = ""
+    regimes: list[dict[str, Any]] = []     # [{name, applicable, why, obligations:[...]}]
+    checklist: list[dict[str, Any]] = []   # [{item, regime, status}]
+    sources: list[Evidence] = []           # live citations when enrichment ran
+    summary: str = ""
+    degraded: bool = False                 # True when only the deterministic core ran (no live evidence)
+    note: str = ""
+
+
 # --------------------------------------------------------------------------- #
 # Tool I/O
 # --------------------------------------------------------------------------- #
@@ -223,5 +238,6 @@ class StudioState(BaseModel):
     legal: LegalPackage | None = None
     funding: FundingPackage | None = None
     availability: AvailabilityReport | None = None
+    compliance: ComplianceReport | None = None
     tool_calls: int = 0
     events: list[Event] = []

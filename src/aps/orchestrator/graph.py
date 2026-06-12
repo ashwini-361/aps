@@ -71,6 +71,14 @@ def _availability_enabled() -> bool:
     return val.lower() == "true"
 
 
+# Launch Studio Phase 5: the Compliance agent runs as a PARALLEL branch off `architecture` (it
+# needs the TRD data model), terminating at END. GATED HARD — default OFF; it only runs when
+# APS_ENABLE_COMPLIANCE is explicitly true. The deterministic core needs no key; the live
+# guidance is 24h-cached + fixture-fallback. When off, there is NO compliance node.
+def _compliance_enabled() -> bool:
+    return os.getenv("APS_ENABLE_COMPLIANCE", "false").lower() == "true"
+
+
 # --------------------------------------------------------------------------- #
 # Nodes — one per subagent. Each emits start/artifact/end and returns a typed update.
 # --------------------------------------------------------------------------- #
@@ -205,6 +213,22 @@ def _availability_node(bus: EventBus, run_id: str):
     return node
 
 
+def _compliance_node(bus: EventBus, run_id: str):
+    """Parallel branch (Launch Studio Phase 5, gated hard): country + TRD data model →
+    ComplianceReport. Deterministic core + cached live citations. Returns ONLY
+    {"compliance": ...}. Tool calls stream live via the `trace` sink.
+    """
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "compliance"})
+        from aps.agents.compliance.agent import run_compliance
+        report = _safe(bus, run_id, "compliance", lambda: run_compliance(state))
+        if report is not None:
+            _emit(bus, run_id, "artifact_ready", {"name": "compliance"})
+        _emit(bus, run_id, "agent_end", {"agent": "compliance"})
+        return {"compliance": report}
+    return node
+
+
 def _presentation_node(bus: EventBus, run_id: str):
     def node(state: StudioState) -> dict:
         _emit(bus, run_id, "agent_start", {"agent": "presentation"})
@@ -266,6 +290,13 @@ def build_graph(bus: EventBus, run_id: str):
         g.add_node("availability", _availability_node(bus, run_id))
         g.add_edge("product", "availability")
         g.add_edge("availability", END)
+    # Launch Studio Phase 5 (gated hard): fan `compliance` out from architecture (it needs the
+    # TRD data model), in parallel, terminating at END. Only added when APS_ENABLE_COMPLIANCE is
+    # true. Writes only `{"compliance": ...}` → no `current_agent` collision.
+    if _compliance_enabled():
+        g.add_node("compliance", _compliance_node(bus, run_id))
+        g.add_edge("architecture", "compliance")
+        g.add_edge("compliance", END)
     return g.compile()
 
 

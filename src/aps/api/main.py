@@ -144,7 +144,7 @@ _workers_started = False
 _workers_lock = threading.Lock()
 
 _ARTIFACTS = ("research", "prd", "trd", "execution", "pitch", "brand", "legal", "funding",
-              "availability")
+              "availability", "compliance")
 _STARTED = time.monotonic()   # process start, for /health uptime
 
 

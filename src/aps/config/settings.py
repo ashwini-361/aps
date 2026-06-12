@@ -119,6 +119,13 @@ class Settings(BaseSettings):
     # product; default on via APS_ENABLE_TRADEMARK. Light + heavily cached (6h TTL).
     enable_trademark: bool = True
 
+    # ── launch studio (Phase 5: compliance) ─────────────────────────────────
+    # Compliance agent runs as a parallel branch off architecture. GATED HARD — default OFF;
+    # runs only when APS_ENABLE_COMPLIANCE=true. Country drives the cited privacy regime
+    # (APS_COMPLIANCE_COUNTRY; falls back to legal_jurisdiction). Live guidance cached 24h.
+    enable_compliance: bool = False
+    compliance_country: str = ""
+
     # ── api auth ─────────────────────────────────────────────────────────────
     api_key: str = "dev-key"
 

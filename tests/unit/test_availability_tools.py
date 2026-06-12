@@ -15,7 +15,7 @@ def test_registry_exposes_availability_namespace():
     from aps.tools.registry import load_registry
     reg = load_registry()
     assert len(reg["availability"]) == 2
-    assert sum(len(v) for v in reg.values()) == 66
+    assert sum(len(v) for v in reg.values()) == 68
 
 
 def test_domain_status_maps_from_rdap_codes(monkeypatch):
