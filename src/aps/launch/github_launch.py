@@ -122,6 +122,19 @@ def launch_github(plan: LaunchPlan, *, token: str | None = None, owner: str | No
         r = http.post(f"{_GH}/user/repos", headers=headers,
                       json={"name": plan.repo_name, "description": plan.description,
                             "private": private, "auto_init": False})
+        if r.status_code in (401, 403):
+            # the single most common live failure: the PAT can't create repos. Say exactly how to fix.
+            return LaunchResult(
+                created=False, dry_run=False,
+                message=(f"GitHub denied repo creation (HTTP {r.status_code}: "
+                         f"'{(r.json() or {}).get('message', 'forbidden')}'). This token can't "
+                         "create repositories — use a CLASSIC PAT with the 'repo' scope, or a "
+                         "fine-grained token with Administration: Read and write."))
+        if r.status_code == 422:   # name already exists, etc.
+            return LaunchResult(created=False, dry_run=False,
+                                message=f"GitHub rejected the repo (HTTP 422: "
+                                        f"'{(r.json() or {}).get('message', 'unprocessable')}'). "
+                                        "The repo name may already exist.")
         r.raise_for_status()
         repo = r.json()
         full_name = repo["full_name"]

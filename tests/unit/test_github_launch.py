@@ -98,3 +98,23 @@ def test_launch_failure_is_reported_not_raised(monkeypatch):
     monkeypatch.setattr(http, "post", boom)
     res = launch_github(build_launch_plan(_prd().idea, _prd(), _execution()), token="ghp_fake")
     assert res.created is False and "failed" in res.message.lower()
+
+
+def test_permission_denied_gives_actionable_message(monkeypatch):
+    # the real live failure: a fine-grained PAT without Administration can't create repos (403).
+    def forbidden(url, **kw):
+        return _Resp({"message": "Resource not accessible by personal access token"}, 403)
+    monkeypatch.setattr(http, "post", forbidden)
+    res = launch_github(build_launch_plan(_prd().idea, _prd(), _execution()), token="github_pat_x")
+    assert res.created is False
+    low = res.message.lower()
+    assert "403" in res.message and "repo" in low
+    assert "classic" in low or "administration" in low      # tells the user how to fix it
+
+
+def test_repo_name_conflict_gives_422_message(monkeypatch):
+    def conflict(url, **kw):
+        return _Resp({"message": "name already exists on this account"}, 422)
+    monkeypatch.setattr(http, "post", conflict)
+    res = launch_github(build_launch_plan(_prd().idea, _prd(), _execution()), token="ghp_fake")
+    assert res.created is False and "422" in res.message
