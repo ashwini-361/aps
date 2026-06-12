@@ -10,6 +10,14 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import PricingPage from './pages/PricingPage';
 import { AuthProvider } from './lib/AuthContext';
 import { PrivateRoute } from './components/PrivateRoute';
+import { useAuth } from './lib/AuthContext';
+
+function GuestRoute({ children }: { children: React.ReactNode }) {
+  const { token, loading } = useAuth();
+  if (loading) return null;
+  if (token) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -32,9 +40,9 @@ export default function App() {
           <Route path="/dashboard" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
           <Route path="/artifacts" element={<PrivateRoute><ArtifactsPage /></PrivateRoute>} />
           <Route path="/system" element={<PrivateRoute><SystemPage /></PrivateRoute>} />
-          {/* Public */}
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignupPage />} />
+          {/* Public — redirect to app if already logged in */}
+          <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
+          <Route path="/signup" element={<GuestRoute><SignupPage /></GuestRoute>} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

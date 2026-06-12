@@ -21,7 +21,7 @@ export function SettingsMenu() {
   const handleSignOut = async () => {
     setOpen(false);
     await logout();
-    navigate('/login');
+    navigate('/login', { replace: true });
   };
 
   const initials = user?.name?.charAt(0).toUpperCase() ?? 'O';
