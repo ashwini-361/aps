@@ -313,7 +313,7 @@ export default function LoginPage() {
       await new Promise(r => setTimeout(r, 260));
       setPhase('granted');
       await new Promise(r => setTimeout(r, 950));
-      navigate('/');
+      navigate('/dashboard', { replace: true });
     } catch (err: any) {
       const msg = err?.code === 'auth/popup-closed-by-user' ? '' : (err.message || 'OAuth sign-in failed.');
       setApiError(msg);
@@ -353,7 +353,7 @@ export default function LoginPage() {
     await new Promise(r => setTimeout(r, 260));
     setPhase('granted');
     await new Promise(r => setTimeout(r, 950));
-    navigate('/');
+    navigate('/dashboard', { replace: true });
   };
 
   return (

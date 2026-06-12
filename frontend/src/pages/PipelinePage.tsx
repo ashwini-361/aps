@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { SettingsMenu } from '../components/SettingsMenu';
+import { useAuth } from '../lib/AuthContext';
 import { api } from '../lib/api';
 import { setActiveRun } from '../lib/useBackend';
 
 export default function PipelinePage() {
   const terminalRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const { token } = useAuth();
   const [prompt, setPrompt] = useState('');
   const [starting, setStarting] = useState(false);
   const [catalog, setCatalog] = useState<any | null>(null);
@@ -33,6 +35,7 @@ export default function PipelinePage() {
   const handleStart = async () => {
     const idea = prompt.trim();
     if (!idea || starting) return;
+    if (!token) { navigate('/login'); return; }
     setStarting(true);
     try {
       const opts = provider && model ? { provider, model } : undefined;
@@ -509,7 +512,7 @@ export default function PipelinePage() {
               </p>
               <div className="flex flex-col sm:flex-row justify-center gap-md">
                 <button
-                  onClick={() => navigate('/login')}
+                  onClick={() => navigate(token ? '/dashboard' : '/login')}
                   className="bg-primary text-on-primary font-mono-label text-mono-label px-xl py-lg rounded-full hover:scale-105 active:scale-95 transition-all shadow-xl hover:shadow-primary/20">
                   START MISSION
                 </button>

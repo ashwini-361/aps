@@ -123,7 +123,7 @@ export default function SignupPage() {
     await new Promise(r => setTimeout(r, 320));
     setReady(true);
     await new Promise(r => setTimeout(r, 950));
-    navigate('/');
+    navigate('/', { replace: true });
   };
 
   const handleOAuth = async (provider: 'google' | 'github') => {
