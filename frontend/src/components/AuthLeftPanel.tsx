@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import AgentCanvas from './AgentCanvas';
 
 const FEATURES = [
@@ -44,23 +45,28 @@ export default function AuthLeftPanel() {
         </div>
 
         {/* APS logo — top-left, above canvas */}
-        <div style={{
+        <Link to="/" style={{
           position: 'absolute', top: 28, left: 32, zIndex: 10,
           display: 'flex', alignItems: 'center', gap: 12,
+          textDecoration: 'none', cursor: 'pointer',
         }}>
           <div style={{
             width: 36, height: 36, borderRadius: 10,
             background: 'rgba(0,229,255,0.09)',
             border: '1px solid rgba(0,229,255,0.28)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
+            transition: 'background 0.2s, border-color 0.2s',
+          }}
+            onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.background = 'rgba(0,229,255,0.16)'; (e.currentTarget as HTMLDivElement).style.borderColor = 'rgba(0,229,255,0.5)'; }}
+            onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.background = 'rgba(0,229,255,0.09)'; (e.currentTarget as HTMLDivElement).style.borderColor = 'rgba(0,229,255,0.28)'; }}
+          >
             <span style={{ color: '#00E5FF', fontFamily: '"JetBrains Mono", monospace', fontSize: 14, fontWeight: 700 }}>A</span>
           </div>
           <div>
             <div style={{ color: '#a5e7ff', fontFamily: '"JetBrains Mono", monospace', fontSize: 11, fontWeight: 700, letterSpacing: '0.22em' }}>APS</div>
             <div style={{ color: 'rgba(165,231,255,0.35)', fontFamily: '"JetBrains Mono", monospace', fontSize: 8.5, letterSpacing: '0.12em' }}>AUTONOMOUS PRODUCT STUDIO</div>
           </div>
-        </div>
+        </Link>
 
         {/* Gradient fade at the bottom of canvas zone into text zone */}
         <div style={{
