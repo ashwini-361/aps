@@ -15,6 +15,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 def main() -> int:
     idea = sys.argv[1] if len(sys.argv) > 1 else "A privacy-first habit tracker for couples"
+    # Importing aps.config loads .env into os.environ (pydantic-settings side effect), so the PAT
+    # check below sees a key set in .env — not only one exported in the shell.
+    import aps.config.settings  # noqa: F401
     if not os.getenv("APS_GITHUB_PAT"):
         print("FAIL: set APS_GITHUB_PAT (a repo-scoped PAT) to create the repo for real.")
         return 1
