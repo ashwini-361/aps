@@ -183,6 +183,7 @@ def stream_events(history: list, limit: int = 50, type_filter: str | None = None
             "agent": str(agent).split()[0].capitalize(),
             "icon": _EVENT_ICON.get(ev.type, "bolt"),
             "type": etype,
+            "rawType": ev.type,   # original bus event type — used by frontend for state routing
             "msg": _event_msg(ev),
             "color": color,
         })

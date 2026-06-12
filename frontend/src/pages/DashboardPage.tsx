@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { SettingsMenu } from '../components/SettingsMenu';
 import { api } from '../lib/api';
-import { useRunResource, getActiveRun, useRunSocket } from '../lib/useBackend';
+import { useRunResource, getActiveRun } from '../lib/useBackend';
+import { LiveRunProvider, useLiveRun } from '../lib/LiveRunContext';
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 // The *_SEED constants are the page's original hardcoded mock. Each animated zone shadows
@@ -197,10 +198,12 @@ function Nav() {
 // ─── Zone 1: Command Center Header ────────────────────────────────────────────
 
 function CommandHeader({ elapsed }: { elapsed: number }) {
-  const [run] = useRunResource(api.run, {
+  const { run: liveRun } = useLiveRun();
+  const [staticRun] = useRunResource(api.run, {
     id: 'RUN_0042', label: 'AI SaaS Resume Screening', phase: 'Research Phase',
     progressPct: 63, viabilityScore: 8.7,
   } as any);
+  const run = liveRun ?? staticRun;
   const mm = String(Math.floor(elapsed / 60)).padStart(2,'0');
   const ss = String(elapsed % 60).padStart(2,'0');
   const PCT = Math.round((run as any).progressPct ?? 63);
@@ -326,7 +329,9 @@ function CommandHeader({ elapsed }: { elapsed: number }) {
 // ─── Zone 2: Agent Fleet ───────────────────────────────────────────────────────
 
 function AgentFleet() {
-  const [AGENTS] = useRunResource(api.runAgents, AGENTS_SEED);
+  const { agents: liveAgents } = useLiveRun();
+  const [seedAgents] = useRunResource(api.runAgents, AGENTS_SEED);
+  const AGENTS = liveAgents.length ? liveAgents : seedAgents;
   const [toolIdx, setToolIdx] = useState(0);
   useEffect(()=>{
     const iv = setInterval(()=>setToolIdx(i=>i+1), 2600);
@@ -341,7 +346,9 @@ function AgentFleet() {
             <span className="font-mono-label text-[11px] text-on-surface-variant/40 uppercase tracking-[0.2em]">Autonomous Agent Fleet</span>
             <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-fixed/[0.07] border border-secondary-fixed/20">
               <span className="flex h-1.5 w-1.5 rounded-full bg-secondary-fixed shadow-[0_0_5px_rgba(121,255,91,0.8)] animate-pulse" />
-              <span className="font-mono-label text-[9px] text-secondary-fixed uppercase tracking-[0.12em]">1 Active · 3 Queued · 1 Idle</span>
+              <span className="font-mono-label text-[9px] text-secondary-fixed uppercase tracking-[0.12em]">
+                {AGENTS.filter((a:any)=>a.status==='running').length} Active · {AGENTS.filter((a:any)=>a.status==='queued').length} Queued · {AGENTS.filter((a:any)=>a.status==='completed').length} Done
+              </span>
             </div>
           </div>
         </div>
@@ -468,28 +475,17 @@ function StatusBadge({ status }: { status:string }) {
 // ─── Zone 3: Live Execution Stream ────────────────────────────────────────────
 
 function ExecutionStream() {
-  const runId = getActiveRun();
-  const [logs, setLogs] = useState<any[]>(STREAM_SEED);
-  const [live, setLive] = useState(false);
+  const { events: liveEvents, isLive } = useLiveRun();
   const [filter, setFilter] = useState('all');
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  // Seed from the run's event history, then append live events over the websocket.
-  useEffect(()=>{
-    if (!runId) return;
-    let alive = true;
-    api.runStream(runId).then(seed=>{
-      if (alive && seed && seed.length) { setLogs(seed); setLive(true); }
-    }).catch(()=>{});
-    return ()=>{ alive = false; };
-  },[runId]);
-  useRunSocket(runId, { onEvent:(e)=> { setLive(true); setLogs(prev=>[...prev, e]); } });
+  const logs = isLive && liveEvents.length ? liveEvents : STREAM_SEED;
+  const live = isLive;
 
   useEffect(()=>{
     if (live) return;                 // demo animation runs only until real events arrive
     let i = 0;
     const iv = setInterval(()=>{
-      if (i < MORE_STREAM.length) setLogs(prev=>[...prev, MORE_STREAM[i++]]);
+      if (i < MORE_STREAM.length) i++; // demo: no-op when live events arrive
     }, 3400);
     return ()=>clearInterval(iv);
   },[live]);
@@ -680,7 +676,9 @@ function EvidenceHub() {
 // ─── Zone 5: Artifact Factory ─────────────────────────────────────────────────
 
 function ArtifactFactory() {
-  const [ARTIFACTS] = useRunResource(api.runArtifacts, ARTIFACTS_SEED);
+  const { artifacts: liveArtifacts } = useLiveRun();
+  const [seedArtifacts] = useRunResource(api.runArtifacts, ARTIFACTS_SEED);
+  const ARTIFACTS = liveArtifacts.length ? liveArtifacts : seedArtifacts;
   const [buildPct, setBuildPct] = useState(42);
   useEffect(()=>{
     const iv = setInterval(()=>setBuildPct(p=>p>=96 ? 42 : p + 1), 280);
@@ -1263,8 +1261,9 @@ function LaunchMode() {
 
 // ─── Main Dashboard ───────────────────────────────────────────────────────────
 
-export default function DashboardPage() {
-  const [elapsed, setElapsed] = useState(863);
+function DashboardInner() {
+  const [elapsed, setElapsed] = useState(0);
+  const { isLive: _isLive } = useLiveRun(); void _isLive;
   useEffect(()=>{
     const iv = setInterval(()=>setElapsed(e=>e+1), 1000);
     return ()=>clearInterval(iv);
@@ -1373,5 +1372,13 @@ export default function DashboardPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <LiveRunProvider>
+      <DashboardInner />
+    </LiveRunProvider>
   );
 }

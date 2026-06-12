@@ -23,6 +23,12 @@ router = APIRouter()
 
 _TICK_SECONDS = 1.0   # internal loop granularity; frames pace themselves off counters
 
+# Bus event types that indicate run state has changed — trigger a run_state push.
+_STATE_EVENTS = frozenset({
+    "agent_start", "agent_end", "artifact_ready",
+    "run_complete", "run_degraded", "run_failed", "run_cancelled",
+})
+
 
 def _authed(websocket: WebSocket) -> bool:
     token = websocket.query_params.get("token", "")
@@ -92,6 +98,16 @@ async def run_stream(websocket: WebSocket, alias: str):
                 for ev in mappers.stream_events(new, limit=50):
                     await _send(websocket, "event", ev)
                 sent += len(new)
+                # Push a structured run_state frame whenever run state changes so the
+                # frontend can update dashboards/agent cards/artifact list without polling.
+                if any(ev.type in _STATE_EVENTS for ev in new):
+                    st = engine.state_for(alias)
+                    if st is not None:
+                        await _send(websocket, "run_state", {
+                            "run": mappers.run_dashboard(st, alias),
+                            "agents": mappers.agents(st, detailed=False),
+                            "artifacts": mappers.artifacts_list(st, detail=True),
+                        })
             now = loop.time()
             if now - last_metric >= 5.0:
                 i += 1

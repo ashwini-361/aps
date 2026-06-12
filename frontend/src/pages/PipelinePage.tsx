@@ -4,8 +4,74 @@ import { SettingsMenu } from '../components/SettingsMenu';
 import { useAuth } from '../lib/AuthContext';
 import { api } from '../lib/api';
 import { setActiveRun } from '../lib/useBackend';
+import { LiveRunProvider, useLiveRun } from '../lib/LiveRunContext';
 
-export default function PipelinePage() {
+// ─── Live run ticker shown while a run is in progress ────────────────────────
+function LiveRunTicker() {
+  const { run, agents, isLive, isComplete } = useLiveRun();
+  const navigate = useNavigate();
+  if (!isLive || !run) return null;
+
+  const pct: number = run.progressPct ?? 0;
+  const activeAgent = agents.find((a: any) => a.status === 'running');
+
+  return (
+    <div style={{
+      position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)',
+      zIndex: 200, minWidth: 420, maxWidth: 600,
+      background: 'rgba(10,13,20,0.97)',
+      border: '1px solid rgba(165,231,255,0.15)',
+      borderRadius: 16,
+      boxShadow: '0 8px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,229,255,0.06)',
+      backdropFilter: 'blur(20px)',
+      padding: '14px 20px',
+      animation: 'slideUp 0.3s cubic-bezier(0.16,1,0.3,1)',
+    }}>
+      <style>{`@keyframes slideUp{from{opacity:0;transform:translateX(-50%) translateY(16px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}`}</style>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            {isComplete
+              ? <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#79ff5b', boxShadow: '0 0 6px #79ff5b' }} />
+              : <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#a5e7ff', boxShadow: '0 0 6px #a5e7ff', animation: 'pulse 1.4s ease infinite' }} />
+            }
+            <span style={{ fontFamily: '"JetBrains Mono",monospace', fontSize: 10, color: isComplete ? '#79ff5b' : '#a5e7ff', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
+              {isComplete ? 'Run complete' : `${activeAgent?.name ?? 'Agent'} running`}
+            </span>
+            <span style={{ fontFamily: '"JetBrains Mono",monospace', fontSize: 10, color: 'rgba(165,231,255,0.3)', marginLeft: 'auto' }}>
+              {run.id}
+            </span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ flex: 1, height: 4, background: 'rgba(165,231,255,0.08)', borderRadius: 2, overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${pct}%`, background: 'linear-gradient(90deg,#47d6ff,#79ff5b)', borderRadius: 2, transition: 'width 0.8s ease', boxShadow: '0 0 8px rgba(71,214,255,0.5)' }} />
+            </div>
+            <span style={{ fontFamily: '"JetBrains Mono",monospace', fontSize: 11, color: '#a5e7ff', minWidth: 36, textAlign: 'right' }}>{pct}%</span>
+          </div>
+          <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+            {agents.map((a: any) => (
+              <span key={a.id} style={{
+                fontFamily: '"JetBrains Mono",monospace', fontSize: 9,
+                padding: '2px 8px', borderRadius: 4, letterSpacing: '0.1em',
+                background: a.status === 'running' ? 'rgba(165,231,255,0.12)' : a.status === 'completed' ? 'rgba(121,255,91,0.08)' : 'rgba(255,255,255,0.03)',
+                border: `1px solid ${a.status === 'running' ? 'rgba(165,231,255,0.3)' : a.status === 'completed' ? 'rgba(121,255,91,0.2)' : 'rgba(255,255,255,0.05)'}`,
+                color: a.status === 'running' ? '#a5e7ff' : a.status === 'completed' ? '#79ff5b' : 'rgba(165,231,255,0.25)',
+              }}>
+                {a.name?.split(' ')[0]}
+              </span>
+            ))}
+          </div>
+        </div>
+        <button onClick={() => navigate('/dashboard')}
+          style={{ flexShrink: 0, padding: '8px 16px', borderRadius: 10, border: '1px solid rgba(165,231,255,0.25)', background: 'rgba(165,231,255,0.06)', color: '#a5e7ff', fontFamily: '"JetBrains Mono",monospace', fontSize: 10, letterSpacing: '0.12em', cursor: 'pointer', textTransform: 'uppercase' }}>
+          View live →
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PipelineInner() {
   const terminalRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { token } = useAuth();
@@ -542,6 +608,15 @@ export default function PipelinePage() {
           </div>
         </div>
       </footer>
+      <LiveRunTicker />
     </div>
+  );
+}
+
+export default function PipelinePage() {
+  return (
+    <LiveRunProvider>
+      <PipelineInner />
+    </LiveRunProvider>
   );
 }

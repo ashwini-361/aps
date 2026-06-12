@@ -4,6 +4,7 @@ import { SettingsMenu } from '../components/SettingsMenu';
 import { api } from '../lib/api';
 import { getActiveRun } from '../lib/useBackend';
 import { MermaidDiagram, extractMermaidBlocks } from '../components/MermaidDiagram';
+import { LiveRunProvider, useLiveRun } from '../lib/LiveRunContext';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -139,10 +140,12 @@ function Nav() {
 
 // ─── Left Panel: Artifact Navigator ───────────────────────────────────────────
 
-function ArtifactNavigator({ selected, onSelect, query, onQuery }: {
+function ArtifactNavigator({ selected, onSelect, query, onQuery, artifacts: propArtifacts }: {
   selected: string; onSelect:(id:string)=>void; query:string; onQuery:(q:string)=>void;
+  artifacts?: typeof ARTIFACTS;
 }) {
-  const filtered = ARTIFACTS.filter(a =>
+  const list = propArtifacts ?? ARTIFACTS;
+  const filtered = list.filter(a =>
     !query || a.name.toLowerCase().includes(query.toLowerCase()) || a.category.toLowerCase().includes(query.toLowerCase())
   );
 
@@ -193,7 +196,7 @@ function ArtifactNavigator({ selected, onSelect, query, onQuery }: {
       <div className="px-4 py-3 border-t border-white/[0.04] flex-shrink-0">
         <div className="flex items-center justify-between">
           <span className="font-mono-label text-[9px] text-on-surface-variant/30 uppercase tracking-wider">
-            {ARTIFACTS.filter(a=>a.status==='complete').length} complete · {ARTIFACTS.filter(a=>a.status==='building').length} building
+            {list.filter(a=>a.status==='complete').length} complete · {list.filter(a=>a.status==='building').length} building
           </span>
           <span className="font-mono-label text-[9px] text-primary/50">v2.0</span>
         </div>
@@ -1428,13 +1431,29 @@ function ArtifactIntelligence({ artifact, activeTrace, onTrace, rightTab, setRig
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function ArtifactsPage() {
+function ArtifactsInner() {
   const [selectedId, setSelectedId]     = useState('research-brief');
   const [query, setQuery]               = useState('');
   const [activeTrace, setActiveTrace]   = useState<string|null>(null);
   const [rightTab, setRightTab]         = useState<RightTab>('intelligence');
+  const { artifacts: liveArtifacts, isLive } = useLiveRun();
 
-  const artifact = ARTIFACTS.find(a=>a.id===selectedId) ?? ARTIFACTS[0];
+  // Merge live artifact statuses into the static ARTIFACTS array.
+  // Live data overrides status/confidence/quality; static keeps the display metadata.
+  const mergedArtifacts = ARTIFACTS.map(a => {
+    if (!isLive) return a;
+    const live = liveArtifacts.find((l: any) => l.id === a.id);
+    if (!live) return a;
+    return {
+      ...a,
+      status: live.status as ArtifactStatus,
+      confidence: live.confidence ?? a.confidence,
+      quality: live.quality ?? a.quality,
+      generatedAt: live.genTime ?? a.generatedAt,
+    };
+  });
+
+  const artifact = mergedArtifacts.find(a=>a.id===selectedId) ?? mergedArtifacts[0];
 
   function handleTrace(id: string) {
     if (!id) { setActiveTrace(null); return; }
@@ -1478,6 +1497,7 @@ export default function ArtifactsPage() {
           onSelect={handleSelectArtifact}
           query={query}
           onQuery={setQuery}
+          artifacts={mergedArtifacts}
         />
         <ArtifactViewer
           artifact={artifact}
@@ -1493,5 +1513,13 @@ export default function ArtifactsPage() {
         />
       </div>
     </div>
+  );
+}
+
+export default function ArtifactsPage() {
+  return (
+    <LiveRunProvider>
+      <ArtifactsInner />
+    </LiveRunProvider>
   );
 }
