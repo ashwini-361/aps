@@ -15,7 +15,7 @@ import { useAuth } from './lib/AuthContext';
 function GuestRoute({ children }: { children: React.ReactNode }) {
   const { token, loading } = useAuth();
   if (loading) return null;
-  if (token) return <Navigate to="/" replace />;
+  if (token) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 
@@ -35,8 +35,8 @@ export default function App() {
       <BrowserRouter>
         <ScrollToTop />
         <Routes>
-          {/* Protected — must be logged in */}
-          <Route path="/" element={<PrivateRoute><PipelinePage /></PrivateRoute>} />
+          {/* Landing — public, no auth required */}
+          <Route path="/" element={<PipelinePage />} />
           <Route path="/dashboard" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
           <Route path="/artifacts" element={<PrivateRoute><ArtifactsPage /></PrivateRoute>} />
           <Route path="/system" element={<PrivateRoute><SystemPage /></PrivateRoute>} />
