@@ -8,6 +8,8 @@ import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import PricingPage from './pages/PricingPage';
+import { AuthProvider } from './lib/AuthContext';
+import { PrivateRoute } from './components/PrivateRoute';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -21,19 +23,23 @@ function ScrollToTop() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <ScrollToTop />
-      <Routes>
-        <Route path="/" element={<PipelinePage />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/artifacts" element={<ArtifactsPage />} />
-        <Route path="/system" element={<SystemPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SignupPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/pricing" element={<PricingPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <ScrollToTop />
+        <Routes>
+          {/* Protected — must be logged in */}
+          <Route path="/" element={<PrivateRoute><PipelinePage /></PrivateRoute>} />
+          <Route path="/dashboard" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
+          <Route path="/artifacts" element={<PrivateRoute><ArtifactsPage /></PrivateRoute>} />
+          <Route path="/system" element={<PrivateRoute><SystemPage /></PrivateRoute>} />
+          {/* Public */}
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
