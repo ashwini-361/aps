@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { SettingsMenu } from '../components/SettingsMenu';
 import { api } from '../lib/api';
 import { usePolled } from '../lib/useBackend';
 
@@ -211,16 +212,7 @@ function Nav() {
           <span className="material-symbols-outlined text-[18px]">notifications</span>
           <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgba(165,231,255,0.8)]" />
         </button>
-        <button className="w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/[0.06] border border-transparent hover:border-white/[0.08] transition-all duration-200">
-          <span className="material-symbols-outlined text-[18px]">settings</span>
-        </button>
-        <div className="w-px h-5 bg-white/[0.08] mx-1" />
-        <div className="relative group cursor-pointer">
-          <div className="absolute inset-0 rounded-full bg-primary/20 blur-md opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-          <div className="relative w-8 h-8 rounded-full border border-primary/30 p-0.5 overflow-hidden group-hover:border-primary/60 transition-colors duration-300">
-            <img alt="User" className="w-full h-full rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBWddOwj9DQ8aqv8cSDSAIQwU2ZsntqB-Vhc2SQ9FJ4wW6zrf4MpTX9HhJ8AZh_j1h_nW3KawQ4syUffoxCbWSLJSd0gWp_JfUY-21uhwVf7B01ygpSEOuFxF0hpPvyCbwJ4th8LWj88VBrQ5M-AzEuZTW08gnPKmzdB1JHElyGMNN55egZkrCrP3iJHQ2VRaFDsv-i-HMU9J6pKjV0t0BD1BDQRJT7Kozfxs3EH_CHyBG0fnDlkc8DeV7vygH6VQmluFjPnr-JhmY" />
-          </div>
-        </div>
+          <SettingsMenu />
       </div>
     </nav>
   );

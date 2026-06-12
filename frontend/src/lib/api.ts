@@ -11,6 +11,13 @@ const DEMO = { email: 'operator@aps.io', password: 'demo1234' };
 let _token: string | null = null;
 let _loginPromise: Promise<string | null> | null = null;
 
+/** Clear the in-memory token (called by AuthContext on logout). */
+export function clearToken() { _token = null; }
+
+function _getStored(): string | null {
+  try { return localStorage.getItem('aps_token'); } catch { return null; }
+}
+
 function unwrap<T>(body: any): T {
   // Contract envelope: { success, data, meta }. Be lenient if a raw object slips through.
   return (body && typeof body === 'object' && 'data' in body) ? body.data : body;
@@ -33,12 +40,15 @@ async function login(): Promise<string | null> {
 
 export async function ensureToken(): Promise<string | null> {
   if (_token) return _token;
+  const stored = _getStored();
+  if (stored) { _token = stored; return _token; }
+  // Fallback: auto-login with demo seed so pages hydrate even without a user session.
   if (!_loginPromise) _loginPromise = login().finally(() => { _loginPromise = null; });
   return _loginPromise;
 }
 
 export function token(): string | null {
-  return _token;
+  return _token ?? _getStored();
 }
 
 async function authedGet<T>(path: string): Promise<T> {
