@@ -764,3 +764,15 @@ was **fine-grained without Administration** permission, which can't create repos
 
 **+2 tests** (403 → actionable message, 422 → name-conflict message). Full suite **441 pass / 1
 skip**, ruff clean. The happy path (mocked GitHub) and dry-run preview were already covered and pass.
+
+## D42 — Competitor features: same chrome/truncation hygiene as pains
+
+Re-auditing the cascade after D40 (running the deterministic downstream on the saved 123-evidence
+set) showed the pain garbage was gone, but a **second leak** in the same class remained: competitor
+feature claims promoted into the PRD as "Differentiator:" features were **table/nav chrome** and
+**truncated** — e.g. `"Differentiator: Pricing | Hirevue Candidates: Are"` and `"… phone screens
+for"`. `build_competitor_matrix` had the same gaps the pain extractor did. Added a `_clean_feature`
+guard: reject claims carrying table/nav separators (`|`, `»`, `→`, `::`, `·`), trim trailing
+function words, require ≥2 real words. After the fix the cascade is fully clean — pains, features,
+persona goals, and TRD entities all read as real domain content (no `Couple`/`Friend`, no
+`Pricing | …` chrome). **+1 test**. Full suite **442 pass / 1 skip**, ruff clean.

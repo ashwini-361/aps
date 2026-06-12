@@ -67,6 +67,27 @@ _DENY_SUBSTR = ("marketresearch", "marketreport", "marketsand", "researchreport"
 _FEATURE_CUES = ("support", "integrat", "offer", "feature", "allow", "enable",
                  "provide", "export", "import", "sync", "automat", "dashboard",
                  "api", "real-time", "collaborat", "template", "analytics", "search")
+# Table / nav chrome separators — a "feature" carrying these is a pricing-table or menu fragment
+# ("Pricing | Hirevue Candidates: …"), not a real capability claim. Reject outright.
+_CHROME_MARK = re.compile(r"\s\|\s|»|→|::|·")
+# Trailing function words that leave a feature dangling mid-thought ("… screens for", "… and").
+_FEAT_TRAIL = {"and", "or", "but", "the", "a", "an", "to", "of", "for", "with", "is", "are",
+               "you", "we", "in", "on", "at", "that", "this", "your", "their", "from", "by"}
+
+
+def _clean_feature(s: str) -> str | None:
+    """A competitor feature claim cleaned for promotion into the PRD: no table/nav chrome, no
+    dangling truncation, at least two real words. Returns None if it's not a usable claim."""
+    if _CHROME_MARK.search(s):
+        return None
+    lab = clean_label(s, max_words=8, max_chars=80)
+    toks = lab.split()
+    while toks and toks[-1].lower().strip(",.;:!?") in _FEAT_TRAIL:
+        toks.pop()
+    lab = " ".join(toks).strip(" -–—:.,")
+    if len(toks) < 2 or len(re.sub(r"[^A-Za-z]", "", lab)) < 4:
+        return None
+    return lab
 _PRICE = re.compile(r"(\$\s?\d[\d,]*(?:\.\d+)?\s?(?:/\s?(?:mo|month|yr|year|user|seat))?|free tier|freemium|free plan)", re.I)
 _SPLIT = re.compile(r"[.!?\n;]")
 _HOST = re.compile(r"^https?://(?:www\.)?([^/]+)", re.I)
@@ -175,9 +196,11 @@ class BuildCompetitorMatrix(BaseTool):
                         key = low[:50]
                         if key not in seen:
                             seen.add(key)
-                            # clean to a short readable phrase — these can be promoted into
-                            # the PRD as differentiator features, so they must not be raw chrome.
-                            feats.append(clean_label(s) or s)
+                            # clean to a short readable phrase — these can be promoted into the
+                            # PRD as differentiator features, so they must not be raw chrome.
+                            cleaned = _clean_feature(s)
+                            if cleaned:
+                                feats.append(cleaned)
                     if len(feats) >= args.max_features_each:
                         break
             rows.append(Competitor(name=name, url=url, features=feats, pricing=pricing,
