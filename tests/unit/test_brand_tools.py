@@ -12,7 +12,7 @@ def test_registry_exposes_brand_namespace():
     from aps.tools.registry import load_registry
     reg = load_registry()
     assert len(reg["brand"]) == 4
-    assert sum(len(v) for v in reg.values()) == 64
+    assert sum(len(v) for v in reg.values()) == 66
 
 
 def test_logo_is_valid_svg_and_deterministic():

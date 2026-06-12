@@ -11,7 +11,7 @@ def test_registry_exposes_funding_namespace():
     from aps.tools.registry import load_registry
     reg = load_registry()
     assert len(reg["funding"]) == 3
-    assert sum(len(v) for v in reg.values()) == 64
+    assert sum(len(v) for v in reg.values()) == 66
 
 
 def test_parse_tam_picks_largest_figure():

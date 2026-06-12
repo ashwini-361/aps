@@ -1,6 +1,6 @@
-"""Registry & Req-1 invariants: exactly 64 model-callable tools, cleanly scoped.
+"""Registry & Req-1 invariants: exactly 66 model-callable tools, cleanly scoped.
 
-(52 core + 4 brand (P1) + 5 legal (P2) + 3 funding (P3) Launch Studio tools.)
+(52 core + Launch Studio: 4 brand (P1) + 5 legal (P2) + 3 funding (P3) + 2 availability (P4).)
 """
 from __future__ import annotations
 
@@ -12,11 +12,12 @@ from aps.state.models import ToolResult
 EXPECTED = {
     "retrieval": 20, "analysis": 10, "product": 6, "architecture": 6,
     "execution": 6, "presentation": 4, "brand": 4, "legal": 5, "funding": 3,
+    "availability": 2,
 }
 
 
-def test_total_is_64():
-    assert len(all_tools()) == 64
+def test_total_is_66():
+    assert len(all_tools()) == 66
 
 
 def test_namespace_counts():

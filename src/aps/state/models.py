@@ -166,6 +166,19 @@ class FundingPackage(BaseModel):
     rounds: list[dict[str, Any]] = []          # [{round, amount, timing, milestones}]
 
 
+class AvailabilityReport(BaseModel):
+    """Name availability check (Launch Studio Phase 4): domains + trademark. The first agent
+    with live retrieval — domain status is real (RDAP); trademark is indicative. Additive to
+    the contract; produced by the Availability agent in a parallel branch behind
+    APS_ENABLE_TRADEMARK.
+    """
+    company_name: str = ""
+    domains: list[dict[str, Any]] = []         # [{domain, status, source}] available|registered|unknown
+    trademarks: list[dict[str, Any]] = []      # [{mark, jurisdiction, status, source, note}]
+    recommended_domain: str = ""
+    summary: str = ""
+
+
 # --------------------------------------------------------------------------- #
 # Tool I/O
 # --------------------------------------------------------------------------- #
@@ -209,5 +222,6 @@ class StudioState(BaseModel):
     brand: BrandPackage | None = None
     legal: LegalPackage | None = None
     funding: FundingPackage | None = None
+    availability: AvailabilityReport | None = None
     tool_calls: int = 0
     events: list[Event] = []

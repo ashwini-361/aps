@@ -58,6 +58,19 @@ def _funding_enabled() -> bool:
     return os.getenv("APS_ENABLE_FUNDING", "true").lower() == "true"
 
 
+# Launch Studio Phase 4: the Availability agent (domain + trademark) runs as a PARALLEL branch
+# off `product` (it needs only the brand name), terminating at END. Default ON; light + heavily
+# cached (6h TTL), so even with live RDAP calls it adds ~0 to a warm run. It is the first agent
+# that does live network I/O, so — like the keyless-research gate — it is OFF by default under
+# pytest (the suite stays hermetic/offline); an explicit APS_ENABLE_TRADEMARK always wins, so the
+# availability tests opt in (and stub `http`).
+def _availability_enabled() -> bool:
+    val = os.getenv("APS_ENABLE_TRADEMARK")
+    if val is None:
+        return "pytest" not in sys.modules
+    return val.lower() == "true"
+
+
 # --------------------------------------------------------------------------- #
 # Nodes — one per subagent. Each emits start/artifact/end and returns a typed update.
 # --------------------------------------------------------------------------- #
@@ -176,6 +189,22 @@ def _funding_node(bus: EventBus, run_id: str):
     return node
 
 
+def _availability_node(bus: EventBus, run_id: str):
+    """Parallel branch (Launch Studio Phase 4): brand name → AvailabilityReport (domain +
+    trademark). Live, cached retrieval; returns ONLY {"availability": ...}. Tool calls stream
+    live via the `trace` sink.
+    """
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "availability"})
+        from aps.agents.availability.agent import run_availability
+        report = _safe(bus, run_id, "availability", lambda: run_availability(state))
+        if report is not None:
+            _emit(bus, run_id, "artifact_ready", {"name": "availability"})
+        _emit(bus, run_id, "agent_end", {"agent": "availability"})
+        return {"availability": report}
+    return node
+
+
 def _presentation_node(bus: EventBus, run_id: str):
     def node(state: StudioState) -> dict:
         _emit(bus, run_id, "agent_start", {"agent": "presentation"})
@@ -230,6 +259,13 @@ def build_graph(bus: EventBus, run_id: str):
         g.add_node("funding", _funding_node(bus, run_id))
         g.add_edge("execution", "funding")
         g.add_edge("funding", END)
+    # Launch Studio Phase 4: fan `availability` out from product (it needs only the brand name),
+    # in parallel, terminating at END. Writes only `{"availability": ...}` → no `current_agent`
+    # collision. Off ⇒ graph unchanged.
+    if _availability_enabled():
+        g.add_node("availability", _availability_node(bus, run_id))
+        g.add_edge("product", "availability")
+        g.add_edge("availability", END)
     return g.compile()
 
 

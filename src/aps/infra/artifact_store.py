@@ -18,7 +18,8 @@ from pathlib import Path
 
 from aps.state.models import StudioState
 
-_ARTIFACTS = ("research", "prd", "trd", "execution", "pitch", "brand", "legal", "funding")
+_ARTIFACTS = ("research", "prd", "trd", "execution", "pitch", "brand", "legal", "funding",
+              "availability")
 
 
 def _root() -> Path:

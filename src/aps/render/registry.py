@@ -10,10 +10,11 @@ from typing import Callable
 
 from aps.state.models import (
     ResearchReturn, PRD, TRD, ExecutionPlan, PitchPackage, BrandPackage, LegalPackage,
-    FundingPackage,
+    FundingPackage, AvailabilityReport,
 )
 from aps.render import (
     research_md, prd_md, trd_md, execution_md, pitch_md, brand_md, legal_md, funding_md,
+    availability_md,
 )
 
 # artifact name -> (model type, render fn)
@@ -26,6 +27,7 @@ _MODELS = {
     "brand": BrandPackage,
     "legal": LegalPackage,
     "funding": FundingPackage,
+    "availability": AvailabilityReport,
 }
 
 RENDERERS: dict[str, Callable] = {
@@ -37,6 +39,7 @@ RENDERERS: dict[str, Callable] = {
     "brand": brand_md.render,
     "legal": legal_md.render,
     "funding": funding_md.render,
+    "availability": availability_md.render,
 }
 
 

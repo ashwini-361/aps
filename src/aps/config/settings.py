@@ -114,6 +114,11 @@ class Settings(BaseSettings):
     # pitch deck outline + illustrative financials + fundraising roadmap from existing artifacts.
     enable_funding: bool = True
 
+    # ── launch studio (Phase 4: trademark/domain) ───────────────────────────
+    # Availability agent (domain via RDAP + indicative trademark) runs as a parallel branch off
+    # product; default on via APS_ENABLE_TRADEMARK. Light + heavily cached (6h TTL).
+    enable_trademark: bool = True
+
     # ── api auth ─────────────────────────────────────────────────────────────
     api_key: str = "dev-key"
 
