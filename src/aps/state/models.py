@@ -151,6 +151,21 @@ class LegalPackage(BaseModel):
     documents: list[LegalDocument] = []
 
 
+class FundingPackage(BaseModel):
+    """Investor-facing funding pack (Launch Studio Phase 3). Deterministic, assembled from the
+    Research/PRD/Execution artifacts already in state — no LLM, no network. Additive to the
+    contract; produced by the Funding agent in a parallel branch behind APS_ENABLE_FUNDING.
+
+    Financials are an illustrative model built on clearly-labelled assumptions, not a forecast.
+    """
+    company_name: str = ""
+    ask: str = ""                              # headline current raise
+    deck_slides: list[dict[str, Any]] = []     # [{title, bullets:[...]}] — pitch deck outline
+    financials: dict[str, Any] = {}            # {assumptions, years:[...], notes}
+    use_of_funds: list[dict[str, Any]] = []    # [{area, pct, detail}]
+    rounds: list[dict[str, Any]] = []          # [{round, amount, timing, milestones}]
+
+
 # --------------------------------------------------------------------------- #
 # Tool I/O
 # --------------------------------------------------------------------------- #
@@ -193,5 +208,6 @@ class StudioState(BaseModel):
     pitch: PitchPackage | None = None
     brand: BrandPackage | None = None
     legal: LegalPackage | None = None
+    funding: FundingPackage | None = None
     tool_calls: int = 0
     events: list[Event] = []

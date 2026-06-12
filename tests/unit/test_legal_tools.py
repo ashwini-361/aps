@@ -18,7 +18,7 @@ def test_registry_exposes_legal_namespace():
     from aps.tools.registry import load_registry
     reg = load_registry()
     assert len(reg["legal"]) == 5
-    assert sum(len(v) for v in reg.values()) == 61
+    assert sum(len(v) for v in reg.values()) == 64
 
 
 def test_every_doc_has_disclaimer_company_and_kind():

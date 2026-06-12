@@ -21,6 +21,7 @@ TOOL_PACKAGES = (
     "aps.tools.presentation",
     "aps.tools.brand",
     "aps.tools.legal",
+    "aps.tools.funding",
 )
 
 

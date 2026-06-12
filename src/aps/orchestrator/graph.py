@@ -51,6 +51,13 @@ def _legal_enabled() -> bool:
     return os.getenv("APS_ENABLE_LEGAL", "true").lower() == "true"
 
 
+# Launch Studio Phase 3: the Funding agent runs as a PARALLEL branch off `execution` (it reuses
+# the research market size, PRD features, and the execution infra/roadmap), terminating at END
+# alongside `presentation`. Default ON; APS_ENABLE_FUNDING=false restores the prior graph.
+def _funding_enabled() -> bool:
+    return os.getenv("APS_ENABLE_FUNDING", "true").lower() == "true"
+
+
 # --------------------------------------------------------------------------- #
 # Nodes — one per subagent. Each emits start/artifact/end and returns a typed update.
 # --------------------------------------------------------------------------- #
@@ -151,6 +158,24 @@ def _legal_node(bus: EventBus, run_id: str):
     return node
 
 
+def _funding_node(bus: EventBus, run_id: str):
+    """Parallel branch (Launch Studio Phase 3): Research/PRD/Execution → FundingPackage.
+
+    Returns ONLY {"funding": ...}. Runs after `execution`, so the research market size, PRD
+    features, and the execution infra/roadmap are all in state. Tool calls stream live via the
+    `trace` sink.
+    """
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "funding"})
+        from aps.agents.funding.agent import run_funding
+        funding = _safe(bus, run_id, "funding", lambda: run_funding(state))
+        if funding is not None:
+            _emit(bus, run_id, "artifact_ready", {"name": "funding"})
+        _emit(bus, run_id, "agent_end", {"agent": "funding"})
+        return {"funding": funding}
+    return node
+
+
 def _presentation_node(bus: EventBus, run_id: str):
     def node(state: StudioState) -> dict:
         _emit(bus, run_id, "agent_start", {"agent": "presentation"})
@@ -197,6 +222,14 @@ def build_graph(bus: EventBus, run_id: str):
         g.add_node("legal", _legal_node(bus, run_id))
         g.add_edge("architecture", "legal")
         g.add_edge("legal", END)
+    # Launch Studio Phase 3: fan `funding` out from execution (it reuses research market size,
+    # PRD features, and the execution infra/roadmap), in parallel with `presentation`,
+    # terminating at END. Writes only `{"funding": ...}` → no `current_agent` collision. Off ⇒
+    # graph unchanged.
+    if _funding_enabled():
+        g.add_node("funding", _funding_node(bus, run_id))
+        g.add_edge("execution", "funding")
+        g.add_edge("funding", END)
     return g.compile()
 
 

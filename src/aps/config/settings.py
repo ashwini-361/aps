@@ -109,6 +109,11 @@ class Settings(BaseSettings):
     enable_legal: bool = True
     legal_jurisdiction: str = "India"
 
+    # ── launch studio (Phase 3: funding pack) ───────────────────────────────
+    # Funding agent runs as a parallel branch off execution (default on via APS_ENABLE_FUNDING):
+    # pitch deck outline + illustrative financials + fundraising roadmap from existing artifacts.
+    enable_funding: bool = True
+
     # ── api auth ─────────────────────────────────────────────────────────────
     api_key: str = "dev-key"
 
