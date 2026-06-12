@@ -97,6 +97,11 @@ class Settings(BaseSettings):
     # ── demo resilience ─────────────────────────────────────────────────────
     allow_fixture_fallback: bool = True
 
+    # ── launch studio (Phase 1) ─────────────────────────────────────────────
+    # Brand agent runs as a parallel graph branch; the orchestrator reads the env flag
+    # APS_ENABLE_BRAND directly (default on). This is the typed surface for the same switch.
+    enable_brand: bool = True
+
     # ── api auth ─────────────────────────────────────────────────────────────
     api_key: str = "dev-key"
 

@@ -36,6 +36,12 @@ PREFLIGHT = os.getenv("APS_PREFLIGHT", "true").lower() == "true"
 # tools) before the labeled stub. Off under pytest so the suite stays hermetic (no live calls).
 KEYLESS = (os.getenv("APS_KEYLESS_FALLBACK", "true").lower() == "true"
            and "pytest" not in sys.modules)
+# Launch Studio Phase 1: the Brand agent runs as a PARALLEL branch off `product`, fanning
+# back in at `presentation`. Default ON; APS_ENABLE_BRAND=false restores the exact linear
+# graph. Brand is deterministic (no LLM/network) and faster than the arch→exec chain it runs
+# beside, so it adds ~0 wall-clock.
+def _brand_enabled() -> bool:
+    return os.getenv("APS_ENABLE_BRAND", "true").lower() == "true"
 
 
 # --------------------------------------------------------------------------- #
@@ -101,6 +107,25 @@ def _execution_node(bus: EventBus, run_id: str):
     return node
 
 
+def _brand_node(bus: EventBus, run_id: str):
+    """Parallel branch (Launch Studio Phase 1): idea/PRD → BrandPackage.
+
+    Returns ONLY {"brand": ...} — it must never write a key another parallel node writes
+    (e.g. `current_agent`), or LangGraph raises InvalidUpdateError on the concurrent update.
+    The arch/exec branch keeps ownership of `current_agent`. Tool calls stream live via the
+    `trace` sink installed in run_sync, so every brand tool emits tool_call/tool_result.
+    """
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "brand"})
+        from aps.agents.brand.agent import run_brand
+        brand = _safe(bus, run_id, "brand", lambda: run_brand(state))
+        if brand is not None:
+            _emit(bus, run_id, "artifact_ready", {"name": "brand"})
+        _emit(bus, run_id, "agent_end", {"agent": "brand"})
+        return {"brand": brand}
+    return node
+
+
 def _presentation_node(bus: EventBus, run_id: str):
     def node(state: StudioState) -> dict:
         _emit(bus, run_id, "agent_start", {"agent": "presentation"})
@@ -127,7 +152,18 @@ def build_graph(bus: EventBus, run_id: str):
     g.add_edge("product", "architecture")
     g.add_edge("architecture", "execution")
     g.add_edge("execution", "presentation")
+    # Launch Studio Phase 1: fan `brand` out from product, running in parallel with the
+    # architecture→execution→presentation chain, and terminate it directly at END. Brand is an
+    # independent artifact (presentation doesn't consume it), so it does NOT fan back into
+    # presentation — that would make the shorter brand branch trigger presentation early and
+    # collide with `execution` on the single-writer `current_agent` channel. Sinking brand at
+    # END keeps the two branches on disjoint channels (brand writes only `brand`), so there's
+    # never a concurrent write. Off ⇒ the exact linear graph above.
     g.add_edge("presentation", END)
+    if _brand_enabled():
+        g.add_node("brand", _brand_node(bus, run_id))
+        g.add_edge("product", "brand")
+        g.add_edge("brand", END)
     return g.compile()
 
 

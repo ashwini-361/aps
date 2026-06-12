@@ -41,8 +41,9 @@ def run_presentation(state: StudioState) -> PitchPackage:
     memo = call(t, "generate_investor_memo",
                 idea=state.idea, market_size=market_size, competitors=competitors,
                 mvp_scope=mvp_scope, infra_cost=infra_cost)
+    from aps.tools.registry import all_tools
     brief = call(t, "generate_judge_brief",
-                 idea=state.idea, tool_count=52, artifacts=artifacts)
+                 idea=state.idea, tool_count=len(all_tools()), artifacts=artifacts)
 
     return PitchPackage(
         pitch_outline=pitch_outline,

@@ -109,6 +109,26 @@ class PitchPackage(BaseModel):
     investor_memo: str = ""
 
 
+class BrandPackage(BaseModel):
+    """Brand identity + launch campaign. Deterministic, SVG-native, no image model.
+
+    Additive to the contract (Launch Studio Phase 1): produced by the Brand agent in a
+    parallel graph branch behind APS_ENABLE_BRAND. Existing consumers ignore it.
+    """
+    name: str = ""                 # the derived brand/product name
+    logo_svg: str = ""             # mark + wordmark lockup
+    logo_mark_svg: str = ""        # mark only (favicon/app-icon use)
+    brand_sheet_svg: str = ""      # shareable card: lockup + palette + taglines
+    palette: list[str] = []        # [primary, accent, ink]
+    taglines: list[str] = []
+    positioning: str = ""
+    value_props: list[str] = []
+    brand_voice: str = ""
+    channels: list[dict[str, Any]] = []
+    launch_sequence: list[dict[str, Any]] = []
+    sample_posts: list[dict[str, Any]] = []
+
+
 # --------------------------------------------------------------------------- #
 # Tool I/O
 # --------------------------------------------------------------------------- #
@@ -149,5 +169,6 @@ class StudioState(BaseModel):
     trd: TRD | None = None
     execution: ExecutionPlan | None = None
     pitch: PitchPackage | None = None
+    brand: BrandPackage | None = None
     tool_calls: int = 0
     events: list[Event] = []

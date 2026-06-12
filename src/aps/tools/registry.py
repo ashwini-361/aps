@@ -19,6 +19,7 @@ TOOL_PACKAGES = (
     "aps.tools.architecture",
     "aps.tools.execution",
     "aps.tools.presentation",
+    "aps.tools.brand",
 )
 
 

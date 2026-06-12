@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from typing import Callable
 
-from aps.state.models import ResearchReturn, PRD, TRD, ExecutionPlan, PitchPackage
-from aps.render import research_md, prd_md, trd_md, execution_md, pitch_md
+from aps.state.models import ResearchReturn, PRD, TRD, ExecutionPlan, PitchPackage, BrandPackage
+from aps.render import research_md, prd_md, trd_md, execution_md, pitch_md, brand_md
 
 # artifact name -> (model type, render fn)
 _MODELS = {
@@ -18,6 +18,7 @@ _MODELS = {
     "trd": TRD,
     "execution": ExecutionPlan,
     "pitch": PitchPackage,
+    "brand": BrandPackage,
 }
 
 RENDERERS: dict[str, Callable] = {
@@ -26,6 +27,7 @@ RENDERERS: dict[str, Callable] = {
     "trd": trd_md.render,
     "execution": execution_md.render,
     "pitch": pitch_md.render,
+    "brand": brand_md.render,
 }
 
 
