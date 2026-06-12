@@ -19,6 +19,11 @@ TOOL_PACKAGES = (
     "aps.tools.architecture",
     "aps.tools.execution",
     "aps.tools.presentation",
+    "aps.tools.brand",
+    "aps.tools.legal",
+    "aps.tools.funding",
+    "aps.tools.availability",
+    "aps.tools.compliance",
 )
 
 

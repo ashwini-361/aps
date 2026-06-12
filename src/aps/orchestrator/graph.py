@@ -36,6 +36,47 @@ PREFLIGHT = os.getenv("APS_PREFLIGHT", "true").lower() == "true"
 # tools) before the labeled stub. Off under pytest so the suite stays hermetic (no live calls).
 KEYLESS = (os.getenv("APS_KEYLESS_FALLBACK", "true").lower() == "true"
            and "pytest" not in sys.modules)
+# Launch Studio Phase 1: the Brand agent runs as a PARALLEL branch off `product`, fanning
+# back in at `presentation`. Default ON; APS_ENABLE_BRAND=false restores the exact linear
+# graph. Brand is deterministic (no LLM/network) and faster than the arch→exec chain it runs
+# beside, so it adds ~0 wall-clock.
+def _brand_enabled() -> bool:
+    return os.getenv("APS_ENABLE_BRAND", "true").lower() == "true"
+
+
+# Launch Studio Phase 2: the Legal agent runs as a PARALLEL branch off `architecture` (so its
+# privacy policy can read the TRD data model), terminating at END alongside the
+# execution→presentation chain. Default ON; APS_ENABLE_LEGAL=false restores the prior graph.
+def _legal_enabled() -> bool:
+    return os.getenv("APS_ENABLE_LEGAL", "true").lower() == "true"
+
+
+# Launch Studio Phase 3: the Funding agent runs as a PARALLEL branch off `execution` (it reuses
+# the research market size, PRD features, and the execution infra/roadmap), terminating at END
+# alongside `presentation`. Default ON; APS_ENABLE_FUNDING=false restores the prior graph.
+def _funding_enabled() -> bool:
+    return os.getenv("APS_ENABLE_FUNDING", "true").lower() == "true"
+
+
+# Launch Studio Phase 4: the Availability agent (domain + trademark) runs as a PARALLEL branch
+# off `product` (it needs only the brand name), terminating at END. Default ON; light + heavily
+# cached (6h TTL), so even with live RDAP calls it adds ~0 to a warm run. It is the first agent
+# that does live network I/O, so — like the keyless-research gate — it is OFF by default under
+# pytest (the suite stays hermetic/offline); an explicit APS_ENABLE_TRADEMARK always wins, so the
+# availability tests opt in (and stub `http`).
+def _availability_enabled() -> bool:
+    val = os.getenv("APS_ENABLE_TRADEMARK")
+    if val is None:
+        return "pytest" not in sys.modules
+    return val.lower() == "true"
+
+
+# Launch Studio Phase 5: the Compliance agent runs as a PARALLEL branch off `architecture` (it
+# needs the TRD data model), terminating at END. GATED HARD — default OFF; it only runs when
+# APS_ENABLE_COMPLIANCE is explicitly true. The deterministic core needs no key; the live
+# guidance is 24h-cached + fixture-fallback. When off, there is NO compliance node.
+def _compliance_enabled() -> bool:
+    return os.getenv("APS_ENABLE_COMPLIANCE", "false").lower() == "true"
 
 
 # --------------------------------------------------------------------------- #
@@ -101,6 +142,93 @@ def _execution_node(bus: EventBus, run_id: str):
     return node
 
 
+def _brand_node(bus: EventBus, run_id: str):
+    """Parallel branch (Launch Studio Phase 1): idea/PRD → BrandPackage.
+
+    Returns ONLY {"brand": ...} — it must never write a key another parallel node writes
+    (e.g. `current_agent`), or LangGraph raises InvalidUpdateError on the concurrent update.
+    The arch/exec branch keeps ownership of `current_agent`. Tool calls stream live via the
+    `trace` sink installed in run_sync, so every brand tool emits tool_call/tool_result.
+    """
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "brand"})
+        from aps.agents.brand.agent import run_brand
+        brand = _safe(bus, run_id, "brand", lambda: run_brand(state))
+        if brand is not None:
+            _emit(bus, run_id, "artifact_ready", {"name": "brand"})
+        _emit(bus, run_id, "agent_end", {"agent": "brand"})
+        return {"brand": brand}
+    return node
+
+
+def _legal_node(bus: EventBus, run_id: str):
+    """Parallel branch (Launch Studio Phase 2): idea/brand/TRD → LegalPackage.
+
+    Returns ONLY {"legal": ...} — like the brand node, it must never write a key another
+    parallel node writes (e.g. `current_agent`). Runs after `architecture`, so it can read the
+    TRD data model for the privacy policy. Tool calls stream live via the `trace` sink.
+    """
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "legal"})
+        from aps.agents.legal.agent import run_legal
+        legal = _safe(bus, run_id, "legal", lambda: run_legal(state))
+        if legal is not None:
+            _emit(bus, run_id, "artifact_ready", {"name": "legal"})
+        _emit(bus, run_id, "agent_end", {"agent": "legal"})
+        return {"legal": legal}
+    return node
+
+
+def _funding_node(bus: EventBus, run_id: str):
+    """Parallel branch (Launch Studio Phase 3): Research/PRD/Execution → FundingPackage.
+
+    Returns ONLY {"funding": ...}. Runs after `execution`, so the research market size, PRD
+    features, and the execution infra/roadmap are all in state. Tool calls stream live via the
+    `trace` sink.
+    """
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "funding"})
+        from aps.agents.funding.agent import run_funding
+        funding = _safe(bus, run_id, "funding", lambda: run_funding(state))
+        if funding is not None:
+            _emit(bus, run_id, "artifact_ready", {"name": "funding"})
+        _emit(bus, run_id, "agent_end", {"agent": "funding"})
+        return {"funding": funding}
+    return node
+
+
+def _availability_node(bus: EventBus, run_id: str):
+    """Parallel branch (Launch Studio Phase 4): brand name → AvailabilityReport (domain +
+    trademark). Live, cached retrieval; returns ONLY {"availability": ...}. Tool calls stream
+    live via the `trace` sink.
+    """
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "availability"})
+        from aps.agents.availability.agent import run_availability
+        report = _safe(bus, run_id, "availability", lambda: run_availability(state))
+        if report is not None:
+            _emit(bus, run_id, "artifact_ready", {"name": "availability"})
+        _emit(bus, run_id, "agent_end", {"agent": "availability"})
+        return {"availability": report}
+    return node
+
+
+def _compliance_node(bus: EventBus, run_id: str):
+    """Parallel branch (Launch Studio Phase 5, gated hard): country + TRD data model →
+    ComplianceReport. Deterministic core + cached live citations. Returns ONLY
+    {"compliance": ...}. Tool calls stream live via the `trace` sink.
+    """
+    def node(state: StudioState) -> dict:
+        _emit(bus, run_id, "agent_start", {"agent": "compliance"})
+        from aps.agents.compliance.agent import run_compliance
+        report = _safe(bus, run_id, "compliance", lambda: run_compliance(state))
+        if report is not None:
+            _emit(bus, run_id, "artifact_ready", {"name": "compliance"})
+        _emit(bus, run_id, "agent_end", {"agent": "compliance"})
+        return {"compliance": report}
+    return node
+
+
 def _presentation_node(bus: EventBus, run_id: str):
     def node(state: StudioState) -> dict:
         _emit(bus, run_id, "agent_start", {"agent": "presentation"})
@@ -127,7 +255,48 @@ def build_graph(bus: EventBus, run_id: str):
     g.add_edge("product", "architecture")
     g.add_edge("architecture", "execution")
     g.add_edge("execution", "presentation")
+    # Launch Studio Phase 1: fan `brand` out from product, running in parallel with the
+    # architecture→execution→presentation chain, and terminate it directly at END. Brand is an
+    # independent artifact (presentation doesn't consume it), so it does NOT fan back into
+    # presentation — that would make the shorter brand branch trigger presentation early and
+    # collide with `execution` on the single-writer `current_agent` channel. Sinking brand at
+    # END keeps the two branches on disjoint channels (brand writes only `brand`), so there's
+    # never a concurrent write. Off ⇒ the exact linear graph above.
     g.add_edge("presentation", END)
+    if _brand_enabled():
+        g.add_node("brand", _brand_node(bus, run_id))
+        g.add_edge("product", "brand")
+        g.add_edge("brand", END)
+    # Launch Studio Phase 2: fan `legal` out from architecture (it reads the TRD data model for
+    # the privacy policy), in parallel with execution→presentation, terminating at END. Like
+    # brand, the legal node writes only `{"legal": ...}`, so there's no concurrent write to the
+    # single-writer `current_agent` channel. Off ⇒ the graph is unchanged.
+    if _legal_enabled():
+        g.add_node("legal", _legal_node(bus, run_id))
+        g.add_edge("architecture", "legal")
+        g.add_edge("legal", END)
+    # Launch Studio Phase 3: fan `funding` out from execution (it reuses research market size,
+    # PRD features, and the execution infra/roadmap), in parallel with `presentation`,
+    # terminating at END. Writes only `{"funding": ...}` → no `current_agent` collision. Off ⇒
+    # graph unchanged.
+    if _funding_enabled():
+        g.add_node("funding", _funding_node(bus, run_id))
+        g.add_edge("execution", "funding")
+        g.add_edge("funding", END)
+    # Launch Studio Phase 4: fan `availability` out from product (it needs only the brand name),
+    # in parallel, terminating at END. Writes only `{"availability": ...}` → no `current_agent`
+    # collision. Off ⇒ graph unchanged.
+    if _availability_enabled():
+        g.add_node("availability", _availability_node(bus, run_id))
+        g.add_edge("product", "availability")
+        g.add_edge("availability", END)
+    # Launch Studio Phase 5 (gated hard): fan `compliance` out from architecture (it needs the
+    # TRD data model), in parallel, terminating at END. Only added when APS_ENABLE_COMPLIANCE is
+    # true. Writes only `{"compliance": ...}` → no `current_agent` collision.
+    if _compliance_enabled():
+        g.add_node("compliance", _compliance_node(bus, run_id))
+        g.add_edge("architecture", "compliance")
+        g.add_edge("compliance", END)
     return g.compile()
 
 

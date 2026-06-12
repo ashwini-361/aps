@@ -97,6 +97,35 @@ class Settings(BaseSettings):
     # ── demo resilience ─────────────────────────────────────────────────────
     allow_fixture_fallback: bool = True
 
+    # ── launch studio (Phase 1) ─────────────────────────────────────────────
+    # Brand agent runs as a parallel graph branch; the orchestrator reads the env flag
+    # APS_ENABLE_BRAND directly (default on). This is the typed surface for the same switch.
+    enable_brand: bool = True
+
+    # ── launch studio (Phase 2: legal docs) ─────────────────────────────────
+    # Legal agent runs as a parallel branch off architecture (default on via APS_ENABLE_LEGAL).
+    # Jurisdiction drives the cited privacy regime + employment framing (env:
+    # APS_LEGAL_JURISDICTION; default India/DPDP — EU/UK/US-Delaware also supported).
+    enable_legal: bool = True
+    legal_jurisdiction: str = "India"
+
+    # ── launch studio (Phase 3: funding pack) ───────────────────────────────
+    # Funding agent runs as a parallel branch off execution (default on via APS_ENABLE_FUNDING):
+    # pitch deck outline + illustrative financials + fundraising roadmap from existing artifacts.
+    enable_funding: bool = True
+
+    # ── launch studio (Phase 4: trademark/domain) ───────────────────────────
+    # Availability agent (domain via RDAP + indicative trademark) runs as a parallel branch off
+    # product; default on via APS_ENABLE_TRADEMARK. Light + heavily cached (6h TTL).
+    enable_trademark: bool = True
+
+    # ── launch studio (Phase 5: compliance) ─────────────────────────────────
+    # Compliance agent runs as a parallel branch off architecture. GATED HARD — default OFF;
+    # runs only when APS_ENABLE_COMPLIANCE=true. Country drives the cited privacy regime
+    # (APS_COMPLIANCE_COUNTRY; falls back to legal_jurisdiction). Live guidance cached 24h.
+    enable_compliance: bool = False
+    compliance_country: str = ""
+
     # ── api auth ─────────────────────────────────────────────────────────────
     api_key: str = "dev-key"
 

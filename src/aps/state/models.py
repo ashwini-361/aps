@@ -109,6 +109,91 @@ class PitchPackage(BaseModel):
     investor_memo: str = ""
 
 
+class BrandPackage(BaseModel):
+    """Brand identity + launch campaign. Deterministic, SVG-native, no image model.
+
+    Additive to the contract (Launch Studio Phase 1): produced by the Brand agent in a
+    parallel graph branch behind APS_ENABLE_BRAND. Existing consumers ignore it.
+    """
+    name: str = ""                 # the derived brand/product name
+    logo_svg: str = ""             # mark + wordmark lockup
+    logo_mark_svg: str = ""        # mark only (favicon/app-icon use)
+    brand_sheet_svg: str = ""      # shareable card: lockup + palette + taglines
+    palette: list[str] = []        # [primary, accent, ink]
+    taglines: list[str] = []
+    positioning: str = ""
+    value_props: list[str] = []
+    brand_voice: str = ""
+    channels: list[dict[str, Any]] = []
+    launch_sequence: list[dict[str, Any]] = []
+    sample_posts: list[dict[str, Any]] = []
+
+
+class LegalDocument(BaseModel):
+    """One generated legal document. A deterministic template, NOT legal advice."""
+    title: str = ""
+    kind: str = ""              # privacy_policy | tos | nda | founders_agreement | employment
+    body: str = ""             # Markdown
+    placeholders: list[str] = []   # party-specific fields a lawyer must still fill in
+
+
+class LegalPackage(BaseModel):
+    """Founder-grade legal scaffolding (Launch Studio Phase 2). Deterministic templates from
+    jurisdiction + company facts already in state — no LLM, no network. Additive to the
+    contract; produced by the Legal agent in a parallel branch behind APS_ENABLE_LEGAL.
+
+    These are templates only — every document carries a NOT-LEGAL-ADVICE disclaimer.
+    """
+    company_name: str = ""
+    jurisdiction: str = ""
+    governing_law: str = ""
+    disclaimer: str = ""
+    documents: list[LegalDocument] = []
+
+
+class FundingPackage(BaseModel):
+    """Investor-facing funding pack (Launch Studio Phase 3). Deterministic, assembled from the
+    Research/PRD/Execution artifacts already in state — no LLM, no network. Additive to the
+    contract; produced by the Funding agent in a parallel branch behind APS_ENABLE_FUNDING.
+
+    Financials are an illustrative model built on clearly-labelled assumptions, not a forecast.
+    """
+    company_name: str = ""
+    ask: str = ""                              # headline current raise
+    deck_slides: list[dict[str, Any]] = []     # [{title, bullets:[...]}] — pitch deck outline
+    financials: dict[str, Any] = {}            # {assumptions, years:[...], notes}
+    use_of_funds: list[dict[str, Any]] = []    # [{area, pct, detail}]
+    rounds: list[dict[str, Any]] = []          # [{round, amount, timing, milestones}]
+
+
+class AvailabilityReport(BaseModel):
+    """Name availability check (Launch Studio Phase 4): domains + trademark. The first agent
+    with live retrieval — domain status is real (RDAP); trademark is indicative. Additive to
+    the contract; produced by the Availability agent in a parallel branch behind
+    APS_ENABLE_TRADEMARK.
+    """
+    company_name: str = ""
+    domains: list[dict[str, Any]] = []         # [{domain, status, source}] available|registered|unknown
+    trademarks: list[dict[str, Any]] = []      # [{mark, jurisdiction, status, source, note}]
+    recommended_domain: str = ""
+    summary: str = ""
+
+
+class ComplianceReport(BaseModel):
+    """Regulatory-compliance scaffolding (Launch Studio Phase 5, gated hard). Deterministic
+    applicability + checklist from the TRD data model + country, plus best-effort cached live
+    guidance citations. Additive; produced by the Compliance agent ONLY when APS_ENABLE_COMPLIANCE
+    is set (default off). Scaffolding, not legal/compliance advice.
+    """
+    country: str = ""
+    regimes: list[dict[str, Any]] = []     # [{name, applicable, why, obligations:[...]}]
+    checklist: list[dict[str, Any]] = []   # [{item, regime, status}]
+    sources: list[Evidence] = []           # live citations when enrichment ran
+    summary: str = ""
+    degraded: bool = False                 # True when only the deterministic core ran (no live evidence)
+    note: str = ""
+
+
 # --------------------------------------------------------------------------- #
 # Tool I/O
 # --------------------------------------------------------------------------- #
@@ -149,5 +234,10 @@ class StudioState(BaseModel):
     trd: TRD | None = None
     execution: ExecutionPlan | None = None
     pitch: PitchPackage | None = None
+    brand: BrandPackage | None = None
+    legal: LegalPackage | None = None
+    funding: FundingPackage | None = None
+    availability: AvailabilityReport | None = None
+    compliance: ComplianceReport | None = None
     tool_calls: int = 0
     events: list[Event] = []

@@ -40,6 +40,10 @@ class BaseTool:
     namespace: str = ""
     description: str = ""
     args_schema: type[BaseModel]
+    # Read-through cache TTL in seconds. None ⇒ not cached unless namespace == "retrieval"
+    # (which uses the default TTL). Slow-changing live tools (domain/trademark, compliance —
+    # plan Phase 4/5) set a long TTL so repeat runs are near-free.
+    cache_ttl: int | None = None
 
     def run(self, **kwargs) -> ToolResult:
         # Central instrumentation: every tool call is counted + logged here, so
@@ -64,17 +68,22 @@ class BaseTool:
         return result
 
     def _cached_or_run(self, args: BaseModel, kwargs: dict) -> ToolResult:
-        """Read-through cache for retrieval tools (plan 1.2); compute directly otherwise.
+        """Read-through cache for retrieval/live tools (plan 1.2 + Phase 4/5); compute directly
+        otherwise.
 
-        Only retrieval tools (network I/O, hashable args) are cached — analysis tools are
-        deterministic and take `list[Evidence]`, which isn't usefully hashable. A cache hit
-        is returned as a DEEP COPY so a downstream in-place mutation (fixture title stamping,
-        compression filtering) on one run can never corrupt the shared cached entry.
+        Cached when the tool is a `retrieval` tool (default TTL) OR declares a `cache_ttl`
+        (e.g. the domain/trademark/compliance live tools, which want a long TTL on slow-changing
+        data). Analysis tools are deterministic, cheap, and take `list[Evidence]` (not usefully
+        hashable), so they stay uncached. A cache hit is returned as a DEEP COPY so a downstream
+        in-place mutation (fixture title stamping, compression filtering) on one run can never
+        corrupt the shared cached entry.
         """
         from aps.infra import cache
-        if not (cache.enabled() and self.namespace == "retrieval"):
+        ttl = getattr(self, "cache_ttl", None)
+        cacheable = self.namespace == "retrieval" or ttl is not None
+        if not (cache.enabled() and cacheable):
             return self._run(args)
-        result = cache.get_or_call(self.name, kwargs, lambda: self._run(args))
+        result = cache.get_or_call(self.name, kwargs, lambda: self._run(args), ttl=ttl)
         return result.model_copy(deep=True) if hasattr(result, "model_copy") else result
 
     def _run(self, args: BaseModel) -> ToolResult:  # P2 implements per tool

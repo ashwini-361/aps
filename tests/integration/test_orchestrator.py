@@ -37,15 +37,22 @@ def test_full_pipeline_produces_all_artifacts():
 
 def test_event_lifecycle_is_complete_and_ordered():
     bus, state = _run()
-    types = [e.type for e in bus.history("t_run")]
+    history = bus.history("t_run")
+    types = [e.type for e in history]
     assert types[0] == "run_start"
     assert types[-1] == "run_complete"
+    # The core 5-agent spine always runs; the Launch Studio parallel branches (brand/legal/
+    # funding, default on) add more, so assert the spine is present rather than a fixed count.
+    starts = [e.data.get("agent") for e in history if e.type == "agent_start"]
+    ends = [e.data.get("agent") for e in history if e.type == "agent_end"]
     for agent in ("research", "product", "architecture", "execution", "presentation"):
-        assert types.count("agent_start") == 5 and types.count("agent_end") == 5
-    # each agent_start precedes its agent_end
+        assert agent in starts and agent in ends
+    # every agent that starts also ends — a balanced lifecycle
+    assert sorted(starts) == sorted(ends)
+    # the lifecycle is bracketed by run_start … run_complete
     assert types.index("run_start") < types.index("agent_start") < types.index("run_complete")
     # state carries the full trace for no-loop consumers
-    assert state.events and len(state.events) == len(bus.history("t_run"))
+    assert state.events and len(state.events) == len(history)
 
 
 def test_research_degrades_to_stub_without_keys():

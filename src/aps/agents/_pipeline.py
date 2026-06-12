@@ -18,15 +18,18 @@ def scoped(namespace: str) -> dict[str, object]:
     return {t.name: t for t in tools_for(namespace)}
 
 
-def call(tools: dict[str, object], name: str, **kwargs):
+def call(tools: dict[str, object], tool_name: str, **kwargs):
     """Run a scoped tool by name, record the call, and return its payload.
+
+    `tool_name` is positional so a tool may freely have an argument literally called `name`
+    (e.g. the brand tools) without colliding with this helper's signature.
 
     Raises KeyError if the agent reaches for a tool outside its scope (a real guardrail),
     and ValueError if the tool reports failure — surfacing problems instead of emitting a
     silently-broken artifact.
     """
-    tool = tools[name]  # KeyError = out-of-scope tool, intentionally loud
+    tool = tools[tool_name]  # KeyError = out-of-scope tool, intentionally loud
     result: ToolResult = tool.run(**kwargs)  # tool.run() records metrics centrally
     if not result.ok:
-        raise ValueError(f"tool {name} failed: {result.error}")
+        raise ValueError(f"tool {tool_name} failed: {result.error}")
     return result.payload
