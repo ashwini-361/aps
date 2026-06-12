@@ -746,3 +746,33 @@ regression tests** (the exact real snippets). Full suite **439 pass / 1 skip**, 
 > Note: pain *richness* on this run was thin (1 clean pain) mainly because **Reddit — the primary
 > user-complaint source — was 403-blocked** (no OAuth keys); the remaining sources are pitch/listing
 > heavy. The lever for more pains is adding `REDDIT_CLIENT_ID/SECRET`, which the tool already supports.
+
+## D41 — GitHub Launch: actionable error on a permission-denied PAT (+ scope docs)
+
+The live GitHub Launch (step 5) ran the full vertical fine (planned 16 issues / 6 milestones) then
+got `403 "Resource not accessible by personal access token"` on `POST /user/repos` — the test PAT
+was **fine-grained without Administration** permission, which can't create repos. Not a code bug
+(`launch_github` already degrades gracefully and returns `created=False`), but the message was a raw
+`HTTPError: 403`. Improvements:
+- **Actionable failure messages**: a 401/403 on repo creation now returns "…this token can't create
+  repositories — use a CLASSIC PAT with the 'repo' scope, or a fine-grained token with
+  Administration: Read and write"; a 422 explains the repo name likely already exists. This reaches
+  the CLI, the `/v1/runs/{id}/launch` endpoint, and the frontend Launch button.
+- **Docs**: `.env.example` now states repo *creation* needs classic `repo` scope (or fine-grained
+  Administration: write) — `Contents`+`Issues` is enough for research but not to create a repo.
+- Also fixed `scripts/live_github_launch_smoke.py` to load `.env` before its PAT check (PR #48).
+
+**+2 tests** (403 → actionable message, 422 → name-conflict message). Full suite **441 pass / 1
+skip**, ruff clean. The happy path (mocked GitHub) and dry-run preview were already covered and pass.
+
+## D42 — Competitor features: same chrome/truncation hygiene as pains
+
+Re-auditing the cascade after D40 (running the deterministic downstream on the saved 123-evidence
+set) showed the pain garbage was gone, but a **second leak** in the same class remained: competitor
+feature claims promoted into the PRD as "Differentiator:" features were **table/nav chrome** and
+**truncated** — e.g. `"Differentiator: Pricing | Hirevue Candidates: Are"` and `"… phone screens
+for"`. `build_competitor_matrix` had the same gaps the pain extractor did. Added a `_clean_feature`
+guard: reject claims carrying table/nav separators (`|`, `»`, `→`, `::`, `·`), trim trailing
+function words, require ≥2 real words. After the fix the cascade is fully clean — pains, features,
+persona goals, and TRD entities all read as real domain content (no `Couple`/`Friend`, no
+`Pricing | …` chrome). **+1 test**. Full suite **442 pass / 1 skip**, ruff clean.

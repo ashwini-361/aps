@@ -37,6 +37,18 @@ def test_ip_host_is_not_mined_into_a_numeric_competitor():
     assert rows == [] or all(not c.name.strip().isdigit() for c in rows)
 
 
+def test_competitor_features_reject_table_chrome_and_trim_truncation():
+    # real live failure: a pricing-table fragment was promoted to a PRD differentiator feature
+    ev = [Evidence(source="web", url="https://hirevue.com/pricing", title="Hirevue",
+                   snippet="Pricing | Hirevue Candidates: Are you interviewing and exporting reports."),
+          Evidence(source="web", url="https://acme.io/features", title="Acme",
+                   snippet="Acme offers automated phone screens for")]
+    rows = TOOL.run(evidence=[e.model_dump() for e in ev]).payload
+    feats = [f for c in rows for f in c.features]
+    assert not any("|" in f for f in feats)                      # no table/nav chrome
+    assert not any(f.rstrip().endswith((" and", " for", " the")) for f in feats)  # no dangling truncation
+
+
 @pytest.mark.parametrize("url,expected", [
     ("https://zeropath.com/pricing", "Zeropath"),
     ("https://www.greptile.com", "Greptile"),
