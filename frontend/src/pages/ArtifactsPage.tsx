@@ -905,9 +905,12 @@ function ArtifactViewer({ artifact, onTrace, activeTrace }: {
   const [tab, setTab] = useState<CenterTab>('overview');
   const [exportOpen, setExportOpen] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
+  const [exportLoading, setExportLoading] = useState<string|null>(null);
+  const [exportMsg, setExportMsg] = useState<{text:string;ok:boolean}|null>(null);
 
   useEffect(()=>{
     setTab('overview');
+    setExportMsg(null);
   },[artifact.id]);
 
   useEffect(()=>{
@@ -916,7 +919,89 @@ function ArtifactViewer({ artifact, onTrace, activeTrace }: {
     return ()=>document.removeEventListener('mousedown', handler);
   },[]);
 
-  const EXPORTS = ['Export PDF','Export Markdown','Export JSON','Export to GitHub','Export to Notion','Export ZIP','Investor Package'];
+  function dlBlob(content:string, filename:string, mime:string) {
+    const blob = new Blob([content], { type: mime });
+    const url  = URL.createObjectURL(blob);
+    const a    = Object.assign(document.createElement('a'), { href: url, download: filename });
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url), 2000);
+  }
+
+  async function handleExport(label:string) {
+    const runId = getActiveRun() ?? 'RUN_0042';
+    setExportOpen(false);
+    setExportMsg(null);
+    setExportLoading(label);
+    try {
+      if (label === 'Export PDF') {
+        let md = artifact.summary;
+        try { const d = await api.artifactContent(artifact.id, runId); md = d?.body ?? md; } catch {}
+        const win = window.open('', '_blank');
+        if (win) {
+          win.document.write(`<html><head><title>${artifact.name}</title>
+            <style>body{font-family:Georgia,serif;max-width:820px;margin:48px auto;line-height:1.7;color:#111}
+            h1{font-size:1.8em;margin-bottom:.5em}h2{font-size:1.3em;margin-top:1.8em}
+            pre{background:#f4f4f4;padding:14px;border-radius:6px;white-space:pre-wrap;font-size:.85em}
+            @media print{body{margin:20px}}</style></head>
+            <body><h1>${artifact.name}</h1><pre>${md.replace(/</g,'&lt;')}</pre>
+            <script>window.onload=function(){window.print();}<\/script></body></html>`);
+          win.document.close();
+        }
+
+      } else if (label === 'Export Markdown') {
+        let md = `# ${artifact.name}\n\n${artifact.summary}`;
+        try { const d = await api.artifactContent(artifact.id, runId); md = d?.body ?? md; } catch {}
+        dlBlob(md, `${artifact.id}.md`, 'text/markdown');
+
+      } else if (label === 'Export JSON') {
+        let payload: any = { id: artifact.id, name: artifact.name, summary: artifact.summary };
+        try { payload = await api.artifactContent(artifact.id, runId); } catch {}
+        dlBlob(JSON.stringify(payload, null, 2), `${artifact.id}.json`, 'application/json');
+
+      } else if (label === 'Export ZIP' || label === 'Investor Package') {
+        const kind = label === 'Investor Package' ? 'investor' : 'all';
+        const tok  = api.token() ?? '';
+        const res  = await fetch(`/v1/runs/${runId}/export/zip?kind=${kind}`, {
+          headers: tok ? { Authorization: `Bearer ${tok}` } : {},
+        });
+        if (!res.ok) throw new Error(`ZIP export failed (${res.status})`);
+        const blob = await res.blob();
+        const url  = URL.createObjectURL(blob);
+        const fname = kind === 'investor' ? `aps-investor-package-${runId}.zip` : `aps-artifacts-${runId}.zip`;
+        Object.assign(document.createElement('a'), { href: url, download: fname }).click();
+        setTimeout(()=>URL.revokeObjectURL(url), 2000);
+        setExportMsg({ text: `Downloaded ${fname}`, ok: true });
+
+      } else if (label === 'Export to GitHub') {
+        const result = await api.launch(runId, { dryRun: true });
+        const msg = result?.repoUrl
+          ? `GitHub repo ready: ${result.repoUrl}`
+          : (result?.preview ?? 'GitHub preview generated. Add a PAT (APS_GITHUB_PAT) to create a real repo.');
+        setExportMsg({ text: msg, ok: true });
+
+      } else if (label === 'Export to Notion') {
+        const result = await api.exportNotion(runId);
+        setExportMsg({
+          text: result?.message ?? 'Set NOTION_API_KEY and NOTION_PAGE_ID in .env to enable Notion export.',
+          ok: result?.status === 'ok',
+        });
+      }
+    } catch(err:any) {
+      setExportMsg({ text: err?.message ?? 'Export failed — is the backend running?', ok: false });
+    } finally {
+      setExportLoading(null);
+    }
+  }
+
+  const EXPORT_ITEMS = [
+    { label:'Export PDF',        icon:'picture_as_pdf'  },
+    { label:'Export Markdown',   icon:'description'     },
+    { label:'Export JSON',       icon:'data_object'     },
+    { label:'Export to GitHub',  icon:'code'            },
+    { label:'Export to Notion',  icon:'article'         },
+    { label:'Export ZIP',        icon:'folder_zip'      },
+    { label:'Investor Package',  icon:'attach_money'    },
+  ];
 
   return (
     <main className="flex-1 flex flex-col overflow-hidden bg-[#0C0E14]">
@@ -940,22 +1025,35 @@ function ArtifactViewer({ artifact, onTrace, activeTrace }: {
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             {artifact.status === 'complete' && (
-              <div className="relative" ref={exportRef}>
-                <button onClick={()=>setExportOpen(o=>!o)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-primary/25 hover:bg-primary/[0.03] transition-all text-on-surface-variant hover:text-primary font-mono-label text-[11px]">
-                  <span className="material-symbols-outlined text-[14px]">upload</span>
-                  Export
-                  <span className="material-symbols-outlined text-[12px]">{exportOpen?'expand_less':'expand_more'}</span>
-                </button>
-                {exportOpen && (
-                  <div className="absolute right-0 top-full mt-1 w-48 bg-[#0D0F16] border border-white/[0.08] rounded-xl overflow-hidden shadow-2xl z-10"
-                    style={{ animation:'streamIn 0.2s cubic-bezier(0.16,1,0.3,1) forwards' }}>
-                    {EXPORTS.map(e=>(
-                      <button key={e} className="w-full text-left px-4 py-2.5 font-mono-label text-[11px] text-on-surface-variant/60 hover:bg-white/[0.04] hover:text-on-surface transition-colors flex items-center gap-2">
-                        <span className="material-symbols-outlined text-[13px] text-primary/40">download</span>
-                        {e}
-                      </button>
-                    ))}
+              <div className="flex flex-col items-end gap-2">
+                <div className="relative" ref={exportRef}>
+                  <button onClick={()=>setExportOpen(o=>!o)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:border-primary/25 hover:bg-primary/[0.03] transition-all text-on-surface-variant hover:text-primary font-mono-label text-[11px]">
+                    {exportLoading
+                      ? <span className="w-3 h-3 rounded-full border border-primary/40 border-t-primary animate-spin" />
+                      : <span className="material-symbols-outlined text-[14px]">upload</span>
+                    }
+                    Export
+                    <span className="material-symbols-outlined text-[12px]">{exportOpen?'expand_less':'expand_more'}</span>
+                  </button>
+                  {exportOpen && (
+                    <div className="absolute right-0 top-full mt-1 w-52 bg-[#0D0F16] border border-white/[0.08] rounded-xl overflow-hidden shadow-2xl z-10"
+                      style={{ animation:'streamIn 0.2s cubic-bezier(0.16,1,0.3,1) forwards' }}>
+                      {EXPORT_ITEMS.map(({label,icon})=>(
+                        <button key={label} onClick={()=>handleExport(label)}
+                          disabled={!!exportLoading}
+                          className="w-full text-left px-4 py-2.5 font-mono-label text-[11px] text-on-surface-variant/60 hover:bg-white/[0.04] hover:text-on-surface transition-colors flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                          <span className="material-symbols-outlined text-[13px] text-primary/40">{icon}</span>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {exportMsg && (
+                  <div className={`max-w-[280px] px-3 py-2 rounded-lg font-mono-label text-[10px] leading-relaxed border ${exportMsg.ok ? 'bg-secondary-fixed/[0.08] border-secondary-fixed/20 text-secondary-fixed/80' : 'bg-red-500/[0.08] border-red-500/20 text-red-400'}`}
+                    style={{ animation:'fadeInUp 0.2s ease forwards' }}>
+                    {exportMsg.text}
                   </div>
                 )}
               </div>

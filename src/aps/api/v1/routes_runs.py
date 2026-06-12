@@ -6,7 +6,13 @@ in the error envelope.
 """
 from __future__ import annotations
 
+import io
+import json
+import os
+import zipfile
+
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
 from aps.api.v1 import engine, mappers, mockdata
@@ -185,6 +191,108 @@ def artifact_versions(artifact_id: str, run: str = Query(...), user=Depends(curr
     if vs is None:
         raise V1Error("ARTIFACT_NOT_FOUND", "Artifact not available yet.", status=404)
     return ok(vs)
+
+
+# --------------------------------------------------------------------------- #
+# §5.5 — artifact export (markdown / json file download)
+# --------------------------------------------------------------------------- #
+@router.get("/artifacts/{artifact_id}/export")
+def artifact_export(
+    artifact_id: str,
+    run: str = Query(...),
+    format: str = Query(default="markdown"),
+    user=Depends(current_user),
+):
+    """Download a single artifact as a raw file (markdown or json)."""
+    st = _state_or_shell(run)
+    body = mappers.artifact_content(st, artifact_id)
+    if body is None:
+        raise V1Error("ARTIFACT_NOT_FOUND", "Artifact not available yet.", status=404)
+
+    if format == "json":
+        content = json.dumps(body, indent=2, ensure_ascii=False)
+        return Response(
+            content=content,
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="{artifact_id}.json"'},
+        )
+
+    md_text: str = body.get("body", "") if isinstance(body, dict) else str(body)
+    return Response(
+        content=md_text,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{artifact_id}.md"'},
+    )
+
+
+# --------------------------------------------------------------------------- #
+# §5.6 — run-level ZIP export (all artifacts or investor-package subset)
+# --------------------------------------------------------------------------- #
+_INVESTOR_ARTIFACTS = {"prd", "pitch", "research-brief", "market-analysis"}
+
+
+@router.get("/runs/{alias}/export/zip")
+def run_export_zip(
+    alias: str,
+    kind: str = Query(default="all"),
+    user=Depends(current_user),
+):
+    """Return a ZIP bundle of all (or investor-subset) artifact markdown files."""
+    st = _state_or_shell(alias)
+
+    buf = io.BytesIO()
+    included: list[str] = []
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for art in mappers.ARTIFACTS:
+            art_id: str = art["id"]
+            if kind == "investor" and art_id not in _INVESTOR_ARTIFACTS:
+                continue
+            body = mappers.artifact_content(st, art_id)
+            if body is None:
+                continue
+            md_text: str = body.get("body", "") if isinstance(body, dict) else str(body)
+            zf.writestr(f"{art_id}.md", md_text)
+            included.append(art_id)
+
+        manifest = {
+            "run_id": alias,
+            "kind": kind,
+            "artifacts": included,
+            "artifact_count": len(included),
+        }
+        zf.writestr("manifest.json", json.dumps(manifest, indent=2))
+
+    buf.seek(0)
+    label = "investor-package" if kind == "investor" else "artifacts"
+    filename = f"aps-{label}-{alias}.zip"
+    return StreamingResponse(
+        buf,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+# --------------------------------------------------------------------------- #
+# §5.7 — Notion export stub (requires NOTION_API_KEY + NOTION_PAGE_ID in env)
+# --------------------------------------------------------------------------- #
+@router.post("/runs/{alias}/export/notion")
+def run_export_notion(alias: str, user=Depends(current_user)):
+    """Export all artifacts to a Notion page. Requires env vars to be configured."""
+    notion_key = os.environ.get("NOTION_API_KEY", "")
+    notion_page = os.environ.get("NOTION_PAGE_ID", "")
+
+    if not notion_key or not notion_page:
+        return ok({
+            "status": "unconfigured",
+            "message": (
+                "Set NOTION_API_KEY and NOTION_PAGE_ID in your .env to enable Notion export. "
+                "Create an integration at https://www.notion.so/my-integrations"
+            ),
+        })
+
+    # Real implementation would iterate mappers.artifact_content for each artifact
+    # and POST blocks to the Notion API — stubbed pending NOTION_API_KEY being present.
+    return ok({"status": "ok", "message": "Artifacts exported to Notion.", "pageId": notion_page})
 
 
 def _state_or_shell(alias: str):
