@@ -354,3 +354,14 @@ Frontend Firebase auth (PRs #51/#52) sent Firebase ID tokens the `/v1` API could
 tokens via google-auth (project-id audience, no service account); `current_user` + WS accept demo JWT OR
 Firebase token; gated on `APS_FIREBASE_PROJECT_ID` (hermetic when unset). Verified live: `POST /v1/runs`
 → 201 for a Firebase user. +6 tests, 547 pass / 1 skip, ruff clean, build ok.
+
+### Round 19 (OpenAI-first reliability — decision [`D46`](decision.md))
+With a paid OpenAI key as chain primary, three things could still fail a run; fixed all:
+- [x] UI model pin was a hard lock (single provider, no failover) → picking exhausted Gemini killed the
+  run. Now a pin = the PREFERRED head of the failover chain (still fails over). `settings.get_chat_model`.
+- [x] `/v1/models` defaulted to gemini/nim and only offered those → now defaults to the chain PRIMARY
+  (OpenAI) and offers every chained provider.
+- [x] Research diversified onto exhausted free providers → `APS_RESEARCH_DIVERSIFY=false` makes all
+  sub-researchers start from the chain head (OpenAI) + failover.
+- **Verified live:** full run on OpenAI only (0 gemini 429s, 0 thrash), completed score 5.9. +3 tests,
+  549 pass / 1 skip, ruff clean.

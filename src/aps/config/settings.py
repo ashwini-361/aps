@@ -212,13 +212,14 @@ def get_chat_model(temperature: float = 0.2, *, role: str = "default", prefer: s
     ovr = run_model() or {}
     ovr_provider, ovr_model = ovr.get("provider"), ovr.get("model")
 
-    # Multi-provider opt-in (multipleAPIplan P2): when APS_PROVIDER_CHAIN is set AND there is no
-    # per-run pin, return a FailoverChatModel over the chain. `prefer` (P10) puts one provider at
-    # the head — the fan-out passes a different provider per sub-researcher to diversify load.
-    # No chain + no override → the existing single gemini/nim path, byte-for-byte unchanged.
-    if not (ovr_provider or ovr_model) and (os.environ.get("APS_PROVIDER_CHAIN") or "").strip():
+    # Multi-provider (multipleAPIplan P2): when APS_PROVIDER_CHAIN is set, ALWAYS run over the
+    # FailoverChatModel. A UI/per-run pin (ovr_provider) becomes the PREFERRED head of the chain
+    # (`prefer`) — so it's tried first but still FAILS OVER if exhausted, never a hard lock that
+    # dies on one provider's 429. The fan-out's per-unit `prefer` works the same way.
+    # No chain → the existing single gemini/nim path, byte-for-byte unchanged.
+    if (os.environ.get("APS_PROVIDER_CHAIN") or "").strip():
         from aps.config.failover import build_failover_model
-        return build_failover_model(temperature, role=role, prefer=prefer)
+        return build_failover_model(temperature, role=role, prefer=(ovr_provider or prefer))
 
     provider = ovr_provider or resolved_provider()
 

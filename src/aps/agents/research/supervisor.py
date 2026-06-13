@@ -36,6 +36,11 @@ def unit_providers(n: int) -> list[str | None]:
     ~N× effective throughput and no single-provider 429. Otherwise every unit uses the default
     model (returns None per unit). Deterministic → reproducible runs and tests.
     """
+    # Opt-out: APS_RESEARCH_DIVERSIFY=false makes every sub-researcher use the chain head (e.g. a
+    # reliable paid OpenAI primary) + failover, instead of spreading across providers. Best when
+    # one provider has ample quota — research starts from it and never lands on an exhausted free one.
+    if (os.environ.get("APS_RESEARCH_DIVERSIFY") or "true").strip().lower() != "true":
+        return [None] * n
     if not (os.environ.get("APS_PROVIDER_CHAIN") or "").strip():
         return [None] * n
     chain = resolved_provider_chain()

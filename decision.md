@@ -861,3 +861,23 @@ Verified live: with the project id set, `POST /v1/runs` returns **201** for a Fi
 request (was 401); demo JWT still works; bad tokens still 401. **+6 tests** (accept + provision, demo
 JWT, bad-token 401, WS dual-auth, hermetic-when-unconfigured). Full suite **547 pass / 1 skip**, ruff
 clean, frontend `npm run build` ok.
+
+## D46 — OpenAI-first reliability: pin = preference, research from the chain head, real default
+
+Live testing with a paid OpenAI key as the chain primary exposed three ways a run could still fail
+even though the chain was healthy:
+- **A UI model pin was a HARD LOCK.** Picking a provider in the dropdown set a single-provider model
+  with NO failover (`settings.get_chat_model`); picking the default **Gemini** (daily-exhausted) →
+  the run 429'd to death. Fix: when `APS_PROVIDER_CHAIN` is set, a pin becomes the **preferred head**
+  of the failover chain (`prefer=`) — tried first, but still fails over. Never a lock.
+- **The selector defaulted to the exhausted provider.** `/v1/models` always returned a gemini/nim
+  default and only offered those two. Fix: when a chain is set, the catalog IS the chain (offers every
+  active provider) and the default is the chain **primary** (e.g. OpenAI).
+- **Research diversified onto exhausted free providers.** The fan-out round-robins sub-researchers
+  across providers (great when pooling free quotas, a liability when one provider is unlimited and the
+  others are spent). New `APS_RESEARCH_DIVERSIFY=false` makes every unit use the chain head (OpenAI) +
+  failover, so research starts from the reliable primary and never lands on a dead free provider.
+
+Verified live: a full run executed on **OpenAI only — 0 Gemini 429s, 0 failover thrash** — and
+completed (score 5.9). **+3 tests** (diversify-off, pin→failover routing, model-selector path). Full
+suite **549 pass / 1 skip**, ruff clean. No frontend code changed (the selector reads `/v1/models`).

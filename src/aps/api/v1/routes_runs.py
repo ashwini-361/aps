@@ -61,10 +61,29 @@ def cancel_run(alias: str, user=Depends(current_user)):
     return ok({"runId": alias, "cancelling": True})
 
 
+_PROVIDER_LABELS = {"openai": "OpenAI", "nim": "NVIDIA NIM", "gemini": "Google Gemini",
+                    "groq": "Groq", "cerebras": "Cerebras", "mistral": "Mistral",
+                    "sambanova": "SambaNova", "openrouter": "OpenRouter", "together": "Together",
+                    "deepseek": "DeepSeek", "github_models": "GitHub Models", "xai": "xAI"}
+
+
 @router.get("/models")
 def models(user=Depends(current_user)):
-    """Selector catalog (providers → models) + the current default, from config.model_catalog —
-    the same single source of truth the lean API's /models exposes."""
+    """Selector catalog (providers → models) + the current default. When a failover chain is
+    configured, the catalog IS the chain (so the dropdown offers every active provider) and the
+    default is the chain PRIMARY — not the legacy gemini/nim default that could point at an
+    exhausted provider. Picking one is a *preference* (it still fails over). No chain → legacy catalog."""
+    from aps.config.providers import resolved_provider_chain, REGISTRY
+    chain = resolved_provider_chain()
+    if chain:
+        providers = [{"id": p, "label": _PROVIDER_LABELS.get(p, p.title()),
+                      "models": [{"id": REGISTRY[p].default_model,
+                                  "label": REGISTRY[p].default_model, "tools": True}]}
+                     for p in chain if p in REGISTRY]
+        primary = chain[0]
+        return ok({"providers": providers,
+                   "default": {"provider": primary, "model": REGISTRY[primary].default_model}})
+    # No chain configured → the legacy single-provider catalog.
     from aps.config.model_catalog import catalog
     from aps.config.settings import resolved_provider, get_settings
     s = get_settings()
