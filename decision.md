@@ -776,3 +776,33 @@ guard: reject claims carrying table/nav separators (`|`, `»`, `→`, `::`, `·`
 function words, require ≥2 real words. After the fix the cascade is fully clean — pains, features,
 persona goals, and TRD entities all read as real domain content (no `Couple`/`Friend`, no
 `Pricing | …` chrome). **+1 test**. Full suite **442 pass / 1 skip**, ruff clean.
+
+## D43 — Surface the 5 Launch Studio artifacts in /v1 + the frontend (no missing, no phantom)
+
+The merged Launch Studio (PRs #51–54) produces 5 new artifacts — Brand, Legal, Funding, Name
+Availability, Compliance — but they were **backend-only**: in the render registry (renderable +
+exportable by id) yet absent from the `/v1` artifact catalog (`mappers.ARTIFACTS`) and the frontend
+navigator. A judge running a real pipeline got a logo / legal pack / funding pack / domain report
+computed but never shown — the same gap class as the earlier Explain-Why/Launch/Mermaid wiring.
+
+**Backend (`/v1`):**
+- Added all 5 to `mappers.ARTIFACTS` (id ↔ StudioState attr ↔ render name) with a producing-agent
+  label each → they appear in `GET /v1/runs/{id}/artifacts` and render via `/v1/artifacts/{id}/content`.
+- **No phantoms:** `artifacts_list` now filters by the orchestrator's OWN enable-gates
+  (`graph._brand_enabled` … `_compliance_enabled`) — an artifact shows only if produced OR its branch
+  is enabled. Compliance (default off) and availability (off under pytest) are omitted, not shown as
+  forever-"queued". Made the agent label robust (no StopIteration for the new agents).
+
+**Frontend (Artifacts page):**
+- Navigator hydrates from the REAL run list (`api.runArtifacts`, mock seed when offline) → shows
+  exactly what the backend produced, dropping the old phantom mock entries (market-analysis/openapi/
+  investor-memo/pitch-deck) once a run is active. Added Brand/Legal/Funding categories.
+- New `MarkdownArtifact` component renders the real backend markdown for every artifact without a
+  bespoke view (Execution, Pitch, + all 5 Launch Studio). ```svg blocks (brand artwork) render as the
+  actual logo, not XML text.
+
+**Tested end-to-end on a fresh LIVE run** (idea: subscription-tracker): all 4 enabled Launch Studio
+branches populated; `/v1` listed **9 artifacts** (5 core + brand/legal/funding/availability), every
+one `complete` with the right agent and rendering real markdown (brand 6983 / legal 12110 / funding
+3604 / availability 991 chars; availability shows REAL RDAP domain results). Compliance correctly
+absent. **+2 tests**; full suite **535 pass / 1 skip**, ruff clean, `npm run build` ok.
