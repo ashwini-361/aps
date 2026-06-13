@@ -104,6 +104,38 @@ def test_launch_404_when_no_prd(auth):
     assert r.status_code == 404 and r.json()["error"]["code"] == "RUN_NOT_FOUND"
 
 
+def test_launch_studio_artifacts_listed_and_render(auth):
+    # Brand/Legal/Funding/Availability/Compliance must surface in the /v1 catalog + render.
+    from aps.state.models import (BrandPackage, LegalPackage, FundingPackage,
+                                  AvailabilityReport, ComplianceReport)
+    st = StudioState(idea="AI resume screening", status=RunStatus.COMPLETE,
+                     brand=BrandPackage(name="Acme"), legal=LegalPackage(),
+                     funding=FundingPackage(), availability=AvailabilityReport(),
+                     compliance=ComplianceReport())
+    main_mod._STATES["run_ls01"] = st
+    main_mod._RUNS["run_ls01"] = {"run_id": "run_ls01", "idea": st.idea,
+                                  "status": "complete", "artifacts": []}
+    alias = idmap.alias_for("run_ls01")
+    rows = client.get(f"/v1/runs/{alias}/artifacts", headers=auth).json()["data"]
+    ids = {a["id"]: a for a in rows}
+    for aid in ("brand", "legal", "funding", "availability", "compliance"):
+        assert aid in ids and ids[aid]["status"] == "complete", f"{aid} missing/not complete"
+        assert ids[aid]["agents"]                                  # has a producing-agent label
+        body = client.get(f"/v1/artifacts/{aid}/content?run={alias}", headers=auth).json()["data"]
+        assert body["format"] == "markdown" and body["body"]       # renders to markdown
+
+
+def test_disabled_branch_is_not_a_phantom_artifact(auth):
+    # compliance is OFF by default — when not produced it must NOT appear as a forever-queued card.
+    st = StudioState(idea="x", status=RunStatus.RUNNING)
+    main_mod._STATES["run_noLS"] = st
+    main_mod._RUNS["run_noLS"] = {"run_id": "run_noLS", "idea": "x", "status": "running",
+                                  "artifacts": []}
+    alias = idmap.alias_for("run_noLS")
+    ids = {a["id"] for a in client.get(f"/v1/runs/{alias}/artifacts", headers=auth).json()["data"]}
+    assert "compliance" not in ids                                 # disabled + absent → not shown
+
+
 def test_system_providers_is_real_failover_chain(auth):
     d = client.get("/v1/system/providers", headers=auth).json()["data"]
     assert isinstance(d["chain"], list) and d["chain"]                 # ordered failover path

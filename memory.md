@@ -327,3 +327,13 @@ Probing exposed adjectives/adverbs/gerunds as DB entities ("personal finance" �
 - Investor memo + pitch outline verified **data-driven** (use real market/competitors/scope/cost,
   degrade to generic only when empty) — no change. MVP scope handles empty/Could-only — no change.
 - **Verified:** +1 test, full suite **412 pass / 1 skip**, ruff clean.
+
+### Round 16 (surface the 5 Launch Studio artifacts in UI — decision [`D43`](decision.md))
+The merged Launch Studio (Brand/Legal/Funding/Availability/Compliance) produced 5 artifacts that were
+backend-only (renderable but not in the `/v1` catalog or frontend navigator). Wired end-to-end:
+- [x] Added all 5 to `mappers.ARTIFACTS` (+ agent labels); `artifacts_list` filters by the graph's own
+  enable-gates so disabled branches (compliance off / availability under pytest) aren't phantom cards.
+- [x] Frontend Artifacts navigator hydrates from `api.runArtifacts` (real list, mock seed offline);
+  new `MarkdownArtifact` renders real backend markdown for non-bespoke artifacts; ```svg → real logo.
+- **Verified on a fresh LIVE run:** 9 artifacts surfaced (5 core + brand/legal/funding/availability),
+  all render real markdown, compliance correctly absent. +2 tests, 535 pass / 1 skip, build ok.

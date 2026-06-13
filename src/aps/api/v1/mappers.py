@@ -24,8 +24,32 @@ ARTIFACTS = [
      "name": "Execution Plan", "icon": "data_object", "category": "Execution"},
     {"id": "pitch", "attr": "pitch", "render": "pitch",
      "name": "Pitch Package", "icon": "smart_display", "category": "Business"},
+    # Launch Studio artifacts (parallel branches; each gated by its APS_ENABLE_* flag).
+    {"id": "brand", "attr": "brand", "render": "brand", "agent": "Brand Agent",
+     "name": "Brand Identity", "icon": "palette", "category": "Brand"},
+    {"id": "legal", "attr": "legal", "render": "legal", "agent": "Legal Agent",
+     "name": "Legal Pack", "icon": "gavel", "category": "Legal"},
+    {"id": "funding", "attr": "funding", "render": "funding", "agent": "Funding Agent",
+     "name": "Funding Pack", "icon": "payments", "category": "Funding"},
+    {"id": "availability", "attr": "availability", "render": "availability", "agent": "Availability Agent",
+     "name": "Name Availability", "icon": "domain_verification", "category": "Brand"},
+    {"id": "compliance", "attr": "compliance", "render": "compliance", "agent": "Compliance Agent",
+     "name": "Compliance Pack", "icon": "verified_user", "category": "Legal"},
 ]
 _ARTIFACT_BY_ID = {a["id"]: a for a in ARTIFACTS}
+# Launch Studio artifact id → the graph enablement check (so the /v1 list matches what actually
+# runs: a branch that's off — e.g. compliance by default — is NOT shown as an eternal "queued"
+# phantom, only as a real card once produced).
+_BRANCH_GATE = {"brand": "_brand_enabled", "legal": "_legal_enabled", "funding": "_funding_enabled",
+                "availability": "_availability_enabled", "compliance": "_compliance_enabled"}
+
+
+def _branch_enabled(artifact_id: str) -> bool:
+    fn = _BRANCH_GATE.get(artifact_id)
+    if fn is None:
+        return True                      # core artifacts always belong in the catalog
+    from aps.orchestrator import graph   # lazy: graph imports agents/tools; avoid import cost at module load
+    return bool(getattr(graph, fn)())
 
 # StudioState.current_agent value → contract agent id.
 _AGENT_ID = {"research": "research", "product": "product", "architecture": "arch",
@@ -245,8 +269,9 @@ def _artifact_card(state, spec: dict, *, detail: bool) -> dict:
         "category": spec["category"],
         "quality": round(M.jitter(f"qual:{aid}", 80, 95) / 10, 1) if obj is not None else 0,
         "genTime": card["time"],
-        "agents": [next(a["name"] for a in M.AGENTS
-                        if a["id"] == _agent_for_artifact(aid))] if obj is not None else [],
+        "agents": ([spec.get("agent")
+                    or next((a["name"] for a in M.AGENTS if a["id"] == _agent_for_artifact(aid)),
+                            "Research Agent")] if obj is not None else []),
         "evidenceCount": card["evidence"],
         "sourceCount": sources,
         "versions": 2 if obj is not None else 0,
@@ -282,7 +307,10 @@ def _artifact_summary(state, spec: dict) -> str:
 
 
 def artifacts_list(state, *, detail: bool) -> list[dict]:
-    return [_artifact_card(state, spec, detail=detail) for spec in ARTIFACTS]
+    # Show an artifact if it's already produced OR its branch is enabled (will run). A disabled
+    # branch (e.g. compliance, default off) is omitted rather than shown as a forever-"queued" card.
+    return [_artifact_card(state, spec, detail=detail) for spec in ARTIFACTS
+            if getattr(state, spec["attr"], None) is not None or _branch_enabled(spec["id"])]
 
 
 # --------------------------------------------------------------------------- #

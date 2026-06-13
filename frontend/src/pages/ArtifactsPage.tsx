@@ -2,8 +2,9 @@ import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { SettingsMenu } from '../components/SettingsMenu';
 import { api } from '../lib/api';
-import { getActiveRun } from '../lib/useBackend';
+import { getActiveRun, useRunResource } from '../lib/useBackend';
 import { MermaidDiagram, extractMermaidBlocks } from '../components/MermaidDiagram';
+import { MarkdownArtifact } from '../components/MarkdownArtifact';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -70,7 +71,8 @@ const ARTIFACTS = [
   { id:'pitch-deck',      name:'Pitch Deck',       icon:'smart_display',  category:'Business',      status:'queued'  as ArtifactStatus, confidence:0,  quality:0,   size:'—',       genTime:'—',      agents:['Presentation Agent'],                   evidenceCount:0,  sourceCount:0,  versions:0, generatedAt:'—',       summary:'Awaiting all upstream artifacts.' },
 ];
 
-const CATEGORIES = ['Research', 'Product', 'Architecture', 'Execution', 'Business'];
+const CATEGORIES = ['Research', 'Product', 'Architecture', 'Execution', 'Business',
+                    'Brand', 'Legal', 'Funding'];
 
 const AGENT_META: Record<string,{icon:string}> = {
   'Research Agent':     { icon:'travel_explore' },
@@ -139,10 +141,10 @@ function Nav() {
 
 // ─── Left Panel: Artifact Navigator ───────────────────────────────────────────
 
-function ArtifactNavigator({ selected, onSelect, query, onQuery }: {
-  selected: string; onSelect:(id:string)=>void; query:string; onQuery:(q:string)=>void;
+function ArtifactNavigator({ artifacts, selected, onSelect, query, onQuery }: {
+  artifacts: typeof ARTIFACTS; selected: string; onSelect:(id:string)=>void; query:string; onQuery:(q:string)=>void;
 }) {
-  const filtered = ARTIFACTS.filter(a =>
+  const filtered = artifacts.filter(a =>
     !query || a.name.toLowerCase().includes(query.toLowerCase()) || a.category.toLowerCase().includes(query.toLowerCase())
   );
 
@@ -1086,8 +1088,10 @@ function ArtifactViewer({ artifact, onTrace, activeTrace }: {
             {artifact.id === 'prd'             && <PRDContent onTrace={onTrace} activeTrace={activeTrace} />}
             {artifact.id === 'trd'             && <ArchitectureContent />}
             {artifact.id === 'roadmap'         && <RoadmapContent />}
+            {/* Every other artifact (Execution, Pitch, and the Launch Studio set: Brand, Legal,
+                Funding, Name Availability, Compliance) renders its REAL markdown from the backend. */}
             {!['research-brief','market-analysis','prd','trd','roadmap'].includes(artifact.id) && (
-              <div className="text-on-surface-variant/35 font-mono-label text-[12px] text-center py-12">Intelligent renderer for {artifact.name}</div>
+              <MarkdownArtifact artifactId={artifact.id} />
             )}
           </>
         )}
@@ -1429,12 +1433,17 @@ function ArtifactIntelligence({ artifact, activeTrace, onTrace, rightTab, setRig
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ArtifactsPage() {
+  // Hydrate the catalog from the REAL run (GET /v1/runs/{id}/artifacts) — so the navigator shows
+  // exactly what the backend produced (incl. the Launch Studio set), with no phantom mock entries.
+  // Falls back to the mock seed when there's no live backend, so the design always renders.
+  const [artifacts] = useRunResource<typeof ARTIFACTS>(api.runArtifacts as any, ARTIFACTS);
+  const list = (artifacts && artifacts.length ? artifacts : ARTIFACTS);
   const [selectedId, setSelectedId]     = useState('research-brief');
   const [query, setQuery]               = useState('');
   const [activeTrace, setActiveTrace]   = useState<string|null>(null);
   const [rightTab, setRightTab]         = useState<RightTab>('intelligence');
 
-  const artifact = ARTIFACTS.find(a=>a.id===selectedId) ?? ARTIFACTS[0];
+  const artifact = list.find(a=>a.id===selectedId) ?? list[0] ?? ARTIFACTS[0];
 
   function handleTrace(id: string) {
     if (!id) { setActiveTrace(null); return; }
@@ -1474,6 +1483,7 @@ export default function ArtifactsPage() {
       {/* 3-panel layout below nav */}
       <div className="flex pt-16" style={{ height:'100vh' }}>
         <ArtifactNavigator
+          artifacts={list}
           selected={selectedId}
           onSelect={handleSelectArtifact}
           query={query}
