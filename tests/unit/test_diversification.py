@@ -38,6 +38,18 @@ def test_three_units_get_three_distinct_providers(monkeypatch):
     assert set(assigned) == {"groq", "cerebras", "gemini"}
 
 
+def test_diversify_off_makes_all_units_use_chain_head(monkeypatch):
+    # APS_RESEARCH_DIVERSIFY=false → every unit uses the default chain head (e.g. paid OpenAI) +
+    # failover, instead of spreading across (possibly exhausted) free providers.
+    monkeypatch.setenv("APS_PROVIDER_CHAIN", "openai,nim,gemini")
+    for k in ("OPENAI_API_KEY", "NVIDIA_API_KEY", "GEMINI_API_KEY"):
+        monkeypatch.setenv(k, "k")
+    monkeypatch.setenv("APS_RESEARCH_DIVERSIFY", "false")
+    assert unit_providers(3) == [None, None, None]
+    monkeypatch.setenv("APS_RESEARCH_DIVERSIFY", "true")    # default behavior still diversifies
+    assert len(set(unit_providers(3))) == 3
+
+
 def test_more_units_than_providers_round_robin(monkeypatch):
     monkeypatch.setenv("APS_PROVIDER_CHAIN", "groq,gemini")
     monkeypatch.setenv("GROQ_API_KEY", "k")

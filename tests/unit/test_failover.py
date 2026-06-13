@@ -130,3 +130,23 @@ def test_has_llm_key_uses_chain_when_set(monkeypatch):
     assert has_llm_key() is False
     monkeypatch.setenv("CEREBRAS_API_KEY", "k")
     assert has_llm_key() is True
+
+
+def test_ui_pin_routes_through_failover_not_a_hard_lock(monkeypatch):
+    """A per-run/UI provider pin becomes the PREFERRED chain head but STILL fails over — it must
+    not return a single-provider model that dies when that provider is exhausted (the demo bug)."""
+    from aps.config import settings
+    monkeypatch.setenv("APS_PROVIDER_CHAIN", "openai,nim,gemini")
+    for k in ("OPENAI_API_KEY", "NVIDIA_API_KEY", "GEMINI_API_KEY"):
+        monkeypatch.setenv(k, "k")
+    settings.get_settings.cache_clear()
+    tok = settings.set_run_model("gemini", "gemini-2.5-flash")   # user picks the exhausted provider
+    try:
+        m = settings.get_chat_model()
+        assert isinstance(m, FailoverChatModel)                   # failover, NOT a single gemini model
+        order = [rt.name for rt in m._runtimes]
+        assert order[0] == "gemini"                               # pin honored as the PREFERRED head
+        assert set(order) == {"openai", "nim", "gemini"}          # …but the rest stay as failover
+    finally:
+        settings.reset_run_model(tok)
+        settings.get_settings.cache_clear()
