@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { SettingsMenu } from '../components/SettingsMenu';
+import { BillingCard } from '../components/BillingCard';
 import { api } from '../lib/api';
 import { usePolled } from '../lib/useBackend';
 
@@ -1300,6 +1301,11 @@ export default function SystemPage() {
         <SystemHealthBar elapsed={elapsed} />
 
         <div className="max-w-[1600px] mx-auto px-container-margin py-4 space-y-4 pb-10">
+
+          {/* Billing — additive Dodo Payments subscription card (small, matches APS panels) */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <BillingCard />
+          </div>
 
           {/* Row 1: Agent Fleet + Model Orchestration */}
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-4" style={{ minHeight:480 }}>

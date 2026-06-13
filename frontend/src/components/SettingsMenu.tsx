@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
 import { useTheme } from '../lib/useTheme';
+import { PlanBadge } from './PlanBadge';
 
 export function SettingsMenu() {
   const [open, setOpen] = useState(false);
@@ -74,6 +75,9 @@ export function SettingsMenu() {
       >
         <span className="material-symbols-outlined" style={{ fontSize: 18 }}>settings</span>
       </button>
+
+      {/* Current-plan badge (additive — does not alter header layout) */}
+      <PlanBadge />
 
       {/* Avatar */}
       <div className="relative group cursor-pointer" onClick={() => setOpen(o => !o)}>
