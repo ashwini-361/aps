@@ -36,6 +36,10 @@ class Evidence(BaseModel):
     title: str | None = None
     snippet: str
     retrieved_at: datetime = Field(default_factory=_now)
+    # Relevance of this evidence to the run's product idea, 0–1 (deterministic lexical overlap,
+    # set by the research relevance gate during compression). None = never scored. Additive/
+    # backward-compatible: absent on older records, ignored by everything that doesn't read it.
+    relevance: float | None = None
 
 
 class Competitor(BaseModel):
@@ -77,6 +81,7 @@ class ResearchReturn(BaseModel):
     degraded: bool = False  # True when this is the stub fixture (no live research ran)
     tool_calls: int = 0     # actual LLM-side tool invocations that produced this brief
     degrade_reason: str | None = None  # WHY a run degraded (no_llm_key / llm_auth_401 / ...)
+    evidence_relevance: float = 0.0  # mean idea-relevance (0–1) of the kept evidence after the gate
 
 
 class PRD(BaseModel):

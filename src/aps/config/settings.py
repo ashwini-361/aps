@@ -94,6 +94,16 @@ class Settings(BaseSettings):
         return (self.deep_tool_calls_per_agent if self.research_mode == "deep"
                 else self.max_tool_calls_per_agent)
 
+    # ── research relevance gate (intent filter) ─────────────────────────────
+    # Score each evidence item for relevance to the idea during compression and drop the
+    # off-topic before pain/competitor extraction (kills "YouTube AdBlock" surfacing for a
+    # "Private Activity Tracker"). APS_ENABLE_RELEVANCE_GATE off ⇒ byte-identical prior behavior.
+    enable_relevance_gate: bool = True
+    relevance_min: float = 0.15          # min lexical-overlap score to keep an evidence item
+    # Optional LLM refinement that rescues borderline evidence the lexical gate would drop.
+    # Gated hard: only runs when enabled AND a key is present AND not under pytest (hermetic).
+    enable_relevance_llm: bool = False
+
     # ── demo resilience ─────────────────────────────────────────────────────
     allow_fixture_fallback: bool = True
 

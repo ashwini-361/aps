@@ -27,17 +27,31 @@ _KEYLESS_TOOLS = (
 )
 
 
+def _keyless_query(idea: str) -> str:
+    """A focused query for the no-key path. With no model to formulate one, derive it from the
+    idea's distinctive noun stems so the keyless tools retrieve on-topic evidence instead of
+    matching on one stray word. Falls back to the raw idea when nothing distinctive survives."""
+    try:
+        from aps.tools.analysis._text import tokenize
+        terms = tokenize(idea)           # stopword-stripped, lowercased key terms
+        return " ".join(terms) if terms else idea
+    except Exception:
+        return idea
+
+
 def keyless_research(idea: str) -> ResearchReturn:
     """Run the no-key retrieval tools directly on `idea` and compress to a ResearchReturn.
 
     Returns real (deterministic) evidence — `degraded` stays False; this is a genuine result,
-    not the stub. A per-tool failure is skipped so one flaky source can't sink the run.
+    not the stub. A per-tool failure is skipped so one flaky source can't sink the run. The
+    relevance gate in `_compress` then drops anything the broad keyless query pulled off-topic.
     """
+    query = _keyless_query(idea)
     collected: list[Evidence] = []
     for mod_path, extra in _KEYLESS_TOOLS:
         try:
             tool = importlib.import_module(mod_path).TOOL
-            res = tool.run(query=idea, **extra)
+            res = tool.run(query=query, **extra)
             if res.ok:
                 collected.extend(res.evidence)
         except Exception:

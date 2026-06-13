@@ -80,6 +80,36 @@ def test_clean_noun_phrases_are_preserved():
     assert "integration with ats" in pain_to_feature_title("Integration with ATS doesn't work").lower()
 
 
+# ── fragment hardening: orphaned conjunctions, subordinate-clause leads, relative clauses,
+#    and stray brackets must not survive into a feature title (the "However about a week",
+#    "When following a Google", "API that gives me", "Maintainer]" class of garbage). ─────────
+def test_orphaned_leading_conjunction_is_dropped():
+    for raw in ["However about a week the sync kept failing",
+                "Therefore the dashboard never loaded",
+                "Moreover the export was incomplete"]:
+        title = pain_to_feature_title(raw).lower()
+        assert not title.startswith(("however", "therefore", "moreover", "and ", "but ")), title
+
+
+def test_subordinate_clause_lead_skipped_for_real_subject():
+    # the clause split orphaned "When following a Google…"; the real content follows the ellipsis
+    title = pain_to_feature_title("When following a Google… Ads setup is terrible and slow").lower()
+    assert not title.startswith(("when ", "where ", "while ", "if ")), title
+    assert "ads" in title or "setup" in title, title
+
+
+def test_relative_clause_reduced_to_head_noun():
+    # "API that gives me the wrong totals" → the feature is the head noun phrase, not the clause
+    title = pain_to_feature_title("API that gives me the wrong totals").lower()
+    assert "that" not in title.split() and "which" not in title.split(), title
+    assert "api" in title, title
+
+
+def test_stray_bracket_is_stripped():
+    assert pain_to_feature_title("Maintainer]") == "Maintainer"
+    assert "]" not in pain_to_feature_title("Export]") and "[" not in pain_to_feature_title("[Export")
+
+
 def test_table_stakes_are_title_cased():
     pains = [PainPoint(text="slow export", severity=Severity.HIGH)]
     comps = [

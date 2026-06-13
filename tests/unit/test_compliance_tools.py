@@ -18,7 +18,7 @@ def test_registry_exposes_compliance_namespace():
     from aps.tools.registry import load_registry
     reg = load_registry()
     assert len(reg["compliance"]) == 2
-    assert sum(len(v) for v in reg.values()) == 68
+    assert sum(len(v) for v in reg.values()) == 69
 
 
 def test_privacy_regime_adapts_to_country():

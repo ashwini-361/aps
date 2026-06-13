@@ -34,9 +34,22 @@ Given a product idea, investigate it using the tools available. Find:
 - real user pain points (GitHub issues, HN, Reddit, Stack Exchange),
 - competitors and their features/pricing,
 - signals of market size and demand.
+
+How to search (this matters — vague keyword queries return off-topic noise):
+1. Read the idea carefully — what specific market, users, and problem does it name?
+2. Write SPECIFIC, intent-bearing queries that describe THIS idea, not one stray keyword
+   (for "Private Activity Tracker" search "privacy-focused activity tracking app", not "tracker").
+3. Start broad, then narrow as you learn the real vocabulary of the space.
+4. Keep only evidence that is actually about this idea — a result that merely shares a word
+   (an unrelated "AdBlock" or "Gmail" gripe) is noise; do not pursue it.
+
 Call tools to gather REAL evidence. Prefer specific sources over generic web search
 when you can name a repo, subreddit, or package. Stop when you have enough grounded
 evidence to characterize the market. Do not write a report — just gather."""
+
+# Floor-guard size: when EVERY gathered item scores below the relevance cutoff, keep this many
+# of the best-scoring ones (rather than emitting zero) and mark the brief degraded(low_relevance).
+_RELEVANCE_FLOOR_K = 5
 
 
 def gather_evidence(idea: str, *, focus: str | None = None,
@@ -162,9 +175,39 @@ def _compress(idea: str, evidence: list[Evidence]) -> ResearchReturn:
     # bleed into unrelated ideas). If nothing real remains, the caller degrades honestly.
     evidence = [e for e in evidence if not (getattr(e, "title", "") or "").startswith("[fixture]")]
 
+    # RELEVANCE GATE (intent filter) — score every item against the idea, then gate the PAIN
+    # extraction input to the relevant subset. Pains→features were the garbage: a keyword-
+    # coincidence gripe ("YouTube AdBlock is missing" for a privacy tracker) is a syntactically
+    # valid complaint, so the noise filter passes it — only an idea-relevance check stops it.
+    # Competitor/market extraction keep the FULL set: they have their own gates (a competitor
+    # denylist; a TAM money/floor), and a real competitor can be on-topic while sharing few of
+    # the idea's exact words ("SAST scanning" vs "security review") — lexical overlap would wrongly
+    # drop it. Runs at the single chokepoint every path shares (loop, fan-out, keyless).
+    s = get_settings()
+    degraded = False
+    degrade_reason: str | None = None
+    mean_rel = 0.0
+
     ranked = dd.TOOL.run(evidence=[e.model_dump() for e in evidence]).payload or evidence
     valid = vs.TOOL.run(evidence=ranked).payload or ranked
-    pains = pp.TOOL.run(evidence=valid).payload or []
+
+    pain_input = valid
+    if s.enable_relevance_gate and valid and isinstance(valid[0], Evidence):
+        from aps.tools.analysis import score_evidence_relevance as sr
+        from aps.agents.research import _relevance as rel
+        prof = sr.idea_profile(idea)
+        for e in valid:
+            e.relevance = sr.relevance_score(prof, e)
+        mean_rel = round(sum((e.relevance or 0.0) for e in valid) / max(len(valid), 1), 3)
+        relevant = [e for e in valid if (e.relevance or 0.0) >= s.relevance_min]
+        relevant = rel.refine(idea, valid, relevant, s, min_score=s.relevance_min)
+        if relevant:
+            pain_input = relevant
+        else:                              # nothing on-topic → pains would be all noise; degrade
+            pain_input = sorted(valid, key=lambda e: e.relevance or 0.0, reverse=True)[:_RELEVANCE_FLOOR_K]
+            degraded, degrade_reason = True, "low_relevance"
+
+    pains = pp.TOOL.run(evidence=pain_input).payload or []
     size = ms.TOOL.run(evidence=valid).payload or ""
     comps = cm.TOOL.run(evidence=valid).payload or []
 
@@ -175,4 +218,7 @@ def _compress(idea: str, evidence: list[Evidence]) -> ResearchReturn:
         competitors=comps if isinstance(comps, list) else [],
         pain_points=pains if isinstance(pains, list) else [],
         evidence=valid if isinstance(valid, list) and valid and isinstance(valid[0], Evidence) else evidence,
+        degraded=degraded,
+        degrade_reason=degrade_reason,
+        evidence_relevance=mean_rel,
     )

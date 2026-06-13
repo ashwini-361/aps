@@ -53,3 +53,20 @@ def test_noisy_evidence_produces_clean_prd():
         assert not t.startswith("solve: hi ")
     # the genuine complaint made it through to a feature
     assert any("review" in t or "scan" in t or "security" in t or "manual" in t for t in titles)
+
+
+def test_off_topic_complaint_does_not_become_a_pain():
+    # An on-topic complaint + an off-topic-but-valid complaint (shares no idea vocabulary).
+    # The relevance gate must keep the on-topic pain and reject the off-topic one — even though
+    # both are syntactically real complaints the noise filter alone would pass.
+    evidence = [
+        Evidence(source="reddit", url="https://reddit.com/r/x/1",
+                 title="rant", snippet="Manual PR security review is painful and slow every sprint."),
+        Evidence(source="reddit", url="https://reddit.com/r/x/2",
+                 title="rant", snippet="My espresso machine is broken and the milk frother keeps clogging."),
+    ]
+    research = _compress(IDEA, evidence)
+    pains = " ".join(p.text.lower() for p in research.pain_points)
+    assert "espresso" not in pains and "frother" not in pains   # off-topic complaint gated out
+    assert research.pain_points, "the on-topic security-review complaint should survive"
+    assert "review" in pains or "security" in pains or "manual" in pains

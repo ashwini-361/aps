@@ -78,14 +78,28 @@ _BOILERPLATE = re.compile(
     re.I,
 )
 _CLAUSE = re.compile(r"(?<=[.!?])\s|[\n;…—–]| - ")  # sentence / newline / ellipsis / dash
+# A clause that LEADS with a subordinating/continuation conjunction lost its subject to the
+# clause split ("When following a Google…", "However the export…") — it's a fragment, not a
+# self-contained statement. clean_label skips such clauses in favour of the next content clause.
+_CLAUSE_SKIP_LEAD = re.compile(
+    r"^(and|but|so|or|yet|also|plus|however|therefore|meanwhile|furthermore|moreover"
+    r"|nevertheless|thus|hence|otherwise|besides|although|though|while|whereas|when|where"
+    r"|if|because|since|after|before|unless|as)\b", re.I)
 
 
 # --------------------------------------------------------------------------- #
 # pain_to_feature_title — transform a complaint sentence into a feature noun phrase
 # --------------------------------------------------------------------------- #
 _ARTICLE_LEAD = re.compile(r"^(the\s+|a\s+(?=[a-zA-Z]{2,})|an\s+)", re.I)
-# Leading conjunction on a sentence that lost its prior context ("And the postmortem was …").
-_CONJ_LEAD = re.compile(r"^(and|but|so|or|yet|also|plus)\s+", re.I)
+# Leading conjunction/subordinator on a sentence that lost its prior context ("And the
+# postmortem was …", "However about a week …", "When following a Google …").
+_CONJ_LEAD = re.compile(
+    r"^(and|but|so|or|yet|also|plus|however|therefore|meanwhile|furthermore|moreover"
+    r"|nevertheless|thus|hence|otherwise|besides|although|though|while|whereas|when|where"
+    r"|if|because|since)\s+", re.I)
+# A relative clause ("API that gives me…", "Export which fails…") — the feature is the head
+# noun phrase before the marker, not the whole clause. Cut here once a head word survives.
+_RELCLAUSE_CUT = re.compile(r"\s+(that|which|who|whom|whose|where|when)\s+\w", re.I)
 # Leading pronoun / expletive subjects that a complaint-cut can leave behind ("It is broken"
 # → "It"). These are never a feature name, so strip them before taking the noun phrase.
 _PRONOUN_LEAD = re.compile(r"^(it|i|we|they|you|he|she|this|that|there|its|my|our|their)\s+", re.I)
@@ -166,13 +180,16 @@ def pain_to_feature_title(text: str, max_words: int = 4) -> str:
         m = _COMPLAINT_CUT.search(s)
         if m:
             s = s[: m.start()].strip(" -–—:.,")    # drop from complaint signal onward
-    s = _CONJ_LEAD.sub("", s).strip()              # drop a leading "And/But/So" continuation
+    s = _CONJ_LEAD.sub("", s).strip()              # drop a leading "And/However/When" continuation
     s = _PRONOUN_LEAD.sub("", _ARTICLE_LEAD.sub("", s).strip()).strip()  # drop leading the/a/pronoun
     s = _ARTICLE_LEAD.sub("", s).strip()           # (a demand object may have its own article)
+    rc = _RELCLAUSE_CUT.search(s)                  # "API that gives me" → head noun phrase "API"
+    if rc and len(re.sub(r"[^A-Za-z]", "", s[: rc.start()])) >= 3:
+        s = s[: rc.start()].strip(" -–—:.,")
     words = s.split()[:max_words]
     while words and words[-1].lower().strip(",.") in _TRAIL_STOP:   # no dangling "… to"/"… my"
         words.pop()
-    result = " ".join(words).strip(" -–—:.,")
+    result = " ".join(words).strip(" -–—:.,[](){}")
     first = result.split()[0].lower().strip("',.") if result else ""
 
     # Degenerate / complaint-fragment guard: a bare pronoun, a <3-letter scrap, or a verb-led
@@ -204,9 +221,11 @@ def clean_label(text: str, max_words: int = 8, max_chars: int = 64) -> str:
     s = _TAG.sub(" ", s)
     s = _MD.sub(" ", s)
     s = _BOILERPLATE.sub(" ", s)
-    s = _WS2.sub(" ", s).strip(" -–—:•|.\t")
-    parts = _CLAUSE.split(s)
-    s = next((p.strip() for p in parts if any(c.isalpha() for c in p)), "").strip()
+    s = _WS2.sub(" ", s).strip(" -–—:•|.[](){}\t")
+    parts = [p.strip() for p in _CLAUSE.split(s) if any(c.isalpha() for c in p)]
+    # Prefer the first SELF-CONTAINED clause: skip leading fragments ("When following a Google")
+    # that the clause split orphaned, but fall back to the first clause if every clause is one.
+    s = next((p for p in parts if not _CLAUSE_SKIP_LEAD.match(p)), (parts[0] if parts else "")).strip()
     if not s:
         s = _WS2.sub(" ", raw).strip()
     words = s.split()
@@ -214,7 +233,7 @@ def clean_label(text: str, max_words: int = 8, max_chars: int = 64) -> str:
         s = " ".join(words[:max_words])
     if len(s) > max_chars:
         s = (s[:max_chars].rsplit(" ", 1)[0] or s[:max_chars])
-    s = s.strip(" -–—:•|.,").strip()
+    s = s.strip(" -–—:•|.,[](){}").strip()
     if not s:
         return _WS2.sub(" ", raw).strip()[:max_chars]
     return s[0].upper() + s[1:]
