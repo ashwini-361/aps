@@ -924,3 +924,37 @@ silently emit zero. **Flags:** `APS_ENABLE_RELEVANCE_GATE` (default on; off = by
 behavior), `APS_RELEVANCE_MIN=0.15`, `APS_ENABLE_RELEVANCE_LLM` (default off). Registry 68→69.
 **+12 tests** (relevance scorer/gate, fragment fixes, off-topic-pain integration); full suite
 **561 pass / 1 skip**, hermetic.
+
+---
+
+## D48 — Intent-based query planning: ask on-topic questions at the source (Phase 1)
+
+D47 (the relevance gate) fixed the DOWNSTREAM — it drops off-topic evidence before it becomes a
+pain/feature. D48 fixes the SOURCE: make retrieval ask on-topic questions so the off-topic material
+is never pulled. Two gaps in the planning layer:
+
+- **Fan-out sub-questions were vague.** `plan_subtopics` made an LLM call but its prompt + fallback
+  pushed generic CATEGORY LABELS ("user pain points", "competitors & pricing") — not idea-anchored
+  sub-questions. Under pytest (no key) it always returns the fallback, so the fallback had to carry
+  the sharpness. Fix: `_PLAN_SYSTEM` rewritten (ODR `lead_researcher_prompt` + `research_lead_agent.md`
+  scoping — "specific standalone sub-question that NAMES this idea's domain/audience/problem, one core
+  objective, be very clear and specific", with a worked example); `_FALLBACK_SUBTOPICS` → a function
+  `_fallback_subtopics(idea,k)` that interpolates the idea core.
+- **No explicit query planning.** Nothing turned the idea into concrete search phrases. New
+  `plan_queries(idea)` (one cheap LLM call, adapted from ODR local-deep-researcher
+  `query_writer_instructions`) emits N=6 targeted, idea-anchored phrases spanning domain / audience /
+  competitors / complaints, with a deterministic `_fallback_queries` (templated idea core) for the
+  no-key/pytest/keyless path.
+
+**Wiring (one planning LLM call per path — kind to free-tier 429s):**
+- Fan-out: sharper `plan_subtopics` sub-questions drive it (no extra call).
+- Single-unit `run_research`: `gather_evidence(idea, seed_queries=plan_queries(idea))` — seed phrases
+  appended to the task so the model starts on-topic (lazy import to avoid the agent↔supervisor cycle).
+- Keyless: each no-key tool is asked the top-K (3) planned phrases instead of one bare token-query;
+  dedupe + the D47 relevance gate clean the merged union.
+
+**Flag:** `APS_ENABLE_QUERY_PLANNING` (default on; off ⇒ byte-identical — no seeding, original generic
+fallback sub-topics, single keyless token-query). `APS_QUERY_PLAN_COUNT=6`. Stacks on the D47 branch.
+**+8 tests** (fallback-path hermetic: idea-anchored/deduped/deterministic, flag-off generic, keyless
+issues planned phrases). Full suite **569 pass / 1 skip**, ruff clean. Live (NIM) verified: sub-questions
+and phrases are sharp and idea-anchored.
