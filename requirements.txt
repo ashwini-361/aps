@@ -12,6 +12,8 @@ requests
 structlog
 tenacity
 prometheus-client
+dodopayments
+standardwebhooks
 pytest
 ruff
 pytest-asyncio

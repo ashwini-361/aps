@@ -1,7 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence, useInView } from 'framer-motion';
 import { useTheme } from '../lib/useTheme';
+import { useAuth } from '../lib/AuthContext';
+import { createCheckoutSession } from '../lib/billing';
+import { Toast, ToastState } from '../components/Toast';
 
 // ─── Nav ──────────────────────────────────────────────────────────────────────
 
@@ -346,6 +349,45 @@ export default function PricingPage() {
   const [billing, setBilling] = useState<'monthly' | 'annual'>('monthly');
   const [hovered, setHovered] = useState<string | null>(null);
 
+  // ── Dodo Payments checkout wiring (additive — does not alter the card visuals) ──
+  const navigate = useNavigate();
+  const { token, user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [checkoutPlan, setCheckoutPlan] = useState<string | null>(null);   // plan id mid-checkout
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  // Returning from a cancelled Dodo checkout (or a failed confirm) lands here with ?cancelled=true.
+  useEffect(() => {
+    if (searchParams.get('cancelled') === 'true') {
+      setToast({ type: 'info', message: 'Checkout cancelled — no charge was made.' });
+      searchParams.delete('cancelled');
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function handleCTA(planId: string) {
+    // Scout = free, immediate access. Enterprise = contact sales only. Operator/Command = Dodo.
+    if (planId === 'scout') { navigate(user ? '/dashboard' : '/signup'); return; }
+    if (planId === 'enterprise') { window.location.href = 'mailto:sales@aps.io?subject=APS%20Enterprise'; return; }
+    if (planId !== 'operator' && planId !== 'command') return;
+
+    if (!user || !token) {
+      setToast({ type: 'info', message: 'Please sign in to subscribe.' });
+      navigate('/login');
+      return;
+    }
+    if (checkoutPlan) return;            // guard against double-clicks
+    setCheckoutPlan(planId);
+    try {
+      const { checkoutUrl } = await createCheckoutSession(planId, token);
+      // Redirect to Dodo's hosted checkout (processing state stays visible until navigation).
+      window.location.assign(checkoutUrl);
+    } catch (e) {
+      setCheckoutPlan(null);
+      setToast({ type: 'error', message: e instanceof Error ? e.message : 'Could not start checkout. Please try again.' });
+    }
+  }
+
   const sweepClass = ['card-sweep', 'card-sweep-delayed', 'card-sweep-delayed2', 'card-sweep-delayed3'];
 
   const cardVariants = {
@@ -357,6 +399,7 @@ export default function PricingPage() {
     <div className="min-h-screen" style={{ background: 'rgb(var(--c-deep))', paddingTop: 64 }}>
       <style>{CARD_CSS}</style>
       <Nav />
+      <Toast toast={toast} onClose={() => setToast(null)} />
 
       {/* ── Ambient particles ─────────────────────────────────────────────── */}
       <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0 }}>
@@ -562,9 +605,12 @@ export default function PricingPage() {
 
                     {/* CTA — always at bottom */}
                     <button
+                      onClick={() => handleCTA(plan.id)}
+                      disabled={checkoutPlan !== null}
                       style={{ width: '100%', padding: '13px 0', borderRadius: 11,
                         fontFamily: '"JetBrains Mono", monospace', fontSize: 11, fontWeight: 700, letterSpacing: '0.15em',
-                        cursor: 'pointer', border: 'none', transition: 'all 0.25s',
+                        cursor: checkoutPlan ? 'not-allowed' : 'pointer', border: 'none', transition: 'all 0.25s',
+                        opacity: checkoutPlan && checkoutPlan !== plan.id ? 0.5 : 1,
                         color:      plan.popular ? '#060A12' : '#47d6ff',
                         background: plan.popular
                           ? 'linear-gradient(135deg, #47d6ff 0%, rgba(71,214,255,0.82) 100%)'
@@ -590,7 +636,13 @@ export default function PricingPage() {
                         }
                       }}
                     >
-                      {plan.cta}
+                      {checkoutPlan === plan.id ? (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                          <span style={{ width: 12, height: 12, borderRadius: '50%', border: '2px solid currentColor', borderTopColor: 'transparent', display: 'inline-block', animation: 'apsBtnSpin 0.7s linear infinite' }} />
+                          PROCESSING…
+                          <style>{`@keyframes apsBtnSpin{to{transform:rotate(360deg)}}`}</style>
+                        </span>
+                      ) : plan.cta}
                     </button>
                   </div>
                 </motion.div>

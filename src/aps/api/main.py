@@ -558,3 +558,10 @@ def launch(run_id: str, req: LaunchReq, x_aps_key: str | None = Header(default=N
 from aps.api.v1 import v1_app  # noqa: E402
 
 app.mount("/v1", v1_app)
+
+# Billing (Dodo Payments) — server-side hosted checkout + subscriptions at /api/billing.
+# Self-contained (aps.billing + aps.api.billing); reuses the bearer-token auth the /v1 API
+# accepts. Inert until the DODO_* env vars are set, so it never affects existing behavior.
+from aps.api.billing import router as billing_router  # noqa: E402
+
+app.include_router(billing_router)

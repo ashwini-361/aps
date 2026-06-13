@@ -8,6 +8,7 @@ import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import PricingPage from './pages/PricingPage';
+import BillingSuccessPage from './pages/BillingSuccessPage';
 import { AuthProvider } from './lib/AuthContext';
 import { PrivateRoute } from './components/PrivateRoute';
 import { useAuth } from './lib/AuthContext';
@@ -45,6 +46,8 @@ export default function App() {
           <Route path="/signup" element={<GuestRoute><SignupPage /></GuestRoute>} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/pricing" element={<PricingPage />} />
+          {/* Dodo Payments checkout return — finalizes the subscription */}
+          <Route path="/billing/success" element={<BillingSuccessPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

@@ -18,6 +18,8 @@ dependencies = [
   "tenacity>=8.3",
   "prometheus-client>=0.20",
   "cachetools>=5.3",                # read-through TTL cache for retrieval tools (plan 1.2)
+  "dodopayments>=1.0",              # Dodo Payments hosted checkout + subscriptions (billing)
+  "standardwebhooks>=1.0",          # verifies Dodo webhook signatures (Standard Webhooks spec)
 ]
 
 [project.optional-dependencies]

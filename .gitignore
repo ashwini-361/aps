@@ -9,6 +9,7 @@ dist/
 .ruff_cache/
 frontend/dist/
 .artifacts/
+.billing/
 tests/evals/report.md
 
 # internal planning docs — not for the repo
