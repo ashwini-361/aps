@@ -84,6 +84,8 @@ _CLAUSE = re.compile(r"(?<=[.!?])\s|[\n;…—–]| - ")  # sentence / newline /
 # pain_to_feature_title — transform a complaint sentence into a feature noun phrase
 # --------------------------------------------------------------------------- #
 _ARTICLE_LEAD = re.compile(r"^(the\s+|a\s+(?=[a-zA-Z]{2,})|an\s+)", re.I)
+# Leading conjunction on a sentence that lost its prior context ("And the postmortem was …").
+_CONJ_LEAD = re.compile(r"^(and|but|so|or|yet|also|plus)\s+", re.I)
 # Leading pronoun / expletive subjects that a complaint-cut can leave behind ("It is broken"
 # → "It"). These are never a feature name, so strip them before taking the noun phrase.
 _PRONOUN_LEAD = re.compile(r"^(it|i|we|they|you|he|she|this|that|there|its|my|our|their)\s+", re.I)
@@ -164,6 +166,7 @@ def pain_to_feature_title(text: str, max_words: int = 4) -> str:
         m = _COMPLAINT_CUT.search(s)
         if m:
             s = s[: m.start()].strip(" -–—:.,")    # drop from complaint signal onward
+    s = _CONJ_LEAD.sub("", s).strip()              # drop a leading "And/But/So" continuation
     s = _PRONOUN_LEAD.sub("", _ARTICLE_LEAD.sub("", s).strip()).strip()  # drop leading the/a/pronoun
     s = _ARTICLE_LEAD.sub("", s).strip()           # (a demand object may have its own article)
     words = s.split()[:max_words]

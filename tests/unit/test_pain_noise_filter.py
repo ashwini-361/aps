@@ -111,6 +111,33 @@ def test_helper_rejects_url_and_navbar_keeps_short_real_pain():
     assert not _looks_like_noise("it is unusable")          # short, but genuine prose
 
 
+# ── second live-data pass: forum solicitations, marketing/article titles, positive idioms,
+#    and "born out of" pitches still leaked on the subscription-tracker run. ─────────────────
+def test_opinion_solicitation_question_is_not_a_pain():
+    assert _looks_like_noise("What are your thoughts or pain points on subscription charges?")
+    assert _looks_like_noise("Anyone else frustrated with this, or am I the only one?")
+    # but a rhetorical COMPLAINT question is still a pain
+    assert not _looks_like_noise("Why do companies make it so hard to cancel subscriptions?")
+
+
+def test_marketing_and_title_case_headlines_are_not_pains():
+    assert _looks_like_noise("Why You Need a Subscription Tracker App")
+    assert _looks_like_noise("The 7 Best Subscription Management Apps in 2026")
+    assert _looks_like_noise("When Websites Make It Hard to Cancel")
+    # a lowercase complaint that names a couple of products is NOT a headline
+    assert not _looks_like_noise("the Slack and Notion integration is broken and loses data")
+
+
+def test_positive_idiom_is_not_a_pain():
+    assert _looks_like_noise("Currently in pre-release and honestly can't believe this worked")
+    assert _looks_like_noise("This works great and I highly recommend it")
+
+
+def test_born_out_pitch_and_marketing_effort_are_not_pains():
+    assert _looks_like_noise("SpeechPro was born out of my frustration during university")
+    assert _looks_like_noise("The market, we work hard to share a wide range of offers")
+
+
 # ── live-data hardening: real GitHub/HN/web snippets that leaked garbage pains before. Each
 #    cascaded into junk feature titles, persona goals, and TRD entities. (Found during live testing.)
 def test_product_pitch_is_not_a_pain():

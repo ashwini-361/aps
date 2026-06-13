@@ -73,7 +73,23 @@ _RATING_LEAD = re.compile(r"^\s*(?:[★⭐✪☆»>•]+|\d+\s*(?:★|⭐|pts?|p
 _PITCH = ("we built", "i built", "we made", "i made", "we created", "i created", "built this",
           "we're building", "we are building", "i'm building", "im building", "introducing ",
           "check out", "show hn", "is an open", "is a community", "designed to", "our app",
-          "our tool", "our platform", "just launched", "we launched", "launching ")
+          "our tool", "our platform", "just launched", "we launched", "launching ",
+          "was born out", "born out of", "came out of", "we work hard", "work hard to")
+# Opinion-SOLICITATION: a forum post asking the reader for input, not stating a pain itself
+# ("What are your thoughts or pain points on…"). Distinct from a rhetorical complaint question
+# ("Why do companies make it so hard…"), which we keep.
+_SOLICIT = ("what are your", "what are you", "what do you think", "what do you all",
+            "anyone else", "am i the only", "your thoughts", "any thoughts", "thoughts?",
+            "curious what", "what would you", "would love your", "let me know what")
+# Marketing / listicle / article-title leads — a headline, not a user complaint
+# ("Why You Need a Subscription Tracker App", "The 12 Best AI Recruiting Tools").
+_TITLE_LEAD = ("why you need", "how to ", "the best ", "ultimate guide", "complete guide",
+               "a guide to", "your guide to", "everything you need", "top 10", "top 5",
+               "the 1", "the 2", "best ways", "reasons to")
+# Positive idioms that contain a complaint cue but express PRAISE/surprise, not a pain
+# ("honestly can't believe this worked", "works great").
+_POSITIVE = ("can't believe", "cant believe", "works great", "so good", "highly recommend",
+             "game changer", "game-changer", "love how", "love that", "best thing")
 # Pure listing metadata ("1 points, 0 comments") — no content to mine.
 _META = re.compile(r"^\s*\d+\s*(?:points?|pts?|comments?|upvotes?|votes?)\b", re.I)
 # VCS-internal terms: a "missing/doesn't exist" gripe about these is a dev meta-issue, not a pain.
@@ -91,6 +107,18 @@ _TRAIL_FN = {"and", "or", "but", "the", "a", "an", "to", "of", "for", "with", "i
 
 def _strip_lead(text: str) -> str:
     return re.sub(r"^[^\w]+", "", text or "").strip()
+
+
+def _is_title_heading(s: str) -> bool:
+    """A Title-Case headline ('The 7 Best Subscription Apps', 'When Websites Make It Hard') is a
+    marketing/article title, not a user complaint — real forum/issue prose is lowercase. True when
+    most words are Capitalized. (Proper-noun-naming complaints stay well under the ratio because
+    their verbs/articles are lowercase.)"""
+    alpha = [w for w in s.split() if any(c.isalpha() for c in w)]
+    if len(alpha) < 4:
+        return False
+    caps = sum(1 for w in alpha if w[0].isupper())
+    return caps / len(alpha) >= 0.6
 
 
 def _looks_like_noise(sentence: str) -> bool:
@@ -118,9 +146,17 @@ def _looks_like_noise(sentence: str) -> bool:
         return True
     if len(re.findall(r"[A-Z][a-z]+", s)) >= 4 and not _CONNECTIVE.search(low):  # chrome, no prose
         return True
+    if _is_title_heading(s):                        # Title-Case article/listicle headline
+        return True
     if _META.match(s):                              # "1 points, 0 comments" — listing metadata
         return True
     if any(p in low for p in _PITCH):               # a product pitch / repo description, not a pain
+        return True
+    if any(p in low for p in _POSITIVE):            # praise/surprise idiom, not a complaint
+        return True
+    if any(p in low for p in _SOLICIT):             # forum question soliciting input, not a pain
+        return True
+    if any(low.startswith(t) for t in _TITLE_LEAD):  # marketing / listicle headline
         return True
     if _VCS.search(low) and any(d in low for d in ("does not exist", "doesn't exist",
                                                    "not found", "missing", "no way")):

@@ -58,6 +58,24 @@ def test_derive_name_is_camelcase_and_stable():
     assert n1 == n2 and n1[0].isupper() and " " not in n1
 
 
+def test_derive_name_skips_adjectives_trademarks_and_articles():
+    # adjectives/negatives must not become the brand ("SubscriptionUnwanted")
+    assert "Unwanted" not in _svg.derive_name("a subscription tracker that cancels unwanted free trials")
+    # a trademarked platform in an "X for Y" pitch must not be used
+    assert "Uber" not in _svg.derive_name("Uber for dog walking")
+    # the article-only fallback must not yield "AnApp"
+    assert _svg.derive_name("an app").lower() not in ("anapp", "an")
+    # plurals are singularized → no "RecruitersResumes"
+    n = _svg.derive_name("AI tool that helps recruiters screen resumes")
+    assert n and "Recruiters" not in n
+
+
+def test_clean_core_not_truncated_mid_phrase():
+    # positioning/taglines must not dangle on a function word or cut a phrase
+    core = _svg.clean_core("a subscription tracker app that cancels unwanted free trials")
+    assert "free trials" in core and not core.rstrip().endswith((" free", " the", " to", " and"))
+
+
 def test_campaign_has_full_shape():
     c = CAMPAIGN.run(idea="a privacy-first habit tracker", name="Habitly",
                      feature_cues=["Streak Tracking", "Reminders"]).payload

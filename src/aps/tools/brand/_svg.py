@@ -155,7 +155,15 @@ def clean_core(idea: str) -> str:
     to a trimmed idea if the normalizer yields nothing.
     """
     from aps.tools.analysis._text import clean_label
-    core = clean_label(idea, max_words=8, max_chars=64).rstrip(".")
+    # 12 words (not 8) so a normal idea isn't cut mid-phrase ("cancels unwanted free" — losing
+    # "trials"); then trim trailing function words so it never dangles on a preposition/conjunction.
+    core = clean_label(idea, max_words=12, max_chars=90).rstrip(".")
+    _TRAIL = {"and", "or", "but", "the", "a", "an", "to", "of", "for", "with",
+              "is", "are", "in", "on", "at", "that", "your", "my"}
+    toks = core.split()
+    while len(toks) > 3 and toks[-1].lower().strip(",.") in _TRAIL:
+        toks.pop()
+    core = " ".join(toks)
     return core or (idea or "").strip().rstrip(".")
 
 
@@ -168,16 +176,44 @@ def derive_name(idea: str) -> str:
     """
     import re
     core = clean_core(idea)
-    _STOP = {"the", "a", "an", "for", "to", "of", "and", "or", "with", "in", "on", "your",
-             "app", "tool", "platform", "ai", "powered", "based", "smart",
-             "simple", "easy", "best", "new", "first"}
+    # Articles / filler / generic product words / common adjectives + verbs — none of these is a
+    # distinctive brand noun, so a name built from them ("SubscriptionUnwanted", "AnApp") reads wrong.
+    _STOP = {
+        "the", "a", "an", "for", "to", "of", "and", "or", "with", "in", "on", "at", "your", "their",
+        "my", "our", "that", "this", "it", "we", "i", "you", "when", "where", "what", "why", "how",
+        "which", "more", "than", "without", "ever",
+        "app", "tool", "tools", "platform", "software", "solution", "solutions", "service", "system",
+        "ai", "powered", "based", "smart", "simple", "easy", "best", "new", "first", "better",
+        "powerful", "automated", "personal", "realtime", "multiplayer", "social", "decentralized",
+        "distributed", "modern", "premium", "basic", "advanced", "secure", "private", "public",
+        "online", "offline", "local", "cloud", "mobile", "native", "custom", "flexible", "scalable",
+        "reliable", "robust", "seamless", "intuitive", "free", "unwanted", "great", "awesome", "fast",
+        "slow", "weird", "damn", "fair", "fairly",
+        "cancels", "cancel", "track", "tracks", "manage", "manages", "build", "builds", "create",
+        "creates", "helps", "help", "screen", "screens", "generate", "generates", "find", "finds",
+        "automate", "automates", "handle", "handles",
+    }
+    # Trademarked platform names that appear in "X for Y" pitches — never use them as the brand.
+    _DENY = {"uber", "airbnb", "netflix", "spotify", "slack", "notion", "figma", "zoom", "stripe",
+             "shopify", "amazon", "google", "apple", "microsoft", "facebook", "instagram", "twitter",
+             "tiktok", "youtube", "linkedin", "github", "salesforce", "tinder", "doordash",
+             "instacart", "robinhood", "venmo", "paypal", "dropbox", "canva", "reddit", "discord"}
     # Tokenize on any non-alphanumeric (so 'privacy-first' → 'privacy','first') for clean,
     # hyphen-free CamelCase names.
-    words = [w for w in re.split(r"[^A-Za-z0-9]+", core) if w]
-    cand = [w for w in words if w.lower() not in _STOP and any(c.isalpha() for c in w)]
-    cand = cand or [w for w in words if any(c.isalpha() for c in w)] or ["Studio"]
+    words = [w for w in re.split(r"[^A-Za-z0-9]+", core) if w and any(c.isalpha() for c in w)]
+    cand = [w for w in words if w.lower() not in _STOP and w.lower() not in _DENY]
+    if not cand:   # fallback: drop only trademarks + articles/generic-product words, keep any noun
+        _SOFT = {"the", "a", "an", "of", "to", "and", "or", "for", "with", "app", "tool",
+                 "platform", "software"}
+        cand = [w for w in words if w.lower() not in _DENY and w.lower() not in _SOFT]
+    cand = cand or ["Studio"]
     # most distinctive = longest two, preserving order of appearance
     top = sorted(cand, key=len, reverse=True)[:2]
     picked = [w for w in cand if w in top][:2] or cand[:2]
+    try:    # singularize so a name reads as a brand, not a plural ("RecruitersResumes")
+        from aps.tools.analysis._inflect import singularize
+        picked = [singularize(p) for p in picked]
+    except Exception:
+        pass
     name = "".join(p[:1].upper() + p[1:].lower() for p in picked)
     return name or "Studio"
