@@ -34,6 +34,7 @@ from aps.orchestrator.graph import run_sync
 from aps.infra.metrics import setup_metrics
 from aps.infra.logging import get_logger, install_log_capture, get_log_lines
 from aps.infra import artifact_store
+from aps.infra import history_store
 from aps.render import render_artifact
 from aps.render import score_md
 from aps.render import architecture_mmd
@@ -253,6 +254,64 @@ def _auth(key: str | None) -> None:
         raise HTTPException(401, "bad api key")
 
 
+def _now_iso() -> str:
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+# Friendly timeline labels for the History page replay, derived from the raw event stream.
+_EVENT_LABEL = {
+    "run_start": "Run initiated", "agent_start": "{agent} started",
+    "agent_end": "{agent} complete", "tool_call": "Tool · {tool}",
+    "tool_result": "Tool result · {tool}", "artifact_ready": "{name} generated",
+    "research_unit_end": "Research unit complete", "composition": "Handoff to product",
+    "run_complete": "Startup complete", "run_cancelled": "Run cancelled",
+    "run_failed": "Run failed", "error": "Notice",
+}
+
+
+def _history_summary(state: StudioState) -> dict:
+    """Build the per-run archive record (plain dict) handed to history_store on completion.
+
+    All extraction is guarded so a malformed artifact never derails recording the run."""
+    produced = [a for a in _ARTIFACTS if getattr(state, a, None) is not None]
+    score = None
+    evidence = 0
+    try:
+        if state.research is not None:
+            score = round(score_startup(state.research, state.prd).overall, 1)
+            evidence = len(state.research.evidence or [])
+    except Exception:
+        pass
+    agents = set()
+    timeline: list[dict] = []
+    for ev in (state.events or []):
+        data = ev.data or {}
+        if ev.type == "agent_start" and data.get("agent"):
+            agents.add(data["agent"])
+        tmpl = _EVENT_LABEL.get(ev.type)
+        if tmpl:
+            try:
+                label = tmpl.format(agent=data.get("agent", "Agent"),
+                                    tool=data.get("tool", "tool"),
+                                    name=data.get("name", "Artifact"))
+            except Exception:
+                label = ev.type
+            ts = ev.ts.isoformat() if hasattr(ev.ts, "isoformat") else str(ev.ts)
+            timeline.append({"ts": ts, "type": ev.type, "label": label})
+    name = None
+    if getattr(state, "brand", None) is not None:
+        name = getattr(state.brand, "name", None)
+    name = name or (state.idea or "")[:120]
+    status = state.status.value if hasattr(state.status, "value") else str(state.status)
+    return {
+        "name": name, "status": status, "score": score,
+        "artifacts": produced, "tool_calls": getattr(state, "tool_calls", 0),
+        "evidence_count": evidence, "agent_count": len(agents) or len(produced),
+        "timeline": timeline, "completed_at": _now_iso(),
+    }
+
+
 def _run_in_background(run_id: str, idea: str, config: dict | None) -> None:
     bus = _BUSES[run_id]
     cfg = config or {}
@@ -294,10 +353,18 @@ def _run_in_background(run_id: str, idea: str, config: dict | None) -> None:
         artifact_store.save_run(run_id, state)   # durable: survives restart, inspectable on disk
         if meta := artifact_store.load_meta(run_id):
             _RUNS[run_id].update({k: meta[k] for k in ("degrade_reason",) if k in meta})
+        try:  # archive into per-user history (no-op for non-user/lean runs) — never break a run
+            history_store.record_completion(run_id, _history_summary(state))
+        except Exception:
+            pass
     except Exception as e:  # never leave a run hanging
         _RUNS[run_id]["status"] = RunStatus.FAILED.value
         _RUNS[run_id]["error"] = str(e)[:300]
         bus.publish(run_id, Event(type="run_failed", data={"error": str(e)[:300]}))
+        try:
+            history_store.mark_status(run_id, RunStatus.FAILED.value, completed_at=_now_iso())
+        except Exception:
+            pass
     finally:
         deadline.cancel()
         _CANCEL_REASON.pop(run_id, None)
