@@ -52,3 +52,17 @@ def test_candidate_nouns_drops_adverbs_and_participles():
 def test_user_entity_always_present_and_model_non_trivial():
     ents = _entities("app")            # degenerate idea → still a usable model
     assert "User" in ents and len(ents) >= 2
+
+
+def test_continuation_conjunctions_never_become_entities():
+    # the /howevers bug: a fragment leading with "However/Therefore/Meanwhile" must not mint an
+    # entity (which would become a /howevers OpenAPI path). Head nouns still survive.
+    from aps.state.models import Feature
+    for lead in ("However", "Therefore", "Meanwhile", "Moreover", "Furthermore"):
+        ents = {e.lower() for e in TOOL.run(
+            idea=f"{lead} the activity tracker leaks user data",
+            features=[Feature(title=f"{lead} about a week the sync failed",
+                              description="x", priority="Should").model_dump()],
+        ).payload["entities"]}
+        assert lead.lower() not in ents, f"{lead!r} leaked as an entity: {ents}"
+        assert "tracker" in ents or "activity" in ents

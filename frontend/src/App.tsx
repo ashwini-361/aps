@@ -4,6 +4,7 @@ import PipelinePage from './pages/PipelinePage';
 import DashboardPage from './pages/DashboardPage';
 import ArtifactsPage from './pages/ArtifactsPage';
 import SystemPage from './pages/SystemPage';
+import HistoryPage from './pages/HistoryPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="/dashboard" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
           <Route path="/artifacts" element={<PrivateRoute><ArtifactsPage /></PrivateRoute>} />
           <Route path="/system" element={<PrivateRoute><SystemPage /></PrivateRoute>} />
+          <Route path="/history" element={<PrivateRoute><HistoryPage /></PrivateRoute>} />
           {/* Public — redirect to app if already logged in */}
           <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
           <Route path="/signup" element={<GuestRoute><SignupPage /></GuestRoute>} />

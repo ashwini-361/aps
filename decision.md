@@ -924,3 +924,96 @@ silently emit zero. **Flags:** `APS_ENABLE_RELEVANCE_GATE` (default on; off = by
 behavior), `APS_RELEVANCE_MIN=0.15`, `APS_ENABLE_RELEVANCE_LLM` (default off). Registry 68→69.
 **+12 tests** (relevance scorer/gate, fragment fixes, off-topic-pain integration); full suite
 **561 pass / 1 skip**, hermetic.
+
+---
+
+## D48 — Intent-based query planning: ask on-topic questions at the source (Phase 1)
+
+D47 (the relevance gate) fixed the DOWNSTREAM — it drops off-topic evidence before it becomes a
+pain/feature. D48 fixes the SOURCE: make retrieval ask on-topic questions so the off-topic material
+is never pulled. Two gaps in the planning layer:
+
+- **Fan-out sub-questions were vague.** `plan_subtopics` made an LLM call but its prompt + fallback
+  pushed generic CATEGORY LABELS ("user pain points", "competitors & pricing") — not idea-anchored
+  sub-questions. Under pytest (no key) it always returns the fallback, so the fallback had to carry
+  the sharpness. Fix: `_PLAN_SYSTEM` rewritten (ODR `lead_researcher_prompt` + `research_lead_agent.md`
+  scoping — "specific standalone sub-question that NAMES this idea's domain/audience/problem, one core
+  objective, be very clear and specific", with a worked example); `_FALLBACK_SUBTOPICS` → a function
+  `_fallback_subtopics(idea,k)` that interpolates the idea core.
+- **No explicit query planning.** Nothing turned the idea into concrete search phrases. New
+  `plan_queries(idea)` (one cheap LLM call, adapted from ODR local-deep-researcher
+  `query_writer_instructions`) emits N=6 targeted, idea-anchored phrases spanning domain / audience /
+  competitors / complaints, with a deterministic `_fallback_queries` (templated idea core) for the
+  no-key/pytest/keyless path.
+
+**Wiring (one planning LLM call per path — kind to free-tier 429s):**
+- Fan-out: sharper `plan_subtopics` sub-questions drive it (no extra call).
+- Single-unit `run_research`: `gather_evidence(idea, seed_queries=plan_queries(idea))` — seed phrases
+  appended to the task so the model starts on-topic (lazy import to avoid the agent↔supervisor cycle).
+- Keyless: each no-key tool is asked the top-K (3) planned phrases instead of one bare token-query;
+  dedupe + the D47 relevance gate clean the merged union.
+
+**Flag:** `APS_ENABLE_QUERY_PLANNING` (default on; off ⇒ byte-identical — no seeding, original generic
+fallback sub-topics, single keyless token-query). `APS_QUERY_PLAN_COUNT=6`. Stacks on the D47 branch.
+**+8 tests** (fallback-path hermetic: idea-anchored/deduped/deterministic, flag-off generic, keyless
+issues planned phrases). Full suite **569 pass / 1 skip**, ruff clean. Live (NIM) verified: sub-questions
+and phrases are sharp and idea-anchored.
+
+---
+
+## D49 — Relevance judge + pain validation + entity allow-list (quality hardening)
+
+Closes the remaining quality leaks after D47 (relevance gate) and D48 (query planning), in three
+parts (the feature-synthesis rewrite is a separate follow-up):
+
+- **Phase 3 — language-level relevance judge (ODR's actual enforcement point).** The deterministic
+  lexical gate can't disambiguate word senses — a particle-physics "CMS Strip Tracker" paper shares
+  the word with an activity-tracker app. Two fixes: (a) folded the pasted `relevance_gate.py`'s
+  improvements INTO the existing `score_evidence_relevance.py` — a `_related` morphology matcher
+  (shared-prefix ≥4 chars / ≥60%, so private~privacy, tracker~tracking match — a singular-stem
+  intersection missed these) and a `_JUNK` lexicon that hard-rejects off-domain spam ("Stake bonus",
+  sales/recruiting jobs) sharing an incidental word; (b) `research/_relevance.py` `refine`→`judge`:
+  the LLM pass now KEEPS-ONLY-RELEVANT (adapting ODR `compress_research_system_prompt`), discarding
+  lexical false-positives AND rescuing borderline true-positives, not just rescuing. `_compress`
+  calls `judge`. Gated exactly as before (`APS_ENABLE_RELEVANCE_LLM` + key + not-pytest) → hermetic;
+  an empty/garbage verdict falls back to the deterministic set (never zeroes the brief).
+- **Phase 4a — pain validation.** `extract_pain_points` adds a `_PRODUCT_DESC` rejecter: a generic
+  "X is a <…> tool/app/platform/library/…" blurb ("ZeroTrace is a powerful ethical hacking tool") is
+  a product description, not a complaint, and is barred — UNLESS a real complaint follows it
+  ("…tracker but idle detection fails" still yields the pain, via `_PRODUCT_DESC_COMPLAINT`).
+- **Phase 4c — entity allow-list (the `/howevers` bug).** `design_data_model._STOP_ENTITY` gains the
+  continuation/subordinating conjunctions already in `_text._CLAUSE_SKIP_LEAD` (however/therefore/
+  moreover/…), so a "However…" fragment can never mint a `However` entity / `/howevers` API path.
+
+Reconciliation: NO duplicate `relevance_gate.py` tool — its ideas live in `score_evidence_relevance`.
+No new flag (Phase 3b reuses `APS_ENABLE_RELEVANCE_LLM`; 3a/4a/4c are always-on, test-pinned).
+**+9 tests** (morphology/junk, the judge keep/discard/rescue + hermetic no-op, product-desc
+validation, /howevers). Full suite **578 pass / 1 skip**, ruff clean. **Live (NIM) verified:** the
+judge kept "ActivityWatch" and discarded "CMS Strip Tracker"/"GLAST Tracker". Follow-up: Phase 4b
+feature synthesis (cluster pains → themed features).
+
+---
+
+## D50 — Feature synthesis: cluster pains into themes, don't paste one-per-pain (Phase 4b)
+
+The follow-up to D49. `prioritize_features` derived ONE feature per pain (`pain_to_feature_title`
+per pain + a title-lowercase dedup). That pastes near-duplicate features and loses cross-pain
+signal. Now it SYNTHESIZES (`synthesize_pain_features`):
+
+1. name each pain's theme via `pain_to_feature_title` (already a clean noun phrase, never a fragment);
+2. group pains whose title token-sets are equal (merges exact + plural/inflection dups, e.g.
+   "Export"/"Exports"), keeping the shortest label and the MAX severity in the cluster;
+3. subset-merge a specific theme into the general one it extends ("Export quickly" → "Export");
+4. emit ONE feature per surviving theme, priority = max cluster severity, description aggregating
+   the grounding pains ("Synthesized from N related user pains: …").
+
+**Floor-safe by construction:** clustering is on the *synthesized title token-set*, NOT raw keywords —
+so genuinely distinct pains ("pain 0/1/2", differing only by a number) stay distinct and the W3 floor
+holds, while only overlapping pains collapse. The table-stakes + differentiator floor + max-cap + sort
+logic is unchanged, and the single-pain description format is byte-identical to before (composition
+tests untouched). Chose title-token clustering over the `cluster_themes` keyword approach precisely
+because keyword clustering merges "pain 0/1/2" into one and breaks the no-competitor floor test.
+
+**+6 tests** (collapse/distinct/plural-merge/max-severity/grounding/clean-title). Full suite
+**584 pass / 1 skip**, ruff clean. Live-equivalent verified: 5 overlapping pains → 3 themed features
+(Export + Activity-tracker each merge 2 pains, priority lifted to the max severity).

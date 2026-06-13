@@ -9,7 +9,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from aps.api.v1 import auth, routes_runs, routes_system, ws
+from aps.api.v1 import auth, routes_history, routes_runs, routes_system, ws
 from aps.api.v1.envelope import register_error_handlers
 from aps.config.settings import get_settings
 
@@ -32,6 +32,7 @@ def build_app() -> FastAPI:
 
     app.include_router(auth.router, tags=["auth"])
     app.include_router(routes_runs.router, tags=["runs"])
+    app.include_router(routes_history.router, tags=["history"])
     app.include_router(routes_system.router, tags=["system"])
     app.include_router(ws.router)
     return app

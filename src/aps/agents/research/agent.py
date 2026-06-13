@@ -53,7 +53,8 @@ _RELEVANCE_FLOOR_K = 5
 
 
 def gather_evidence(idea: str, *, focus: str | None = None,
-                    provider: str | None = None) -> tuple[list[Evidence], int]:
+                    provider: str | None = None,
+                    seed_queries: list[str] | None = None) -> tuple[list[Evidence], int]:
     """The research tool-loop: bind the scoped tools, let the model select+call them,
     feed compact results back, loop until done or capped.
 
@@ -63,6 +64,9 @@ def gather_evidence(idea: str, *, focus: str | None = None,
 
     `focus` augments the system prompt so a fan-out unit steers toward a distinct angle
     and source set; the research supervisor passes one focus per parallel sub-researcher.
+    `seed_queries` (intent-based query planning) are concrete, idea-anchored search phrases
+    appended to the task so the model starts its loop on-topic instead of improvising vague
+    keywords; the single-unit path passes `plan_queries(idea)`.
     """
     s = get_settings()
     # Bind ONLY retrieval tools to the model (W2): these are what it should *select*, and
@@ -84,6 +88,9 @@ def gather_evidence(idea: str, *, focus: str | None = None,
         system = (f"{_SYSTEM}\n\nFocus this investigation specifically on: {focus}. "
                   f"Prefer the tools/sources most likely to surface evidence for that angle.")
         task = f"Product idea: {idea}\nResearch focus: {focus}"
+    if seed_queries:
+        task += ("\nSuggested starting searches (use or refine these on-topic phrases): "
+                 + "; ".join(seed_queries))
     messages = [SystemMessage(system), HumanMessage(task)]
     collected: list[Evidence] = []
     n_calls = 0
@@ -153,7 +160,11 @@ def run_research(idea: str) -> ResearchReturn:
     call this directly. The fan-out supervisor (research/supervisor.py) reuses
     `gather_evidence` per sub-topic and compresses over the union instead.
     """
-    evidence, n_calls = gather_evidence(idea)
+    seeds: list[str] | None = None
+    if get_settings().enable_query_planning:
+        from aps.agents.research.supervisor import plan_queries  # lazy: avoid agent↔supervisor cycle
+        seeds = plan_queries(idea)
+    evidence, n_calls = gather_evidence(idea, seed_queries=seeds)
     result = _compress(idea, evidence)
     result.tool_calls = n_calls
     return result
@@ -200,7 +211,7 @@ def _compress(idea: str, evidence: list[Evidence]) -> ResearchReturn:
             e.relevance = sr.relevance_score(prof, e)
         mean_rel = round(sum((e.relevance or 0.0) for e in valid) / max(len(valid), 1), 3)
         relevant = [e for e in valid if (e.relevance or 0.0) >= s.relevance_min]
-        relevant = rel.refine(idea, valid, relevant, s, min_score=s.relevance_min)
+        relevant = rel.judge(idea, valid, relevant, s, min_score=s.relevance_min)
         if relevant:
             pain_input = relevant
         else:                              # nothing on-topic → pains would be all noise; degrade

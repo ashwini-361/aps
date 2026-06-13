@@ -25,6 +25,11 @@ _STOP_ENTITY = {
     # filler / framing
     "solve", "feature", "request", "core", "table", "stakes", "with", "that", "from",
     "this", "your", "their", "into", "more", "than", "when", "what", "which", "where",
+    # continuation / subordinating conjunctions that lead an orphaned clause fragment — these
+    # mint junk entities (the "/howevers" bug). Same set as _text._CLAUSE_SKIP_LEAD.
+    "however", "therefore", "moreover", "furthermore", "meanwhile", "nevertheless", "thus",
+    "hence", "otherwise", "besides", "although", "though", "whereas", "instead", "anyway",
+    "while", "since", "because", "unless", "after", "before",
     "please", "describe", "description", "related", "problem", "also", "currently", "just",
     "plain", "thing", "things", "stuff", "able", "unable", "need", "needs", "want", "wants",
     # verbs (pain/feature phrasing)

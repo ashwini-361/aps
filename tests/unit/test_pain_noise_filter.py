@@ -184,3 +184,26 @@ def test_plain_snippet_demand_pain_no_title_noise():
     )
     pains = TOOL.run(evidence=[ev.model_dump()]).payload
     assert pains, "bare demand snippet must yield at least one pain"
+
+
+def test_product_description_is_not_a_pain():
+    # Phase 4a: a repo/product blurb (generic "X is a <…> tool/app/platform/…") masquerading as a
+    # pain is rejected — it describes a product, it doesn't voice a user frustration.
+    for blurb in [
+        "ZeroTrace is a powerful ethical hacking tool for anonymization via Tor.",
+        "ActivityWatch is an open-source automated time-tracking app.",
+        "Foo is a fast self-hosted analytics platform for teams.",
+    ]:
+        assert _looks_like_noise(blurb), f"blurb slipped through: {blurb!r}"
+
+
+def test_product_description_with_real_complaint_survives():
+    # …but a product mention FOLLOWED by an actual complaint is still a pain.
+    for s in [
+        "ActivityWatch is a free time-tracking app but it is broken and crashes constantly.",
+        "Toggl is a popular tracking tool, however it can't export and the sync is slow.",
+    ]:
+        assert not _looks_like_noise(s), f"real complaint wrongly dropped: {s!r}"
+    ev = Evidence(source="hackernews", url="https://h/1", title="",
+                  snippet="ActivityWatch is a free time-tracking app but it is broken and crashes constantly.")
+    assert TOOL.run(evidence=[ev.model_dump()]).payload, "complaint after a product mention must yield a pain"

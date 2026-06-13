@@ -54,21 +54,130 @@ def unit_providers(n: int) -> list[str | None]:
     pool = route(RESEARCH, chain, LEDGER.snapshot())
     return [pool[i % len(pool)] for i in range(n)]
 
-# Default decomposition when planning fails — exactly 3 angles to match the concurrency
-# cap (max_concurrent_researchers), so no load-bearing angle (e.g. market size) is
-# silently dropped at truncation.
-_FALLBACK_SUBTOPICS = [
+# Sharpened lead-researcher prompt (adapted from ODR open_deep_research `lead_researcher_prompt`
+# + claude-cookbooks `research_lead_agent.md`): each delegated unit must be a SPECIFIC, standalone
+# sub-question that NAMES this idea's domain/audience/problem — not a vague category label, which
+# is what makes a sub-researcher issue on-topic queries instead of keyword-scraping.
+_PLAN_SYSTEM = (
+    "You are a lead research strategist for a startup studio. Decompose the product idea into "
+    "distinct, non-overlapping research SUB-QUESTIONS that separate junior researchers can each "
+    "own. Each line must be a specific, standalone task that NAMES this idea's actual domain, "
+    "audience, and problem — never a bare category. One core objective per line; be very clear "
+    "and specific.\n"
+    "Example — idea 'Private Activity Tracker':\n"
+    "find user complaints about existing privacy-focused activity/time trackers\n"
+    "find self-hosted and open-source activity-tracker competitors and their gaps\n"
+    "find demand signals: HN/Reddit threads asking for a private, local-first tracker\n"
+    "Now do the same for the given idea. Reply with ONE sub-question per line, at most {k} lines, "
+    "no numbering and no extra prose."
+)
+
+
+def _idea_core(idea: str) -> str:
+    """A short, clean noun phrase for the idea, for templating fallback queries/sub-questions."""
+    try:
+        from aps.tools.analysis._text import clean_label
+        core = clean_label(idea, max_words=8, max_chars=64).rstrip(".")
+        return core or (idea or "").strip()
+    except Exception:
+        return (idea or "").strip()
+
+
+# The pre-query-planning generic decomposition — used only when query planning is disabled
+# (APS_ENABLE_QUERY_PLANNING=false), so flag-off reproduces the exact prior fan-out.
+_GENERIC_SUBTOPICS = [
     "user pain points & complaints with existing solutions",
     "competitors, their features & pricing",
     "market size & demand signals",
 ]
 
-_PLAN_SYSTEM = (
-    "You are a lead research strategist. Given a product idea, split the research into "
-    "distinct, non-overlapping angles that separate junior researchers could each own "
-    "(e.g. user pain points, competitors & pricing, market size & demand). "
-    "Reply with ONE angle per line, at most {k} lines, no numbering and no extra prose."
+
+def _fallback_subtopics(idea: str, k: int) -> list[str]:
+    """Decomposition used when planning has no key / fails (e.g. under pytest).
+
+    With query planning on (default), interpolates the idea core so even the no-LLM path delegates
+    SHARP sub-questions; off ⇒ the original generic list (byte-identical prior behavior). Exactly 3
+    load-bearing angles (pains / competitors / demand) ordered so a `[:k]` cut never drops one.
+    """
+    if not getattr(get_settings(), "enable_query_planning", True):
+        return _GENERIC_SUBTOPICS[:k]
+    core = _idea_core(idea)
+    return [
+        f"user complaints and pain points with existing {core} tools",
+        f"competitors and alternatives to {core}, their features, pricing and gaps",
+        f"market size and demand signals for {core} (HN/Reddit/forum threads, jobs)",
+    ][:k]
+
+
+# Adapted from ODR local-deep-researcher `query_writer_instructions`: turn ONE idea into several
+# targeted search phrases (we keep it line-based, not JSON, so small/free models parse reliably).
+_QUERY_SYSTEM = (
+    "You are a search strategist. Given a product idea, write {n} specific web-search phrases that "
+    "would surface REAL evidence about it — covering the product's domain, its target audience, "
+    "direct competitors and alternatives, and user complaints about existing solutions. Each phrase "
+    "must be concrete and anchored to THIS idea (name the actual thing), not a generic keyword.\n"
+    "Example — idea 'Private Activity Tracker': self-hosted activity tracker; privacy-first time "
+    "tracking app; open-source screen-time monitor; local-first productivity logger; complaints "
+    "about activity trackers selling data.\n"
+    "Reply with ONE phrase per line, at most {n} lines, no numbering and no extra prose."
 )
+
+
+def _fallback_queries(idea: str, n: int) -> list[str]:
+    """Deterministic, idea-anchored search phrases for the no-key/pytest path (and the keyless
+    retriever). Templates the idea core so the no-LLM path still asks on-topic questions instead
+    of a single bare token-query. Deduped, order-stable, never empty."""
+    core = _idea_core(idea)
+    raw = idea.strip() or core
+    cands = [
+        raw,
+        f"self-hosted {core}",
+        f"open source {core}",
+        f"{core} alternatives",
+        f"best {core} tools",
+        f"complaints about {core}",
+        f"{core} pricing",
+    ]
+    out: list[str] = []
+    seen: set[str] = set()
+    for q in cands:
+        q = q.strip()
+        key = q.lower()
+        if q and key not in seen:
+            seen.add(key)
+            out.append(q)
+    return out[:n] or [raw]
+
+
+def plan_queries(idea: str, *, n: int | None = None) -> list[str]:
+    """Turn the idea into N targeted search phrases via one cheap LLM call (ODR query-writer).
+
+    Anchors retrieval to the idea's domain/audience/competitors/complaints so the tools are asked
+    on-topic questions. Falls back to `_fallback_queries` on any failure / no key / under pytest,
+    so it's hermetic and works on the keyless path. Deduped, capped to n, never empty.
+    """
+    s = get_settings()
+    n = n or getattr(s, "query_plan_count", 6)
+    if not getattr(s, "enable_query_planning", True):
+        return _fallback_queries(idea, n)
+    try:
+        acquire_llm()
+        resp = get_chat_model().invoke([
+            SystemMessage(_QUERY_SYSTEM.format(n=n)),
+            HumanMessage(f"Product idea: {idea}"),
+        ])
+        text = resp.content if hasattr(resp, "content") else str(resp)
+        out: list[str] = []
+        seen: set[str] = set()
+        for ln in str(text).splitlines():
+            q = ln.strip(" -*•\t").strip().strip('"')
+            key = q.lower()
+            if len(q) >= 4 and key not in seen:
+                seen.add(key)
+                out.append(q)
+        return out[:n] or _fallback_queries(idea, n)
+    except Exception:
+        return _fallback_queries(idea, n)
 
 
 def _emit(on_event: Callable | None, type_: str, data: dict) -> None:
@@ -106,9 +215,9 @@ def plan_subtopics(idea: str, *, k: int | None = None) -> list[str]:
                 seen.add(key)
                 out.append(ln)
         out = out[:k]
-        return out or _FALLBACK_SUBTOPICS[:k]
+        return out or _fallback_subtopics(idea, k)
     except Exception:
-        return _FALLBACK_SUBTOPICS[:k]
+        return _fallback_subtopics(idea, k)
 
 
 def run_research_fanout(idea: str, on_event: Callable | None = None) -> ResearchReturn:

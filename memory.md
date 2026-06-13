@@ -387,3 +387,47 @@ Activity Tracker") and broken features ("However about a week", "Maintainer]"). 
   (default on; off = byte-identical), `APS_RELEVANCE_MIN=0.15`, `APS_ENABLE_RELEVANCE_LLM` (off).
 - Registry 68→69. **+12 tests** (relevance scorer/gate, fragment fixes, off-topic-pain integration);
   full suite **561 pass / 1 skip**, hermetic/offline. Not committed (user handles git).
+
+### Round 21 (intent-based query planning — decision [`D48`](decision.md))
+Phase 1 "fix the source" (companion to Round 20's relevance gate which fixed the downstream): make
+retrieval ask on-topic questions so off-topic material is never pulled.
+- [x] New `plan_queries(idea)` in `supervisor.py` — one cheap LLM call → N=6 idea-anchored search
+  phrases (ODR local-deep-researcher `query_writer_instructions` adapted), deterministic
+  `_fallback_queries` for no-key/pytest/keyless.
+- [x] Sharpened `plan_subtopics`: `_PLAN_SYSTEM` rewritten (ODR `lead_researcher_prompt` /
+  `research_lead_agent.md` scoping) + `_fallback_subtopics(idea,k)` interpolates the idea core so the
+  no-key/pytest path delegates SHARP sub-questions, not generic category labels.
+- [x] Seeding (one planning call per path): `gather_evidence(seed_queries=…)` appends phrases to the
+  task; single-unit `run_research` seeds via `plan_queries` (lazy import — agent↔supervisor cycle);
+  keyless asks each no-key tool the top-3 planned phrases instead of one token-query.
+- [x] Flag `APS_ENABLE_QUERY_PLANNING` (default on; off = byte-identical) + `APS_QUERY_PLAN_COUNT=6`.
+- **+8 tests** (hermetic fallback paths) → **569 pass / 1 skip**, ruff clean. Live (NIM) verified:
+  sub-questions + phrases sharp/idea-anchored. Branch `feat/research-query-planning` stacked on
+  `feat/research-relevance-gate`. Not committed at log time (user handles git / PR).
+
+### Round 22 (relevance judge + pain validation + entity allow-list — decision [`D49`](decision.md))
+Quality hardening after Round 20 (gate) + 21 (query planning); feature-synthesis split to a follow-up.
+- [x] Phase 3a: folded the user's `relevance_gate.py` into `score_evidence_relevance.py` — `_related`
+  morphology matcher (private~privacy, tracker~tracking) + `_JUNK` lexicon hard-reject (Stake bonus,
+  sales jobs). No duplicate tool.
+- [x] Phase 3b: `research/_relevance.py` `refine`→`judge` — LLM keeps-only-relevant (ODR compress
+  prompt), DISCARDS lexical false-positives + rescues borderline; `_compress` calls it; gated
+  (`APS_ENABLE_RELEVANCE_LLM` + key + not-pytest) so hermetic; empty verdict → deterministic fallback.
+- [x] Phase 4a: `extract_pain_points._PRODUCT_DESC` bars "X is a <…> tool/app/platform" blurbs
+  ("ZeroTrace is a powerful … tool") unless a real complaint follows.
+- [x] Phase 4c: `design_data_model._STOP_ENTITY` += continuation conjunctions → fixes /howevers.
+- **+9 tests → 578 pass / 1 skip**, ruff clean. Live NIM: judge kept ActivityWatch, dropped CMS/GLAST
+  particle-"tracker" papers. Branch `feat/research-quality-hardening` stacked on
+  `feat/research-query-planning`. Follow-up PR: Phase 4b feature synthesis (cluster pains→themes).
+
+### Round 23 (feature synthesis — decision [`D50`](decision.md))
+The split-out follow-up to Round 22. `prioritize_features` now SYNTHESIZES instead of pasting
+one-feature-per-pain: `synthesize_pain_features` clusters pains by their clean-title token-set,
+subset-merges specific→general ("Export quickly"→"Export"), and emits one feature per theme
+(priority = MAX severity in the cluster, description aggregates the pains). Clustering is on the
+synthesized TITLE token-set (not raw keywords) so distinct pains like "pain 0/1/2" stay distinct and
+the W3 floor still holds; table-stakes/floor/max/sort + the single-pain description format are
+unchanged. Chose this over reusing `cluster_themes` (keyword clustering merges "pain 0/1/2" → 1,
+breaking the no-competitor floor test). +6 tests → **584 pass / 1 skip**, ruff clean. Branch
+`feat/feature-synthesis` stacked on `feat/research-quality-hardening`. Completes the advisor's
+Phase 3+4 (relevance compression + pain validation + feature synthesis + entity allow-list).
