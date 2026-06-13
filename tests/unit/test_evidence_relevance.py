@@ -27,6 +27,20 @@ def test_on_topic_scores_high_off_topic_scores_zero():
     assert relevance_score(prof, off) == 0.0
 
 
+def test_morphology_match_catches_inflections():
+    # private~privacy, tracker~tracking — a singular-stem intersection would miss these
+    prof = idea_profile(IDEA)
+    morph = _ev("Privacy-first tracking", "a private activity tracking app that respects users")
+    assert relevance_score(prof, morph) >= 0.5
+
+
+def test_off_domain_junk_is_rejected():
+    # off-domain spam that shares one incidental word is hard-rejected by the junk lexicon
+    prof = idea_profile(IDEA)
+    assert relevance_score(prof, _ev("Stake bonus", "Stake bonus cannot be reached")) == 0.0
+    assert relevance_score(prof, _ev("Sales role", "High-ticket financial sales specialist hiring now")) == 0.0
+
+
 def test_degenerate_idea_does_not_gate_everything():
     # an all-stopword idea has no profile → never zero out evidence (returns 1.0)
     prof = idea_profile("the a an of to")

@@ -17,31 +17,54 @@ from pydantic import BaseModel, Field
 from aps.tools.base import BaseTool
 from aps.state.models import ToolResult, Evidence
 from aps.tools.analysis._text import tokenize, evidence_text, as_evidence_list
-from aps.tools.analysis._inflect import singularize
+
+# Idea-independent off-domain spam that keyword search drags in: a snippet dominated by these,
+# with no real idea overlap, is junk no matter the idea ("Stake bonus cannot be reached", random
+# sales/recruiting jobs). Hard-rejected so it never reaches pain extraction.
+_JUNK = {"sales", "bonus", "stake", "freelance", "writer", "recruiter", "hiring", "specialist",
+         "rater", "analyst", "assistant", "contractor", "salary", "deposit", "withdrawal",
+         "payment", "currency", "casino", "betting", "gambling", "loan", "mortgage", "crypto",
+         "forex", "trading", "invoice", "payroll", "vacancy", "intern", "internship"}
 
 
-def _stems(text: str) -> set[str]:
-    """Distinctive (stopword-stripped) singular stems of a text — the unit of comparison."""
-    return {singularize(t) for t in tokenize(text)}
+def _related(a: str, b: str) -> bool:
+    """Morphology-robust token match: equal, or a shared prefix ≥4 chars covering ≥60% of the
+    shorter token — so private~privacy, tracker~tracking~track, activity~activities all match
+    (a plain singular-stem set-intersection misses these). Lifted from the relevance_gate design."""
+    if a == b:
+        return True
+    n = min(len(a), len(b))
+    if n < 4:
+        return False
+    p = 0
+    while p < n and a[p] == b[p]:
+        p += 1
+    return p >= 4 and p >= 0.6 * n
 
 
 def idea_profile(idea: str) -> set[str]:
-    """The set of idea key-noun stems used as the relevance target (empty ⇒ don't gate)."""
-    return _stems(idea)
+    """The set of idea key terms used as the relevance target (empty ⇒ don't gate)."""
+    return set(tokenize(idea))
 
 
-def relevance_score(idea_stems: set[str], e) -> float:
-    """0–1 relevance of one Evidence to the idea: fraction of idea stems present in the
-    evidence text, plus a small bonus when the overlap reaches the title. With no idea stems
-    to match against, returns 1.0 (a degenerate/all-stopword idea must not gate everything out)."""
-    if not idea_stems:
+def relevance_score(idea_terms: set[str], e) -> float:
+    """0–1 relevance of one Evidence to the idea: fraction of idea terms that have a MORPHOLOGY-
+    related token in the evidence text, plus a small bonus when the overlap reaches the title.
+    No idea terms ⇒ 1.0 (a degenerate/all-stopword idea must not gate everything out). An item
+    dominated by off-domain junk with no real overlap scores 0 regardless."""
+    if not idea_terms:
         return 1.0
-    ev_stems = _stems(evidence_text(e))
-    if not ev_stems:
+    ev_toks = tokenize(evidence_text(e))
+    if not ev_toks:
         return 0.0
-    base = len(idea_stems & ev_stems) / len(idea_stems)
-    title_stems = _stems(getattr(e, "title", "") or "" if not isinstance(e, dict) else (e.get("title") or ""))
-    bonus = 0.1 if (idea_stems & title_stems) else 0.0
+    hits = sum(1 for t in idea_terms if any(_related(t, w) for w in ev_toks))
+    base = hits / len(idea_terms)
+    title = (e.get("title") if isinstance(e, dict) else getattr(e, "title", "")) or ""
+    title_toks = tokenize(title)
+    bonus = 0.1 if any(_related(t, w) for t in idea_terms for w in title_toks) else 0.0
+    # Junk hard-reject: weak idea overlap AND off-domain spam tokens present ⇒ not relevant.
+    if base < 0.34 and any(w in _JUNK for w in ev_toks):
+        return 0.0
     return round(min(1.0, base + bonus), 3)
 
 
