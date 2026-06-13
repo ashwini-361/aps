@@ -1,10 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, useInView } from 'framer-motion';
+import { useTheme } from '../lib/useTheme';
 
 // ─── Nav ──────────────────────────────────────────────────────────────────────
 
 function Nav() {
+  const [theme, toggleTheme] = useTheme();
+  const isLight = theme === 'light';
   return (
     <nav className="fixed top-0 w-full z-[60] h-16 px-container-margin flex justify-between items-center">
       <div className="absolute inset-0 bg-gradient-to-r from-[#06080D]/95 via-[#0A0C14]/90 to-[#06080D]/95 backdrop-blur-2xl border-b border-white/[0.05]" />
@@ -39,9 +42,38 @@ function Nav() {
           <span className="flex h-1.5 w-1.5 rounded-full bg-secondary-fixed shadow-[0_0_6px_rgba(121,255,91,0.9)] animate-pulse" />
           <span className="text-[10px] font-mono-label text-secondary-fixed/80 uppercase tracking-[0.15em]">Optimal</span>
         </div>
+
+        {/* Theme toggle — sliding sun/moon pill (matches SettingsMenu on other pages) */}
+        <button
+          onClick={toggleTheme}
+          aria-label={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
+          title={isLight ? 'Dark mode' : 'Light mode'}
+          style={{
+            position: 'relative', width: 52, height: 26, borderRadius: 999, cursor: 'pointer',
+            padding: 0, border: '1px solid', flexShrink: 0, marginRight: 6,
+            borderColor: isLight ? 'rgba(14,116,144,0.30)' : 'rgb(var(--c-primary) / 0.20)',
+            background: isLight
+              ? 'linear-gradient(135deg, #fde9c8 0%, #ffd9a8 100%)'
+              : 'linear-gradient(135deg, #0d1b2a 0%, #11203a 100%)',
+            transition: 'all 0.35s cubic-bezier(0.16,1,0.3,1)',
+          }}
+        >
+          <span style={{
+            position: 'absolute', top: 2, left: isLight ? 28 : 2, width: 20, height: 20,
+            borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: isLight ? '#fff7ed' : '#0a1422',
+            boxShadow: isLight ? '0 1px 4px rgba(180,120,40,0.45)' : '0 1px 4px rgb(var(--c-deepest) / 0.6)',
+            transition: 'left 0.35s cubic-bezier(0.16,1,0.3,1)',
+          }}>
+            <span className="material-symbols-outlined" style={{
+              fontSize: 14, color: isLight ? '#f59e0b' : 'rgb(var(--c-primary))', lineHeight: 1,
+            }}>{isLight ? 'light_mode' : 'dark_mode'}</span>
+          </span>
+        </button>
+
         <button className="relative w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/[0.06] border border-transparent hover:border-white/[0.08] transition-all duration-200">
           <span className="material-symbols-outlined text-[18px]">notifications</span>
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgba(165,231,255,0.8)]" />
+          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgb(var(--c-primary) / 0.8)]" />
         </button>
         <button className="w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/[0.06] border border-transparent hover:border-white/[0.08] transition-all duration-200">
           <span className="material-symbols-outlined text-[18px]">settings</span>
@@ -61,9 +93,9 @@ const PLANS = [
     price: 'FREE',
     priceLabel: null,
     popular: false,
-    accentColor: '#a5e7ff',
-    glowColor: 'rgba(165,231,255,0.12)',
-    borderColor: 'rgba(165,231,255,0.12)',
+    accentColor: 'rgb(var(--c-primary))',
+    glowColor: 'rgb(var(--c-primary) / 0.12)',
+    borderColor: 'rgb(var(--c-primary) / 0.12)',
     features: [
       '5 startup generations / month',
       'Basic research agents',
@@ -81,9 +113,9 @@ const PLANS = [
     price: '$29',
     priceLabel: '/mo',
     popular: false,
-    accentColor: '#a5e7ff',
-    glowColor: 'rgba(165,231,255,0.12)',
-    borderColor: 'rgba(165,231,255,0.14)',
+    accentColor: 'rgb(var(--c-primary))',
+    glowColor: 'rgb(var(--c-primary) / 0.12)',
+    borderColor: 'rgb(var(--c-primary) / 0.14)',
     features: [
       '50 startup generations',
       'Full research swarm',
@@ -106,7 +138,7 @@ const PLANS = [
     glowColor: 'rgba(71,214,255,0.18)',
     borderColor: 'rgba(71,214,255,0.35)',
     features: [
-      'Unlimited generations',
+      '300 generations / month',
       'Parallel agents',
       'Multi-model orchestration',
       'Advanced market intelligence',
@@ -124,16 +156,16 @@ const PLANS = [
     price: 'Custom',
     priceLabel: null,
     popular: false,
-    accentColor: '#a5e7ff',
-    glowColor: 'rgba(165,231,255,0.1)',
-    borderColor: 'rgba(165,231,255,0.1)',
+    accentColor: 'rgb(var(--c-primary))',
+    glowColor: 'rgb(var(--c-primary) / 0.1)',
+    borderColor: 'rgb(var(--c-primary) / 0.1)',
     features: [
       'Dedicated infrastructure',
       'Private deployment',
       'SSO & SAML',
       'Compliance controls',
       'API access',
-      'Unlimited artifacts',
+      'Unlimited generations (bring your own keys)',
       'Priority support',
       'Custom integrations',
     ],
@@ -189,7 +221,7 @@ function MatrixCell({ val, delay }: { val: boolean | string; delay: number }) {
         <motion.span
           initial={{ opacity: 0 }} animate={inView ? { opacity: 1 } : {}}
           transition={{ delay, duration: 0.4 }}
-          style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 10, color: 'rgba(165,231,255,0.55)', letterSpacing: '0.06em' }}
+          style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 10, color: 'rgb(var(--c-primary) / 0.55)', letterSpacing: '0.06em' }}
         >{val}</motion.span>
       </div>
     );
@@ -201,7 +233,7 @@ function MatrixCell({ val, delay }: { val: boolean | string; delay: number }) {
         <motion.div
           initial={{ opacity: 0 }} animate={inView ? { opacity: 1 } : {}}
           transition={{ delay, duration: 0.3 }}
-          style={{ width: 14, height: 1.5, background: 'rgba(165,231,255,0.1)', borderRadius: 1 }}
+          style={{ width: 14, height: 1.5, background: 'rgb(var(--c-primary) / 0.1)', borderRadius: 1 }}
         />
       </div>
     );
@@ -239,12 +271,12 @@ function ROICalculator() {
   const executions        = projects * team * 34;
 
   return (
-    <div style={{ background: 'rgba(6,8,13,0.8)', border: '1px solid rgba(165,231,255,0.08)', borderRadius: 20, padding: '36px 40px', position: 'relative', overflow: 'hidden' }}>
+    <div style={{ background: 'rgb(var(--c-deepest) / 0.8)', border: '1px solid rgb(var(--c-primary) / 0.08)', borderRadius: 20, padding: '36px 40px', position: 'relative', overflow: 'hidden' }}>
       <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'radial-gradient(ellipse at 50% 0%, rgba(71,214,255,0.04) 0%, transparent 65%)' }} />
       <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1, background: 'linear-gradient(90deg, transparent 5%, rgba(71,214,255,0.25) 50%, transparent 95%)' }} />
 
       <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 9, color: 'rgba(71,214,255,0.5)', letterSpacing: '0.3em', marginBottom: 6 }}>INTERACTIVE</div>
-      <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700, color: '#e1e2e7', letterSpacing: '-0.02em', margin: '0 0 28px' }}>
+      <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700, color: 'rgb(var(--c-text))', letterSpacing: '-0.02em', margin: '0 0 28px' }}>
         ROI Calculator
       </h3>
 
@@ -254,14 +286,14 @@ function ROICalculator() {
           { label: 'PROJECTS / MONTH', val: projects, setter: setProjects, min: 1, max: 20, unit: 'projects' },
         ].map(s => (
           <div key={s.label}>
-            <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 9.5, color: 'rgba(165,231,255,0.4)', letterSpacing: '0.2em', marginBottom: 12 }}>{s.label}</div>
+            <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 9.5, color: 'rgb(var(--c-primary) / 0.4)', letterSpacing: '0.2em', marginBottom: 12 }}>{s.label}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <input type="range" min={s.min} max={s.max} value={s.val} onChange={e => s.setter(Number(e.target.value))}
-                style={{ flex: 1, height: 3, appearance: 'none', WebkitAppearance: 'none', background: `linear-gradient(to right, rgba(71,214,255,0.7) 0%, rgba(71,214,255,0.7) ${(s.val - s.min) / (s.max - s.min) * 100}%, rgba(165,231,255,0.1) ${(s.val - s.min) / (s.max - s.min) * 100}%, rgba(165,231,255,0.1) 100%)`, borderRadius: 2, outline: 'none', cursor: 'pointer' }}
+                style={{ flex: 1, height: 3, appearance: 'none', WebkitAppearance: 'none', background: `linear-gradient(to right, rgba(71,214,255,0.7) 0%, rgba(71,214,255,0.7) ${(s.val - s.min) / (s.max - s.min) * 100}%, rgb(var(--c-primary) / 0.1) ${(s.val - s.min) / (s.max - s.min) * 100}%, rgb(var(--c-primary) / 0.1) 100%)`, borderRadius: 2, outline: 'none', cursor: 'pointer' }}
               />
               <div style={{ minWidth: 52, textAlign: 'right' }}>
                 <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 18, fontWeight: 700, color: '#47d6ff' }}>{s.val}</span>
-                <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 8.5, color: 'rgba(165,231,255,0.3)', letterSpacing: '0.08em', marginTop: 2 }}>{s.unit}</div>
+                <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 8.5, color: 'rgb(var(--c-primary) / 0.3)', letterSpacing: '0.08em', marginTop: 2 }}>{s.unit}</div>
               </div>
             </div>
           </div>
@@ -272,17 +304,17 @@ function ROICalculator() {
         {[
           { label: 'HOURS SAVED',          val: hoursSaved, suffix: 'h',   color: '#47d6ff' },
           { label: 'PLANNING COST SAVED',  val: costSaved,  prefix: '$', suffix: '', color: '#79ff5b' },
-          { label: 'ARTIFACTS GENERATED',  val: artifacts,  suffix: '',   color: '#a5e7ff' },
-          { label: 'AGENT EXECUTIONS',     val: executions, suffix: '',   color: '#a5e7ff' },
+          { label: 'ARTIFACTS GENERATED',  val: artifacts,  suffix: '',   color: 'rgb(var(--c-primary))' },
+          { label: 'AGENT EXECUTIONS',     val: executions, suffix: '',   color: 'rgb(var(--c-primary))' },
         ].map(m => (
           <motion.div key={m.label}
-            style={{ background: 'rgba(165,231,255,0.03)', border: '1px solid rgba(165,231,255,0.07)', borderRadius: 12, padding: '16px 18px' }}
+            style={{ background: 'rgb(var(--c-primary) / 0.03)', border: '1px solid rgb(var(--c-primary) / 0.07)', borderRadius: 12, padding: '16px 18px' }}
             animate={{ opacity: 1 }} initial={{ opacity: 0.9 }}
           >
             <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 22, fontWeight: 700, color: m.color, lineHeight: 1.1, marginBottom: 6 }}>
               {m.prefix}{m.val.toLocaleString()}{m.suffix}
             </div>
-            <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 8.5, color: 'rgba(165,231,255,0.3)', letterSpacing: '0.14em' }}>{m.label}</div>
+            <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 8.5, color: 'rgb(var(--c-primary) / 0.3)', letterSpacing: '0.14em' }}>{m.label}</div>
           </motion.div>
         ))}
       </div>
@@ -322,7 +354,7 @@ export default function PricingPage() {
   };
 
   return (
-    <div className="min-h-screen" style={{ background: '#0A0C12', paddingTop: 64 }}>
+    <div className="min-h-screen" style={{ background: 'rgb(var(--c-deep))', paddingTop: 64 }}>
       <style>{CARD_CSS}</style>
       <Nav />
 
@@ -355,27 +387,36 @@ export default function PricingPage() {
 
           <motion.h1
             initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.07, duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-            style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(36px, 5vw, 58px)', fontWeight: 700, color: '#e1e2e7', letterSpacing: '-0.03em', lineHeight: 1.06, margin: '0 0 16px' }}
+            style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(36px, 5vw, 58px)', fontWeight: 700, color: 'rgb(var(--c-text))', letterSpacing: '-0.03em', lineHeight: 1.06, margin: '0 0 16px' }}
           >
             APS Deployment Plans
           </motion.h1>
 
           <motion.p
             initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.13, duration: 0.5 }}
-            style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 14, color: 'rgba(165,231,255,0.45)', letterSpacing: '0.04em', maxWidth: 480, margin: '0 auto 36px', lineHeight: 1.65 }}
+            style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 14, color: 'rgb(var(--c-primary) / 0.45)', letterSpacing: '0.04em', maxWidth: 480, margin: '0 auto 36px', lineHeight: 1.65 }}
           >
             Choose the operational scale of your autonomous product studio.
           </motion.p>
 
+          {/* Real compute economics — each generation runs on gpt-4o-mini + live retrieval. */}
+          <motion.p
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.16, duration: 0.5 }}
+            style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, color: 'rgb(var(--c-text-muted))', letterSpacing: '0.03em', maxWidth: 540, margin: '0 auto 30px', lineHeight: 1.6 }}
+          >
+            Transparent compute: each generation costs ≈ <span style={{ color: 'rgb(var(--c-primary))', fontWeight: 600 }}>$0.12</span> to run
+            (gpt-4o-mini + live web/GitHub retrieval). Plans are priced on real usage, not vanity tiers.
+          </motion.p>
+
           {/* Billing toggle */}
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 0, padding: 3, borderRadius: 10, background: 'rgba(165,231,255,0.04)', border: '1px solid rgba(165,231,255,0.08)', marginBottom: 64 }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 0, padding: 3, borderRadius: 10, background: 'rgb(var(--c-primary) / 0.04)', border: '1px solid rgb(var(--c-primary) / 0.08)', marginBottom: 64 }}
           >
             {(['monthly', 'annual'] as const).map(b => (
               <button key={b} onClick={() => setBilling(b)}
                 style={{ padding: '7px 22px', borderRadius: 8, fontFamily: '"JetBrains Mono", monospace', fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase', cursor: 'pointer', border: 'none', transition: 'all 0.22s',
                   background: billing === b ? 'rgba(71,214,255,0.1)' : 'transparent',
-                  color:      billing === b ? '#47d6ff' : 'rgba(165,231,255,0.35)',
+                  color:      billing === b ? '#47d6ff' : 'rgb(var(--c-primary) / 0.35)',
                   boxShadow:  billing === b ? 'inset 0 0 0 1px rgba(71,214,255,0.25)' : 'none',
                 }}
               >
@@ -403,20 +444,20 @@ export default function PricingPage() {
                     position: 'relative', borderRadius: 20, overflow: 'hidden', cursor: 'default',
                     display: 'flex', flexDirection: 'column',
                     background: plan.popular
-                      ? 'linear-gradient(160deg, rgba(10,15,24,0.98) 0%, rgba(7,11,20,0.97) 100%)'
-                      : 'rgba(8,11,18,0.92)',
+                      ? 'linear-gradient(160deg, rgb(var(--c-bg-deep) / 0.98) 0%, rgb(var(--c-bg-deep) / 0.97) 100%)'
+                      : 'rgb(var(--c-bg-deep) / 0.92)',
                     border: `1px solid ${
                       plan.popular
                         ? isHovered ? 'rgba(71,214,255,0.55)' : 'rgba(71,214,255,0.38)'
-                        : isHovered ? 'rgba(165,231,255,0.2)' : 'rgba(165,231,255,0.08)'
+                        : isHovered ? 'rgb(var(--c-primary) / 0.2)' : 'rgb(var(--c-primary) / 0.08)'
                     }`,
                     boxShadow: plan.popular
                       ? isHovered
-                        ? '0 0 72px rgba(71,214,255,0.28), 0 0 140px rgba(71,214,255,0.1), 0 32px 64px rgba(0,0,0,0.55)'
-                        : '0 0 48px rgba(71,214,255,0.18), 0 0 96px rgba(71,214,255,0.07), 0 24px 48px rgba(0,0,0,0.45)'
+                        ? '0 0 72px rgba(71,214,255,0.28), 0 0 140px rgba(71,214,255,0.1), 0 32px 64px rgb(var(--c-deepest) / 0.55)'
+                        : '0 0 48px rgba(71,214,255,0.18), 0 0 96px rgba(71,214,255,0.07), 0 24px 48px rgb(var(--c-deepest) / 0.45)'
                       : isHovered
-                        ? '0 0 36px rgba(165,231,255,0.08), 0 24px 48px rgba(0,0,0,0.45)'
-                        : '0 4px 24px rgba(0,0,0,0.3)',
+                        ? '0 0 36px rgb(var(--c-primary) / 0.08), 0 24px 48px rgb(var(--c-deepest) / 0.45)'
+                        : '0 4px 24px rgb(var(--c-deepest) / 0.3)',
                     transform: isHovered ? 'translateY(-5px)' : 'translateY(0)',
                     transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
                   }}
@@ -433,7 +474,7 @@ export default function PricingPage() {
                   <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: plan.popular ? 2 : 1, zIndex: 2,
                     background: plan.popular
                       ? 'linear-gradient(90deg, transparent 5%, rgba(71,214,255,0.9) 50%, transparent 95%)'
-                      : `linear-gradient(90deg, transparent 10%, rgba(165,231,255,0.22) 50%, transparent 90%)` }} />
+                      : `linear-gradient(90deg, transparent 10%, rgb(var(--c-primary) / 0.22) 50%, transparent 90%)` }} />
 
                   {/* Spotlight radial for COMMAND */}
                   {plan.popular && (
@@ -441,11 +482,11 @@ export default function PricingPage() {
                   )}
 
                   {/* Glass reflection layer */}
-                  <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '45%', background: 'linear-gradient(180deg, rgba(255,255,255,0.025) 0%, transparent 100%)', pointerEvents: 'none', zIndex: 0, borderRadius: '20px 20px 0 0' }} />
+                  <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '45%', background: 'linear-gradient(180deg, rgb(var(--c-overlay) / 0.025) 0%, transparent 100%)', pointerEvents: 'none', zIndex: 0, borderRadius: '20px 20px 0 0' }} />
 
                   {/* Periodic light sweep */}
                   <div className={sweepClass[i]} style={{ position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none',
-                    background: 'linear-gradient(105deg, transparent 30%, rgba(165,231,255,0.055) 50%, transparent 70%)',
+                    background: 'linear-gradient(105deg, transparent 30%, rgb(var(--c-primary) / 0.055) 50%, transparent 70%)',
                     borderRadius: 20 }} />
 
                   {/* Hover background bloom */}
@@ -453,7 +494,7 @@ export default function PricingPage() {
                     <motion.div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0,
                         background: plan.popular
                           ? 'radial-gradient(ellipse at 50% 0%, rgba(71,214,255,0.07) 0%, transparent 65%)'
-                          : 'radial-gradient(ellipse at 50% 0%, rgba(165,231,255,0.04) 0%, transparent 65%)' }}
+                          : 'radial-gradient(ellipse at 50% 0%, rgb(var(--c-primary) / 0.04) 0%, transparent 65%)' }}
                       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                     />
                   )}
@@ -476,10 +517,10 @@ export default function PricingPage() {
 
                     {/* Plan identity */}
                     <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 10, fontWeight: 700,
-                      color: plan.popular ? '#47d6ff' : 'rgba(165,231,255,0.45)', letterSpacing: '0.3em', marginBottom: 6 }}>
+                      color: plan.popular ? '#47d6ff' : 'rgb(var(--c-primary) / 0.45)', letterSpacing: '0.3em', marginBottom: 6 }}>
                       {plan.name}
                     </div>
-                    <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, color: 'rgba(165,231,255,0.32)',
+                    <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, color: 'rgb(var(--c-primary) / 0.32)',
                       letterSpacing: '0.03em', lineHeight: 1.55, marginBottom: 24, minHeight: 34 }}>
                       {plan.sub}
                     </div>
@@ -489,18 +530,18 @@ export default function PricingPage() {
                       <span style={{ fontFamily: "'Space Grotesk', sans-serif",
                         fontSize: price === 'FREE' || price === 'Custom' ? 30 : 38,
                         fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1,
-                        color: plan.popular ? '#47d6ff' : '#e1e2e7' }}>
+                        color: plan.popular ? '#47d6ff' : 'rgb(var(--c-text))' }}>
                         {price}
                       </span>
                       {plan.priceLabel && (
-                        <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11.5, color: 'rgba(165,231,255,0.28)', letterSpacing: '0.05em' }}>
+                        <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11.5, color: 'rgb(var(--c-primary) / 0.28)', letterSpacing: '0.05em' }}>
                           {plan.priceLabel}
                         </span>
                       )}
                     </div>
 
                     {/* Divider */}
-                    <div style={{ height: 1, background: plan.popular ? 'rgba(71,214,255,0.12)' : 'rgba(165,231,255,0.06)', marginBottom: 22 }} />
+                    <div style={{ height: 1, background: plan.popular ? 'rgba(71,214,255,0.12)' : 'rgb(var(--c-primary) / 0.06)', marginBottom: 22 }} />
 
                     {/* Features — flex:1 so it fills space, CTA stays at bottom */}
                     <ul style={{ listStyle: 'none', margin: 0, padding: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 28 }}>
@@ -510,10 +551,10 @@ export default function PricingPage() {
                           transition={{ delay: i * 0.09 + fi * 0.035 + 0.3 }}
                           style={{ display: 'flex', alignItems: 'flex-start', gap: 10,
                             fontFamily: '"JetBrains Mono", monospace', fontSize: 11,
-                            color: plan.popular ? 'rgba(165,231,255,0.7)' : 'rgba(165,231,255,0.5)',
+                            color: plan.popular ? 'rgb(var(--c-primary) / 0.7)' : 'rgb(var(--c-primary) / 0.5)',
                             letterSpacing: '0.025em', lineHeight: 1.5 }}
                         >
-                          <span style={{ color: plan.popular ? '#47d6ff' : 'rgba(165,231,255,0.25)', flexShrink: 0, marginTop: 2, fontSize: 13 }}>›</span>
+                          <span style={{ color: plan.popular ? '#47d6ff' : 'rgb(var(--c-primary) / 0.25)', flexShrink: 0, marginTop: 2, fontSize: 13 }}>›</span>
                           {f}
                         </motion.li>
                       ))}
@@ -529,7 +570,7 @@ export default function PricingPage() {
                           ? 'linear-gradient(135deg, #47d6ff 0%, rgba(71,214,255,0.82) 100%)'
                           : 'rgba(71,214,255,0.06)',
                         boxShadow: plan.popular
-                          ? '0 0 32px rgba(71,214,255,0.35), inset 0 1px 0 rgba(255,255,255,0.15)'
+                          ? '0 0 32px rgba(71,214,255,0.35), inset 0 1px 0 rgb(var(--c-overlay) / 0.15)'
                           : 'inset 0 0 0 1px rgba(71,214,255,0.18)',
                       }}
                       onMouseOver={e => {
@@ -537,7 +578,7 @@ export default function PricingPage() {
                           e.currentTarget.style.background = 'rgba(71,214,255,0.11)';
                           e.currentTarget.style.boxShadow = 'inset 0 0 0 1px rgba(71,214,255,0.32), 0 0 20px rgba(71,214,255,0.1)';
                         } else {
-                          e.currentTarget.style.boxShadow = '0 0 52px rgba(71,214,255,0.5), inset 0 1px 0 rgba(255,255,255,0.18)';
+                          e.currentTarget.style.boxShadow = '0 0 52px rgba(71,214,255,0.5), inset 0 1px 0 rgb(var(--c-overlay) / 0.18)';
                         }
                       }}
                       onMouseOut={e => {
@@ -545,7 +586,7 @@ export default function PricingPage() {
                           e.currentTarget.style.background = 'rgba(71,214,255,0.06)';
                           e.currentTarget.style.boxShadow = 'inset 0 0 0 1px rgba(71,214,255,0.18)';
                         } else {
-                          e.currentTarget.style.boxShadow = '0 0 32px rgba(71,214,255,0.35), inset 0 1px 0 rgba(255,255,255,0.15)';
+                          e.currentTarget.style.boxShadow = '0 0 32px rgba(71,214,255,0.35), inset 0 1px 0 rgb(var(--c-overlay) / 0.15)';
                         }
                       }}
                     >
@@ -562,20 +603,20 @@ export default function PricingPage() {
         <div style={{ maxWidth: 1400, margin: '80px auto 0', padding: '0 48px' }}>
           <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.5 }}>
             <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 9, color: 'rgba(71,214,255,0.45)', letterSpacing: '0.32em', marginBottom: 8, textAlign: 'center' }}>FULL BREAKDOWN</div>
-            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 28, fontWeight: 700, color: '#e1e2e7', letterSpacing: '-0.02em', textAlign: 'center', margin: '0 0 40px' }}>
+            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 28, fontWeight: 700, color: 'rgb(var(--c-text))', letterSpacing: '-0.02em', textAlign: 'center', margin: '0 0 40px' }}>
               Mission Capability Matrix
             </h2>
           </motion.div>
 
           <motion.div
             initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 0.5, delay: 0.1 }}
-            style={{ background: 'rgba(6,8,13,0.85)', border: '1px solid rgba(165,231,255,0.07)', borderRadius: 18, overflow: 'hidden' }}
+            style={{ background: 'rgb(var(--c-deepest) / 0.85)', border: '1px solid rgb(var(--c-primary) / 0.07)', borderRadius: 18, overflow: 'hidden' }}
           >
             {/* Header row */}
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 1fr', borderBottom: '1px solid rgba(165,231,255,0.08)', background: 'rgba(165,231,255,0.02)', padding: '14px 28px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 1fr', borderBottom: '1px solid rgb(var(--c-primary) / 0.08)', background: 'rgb(var(--c-primary) / 0.02)', padding: '14px 28px' }}>
               <div />
               {['Scout', 'Operator', 'Command', 'Enterprise'].map(col => (
-                <div key={col} style={{ textAlign: 'center', fontFamily: '"JetBrains Mono", monospace', fontSize: 10, fontWeight: 700, letterSpacing: '0.2em', color: col === 'Command' ? '#47d6ff' : 'rgba(165,231,255,0.45)' }}>
+                <div key={col} style={{ textAlign: 'center', fontFamily: '"JetBrains Mono", monospace', fontSize: 10, fontWeight: 700, letterSpacing: '0.2em', color: col === 'Command' ? '#47d6ff' : 'rgb(var(--c-primary) / 0.45)' }}>
                   {col.toUpperCase()}
                 </div>
               ))}
@@ -584,9 +625,9 @@ export default function PricingPage() {
             {/* Data rows */}
             {MATRIX_ROWS.map((row, ri) => (
               <div key={row.label}
-                style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 1fr', padding: '13px 28px', borderBottom: ri < MATRIX_ROWS.length - 1 ? '1px solid rgba(165,231,255,0.04)' : 'none', background: ri % 2 === 0 ? 'transparent' : 'rgba(165,231,255,0.01)' }}
+                style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr 1fr', padding: '13px 28px', borderBottom: ri < MATRIX_ROWS.length - 1 ? '1px solid rgb(var(--c-primary) / 0.04)' : 'none', background: ri % 2 === 0 ? 'transparent' : 'rgb(var(--c-primary) / 0.01)' }}
               >
-                <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, color: 'rgba(165,231,255,0.55)', letterSpacing: '0.04em', display: 'flex', alignItems: 'center' }}>{row.label}</div>
+                <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, color: 'rgb(var(--c-primary) / 0.55)', letterSpacing: '0.04em', display: 'flex', alignItems: 'center' }}>{row.label}</div>
                 <MatrixCell val={row.scout}      delay={ri * 0.03} />
                 <MatrixCell val={row.operator}   delay={ri * 0.03 + 0.04} />
                 <MatrixCell val={row.command}    delay={ri * 0.03 + 0.08} />
@@ -600,7 +641,7 @@ export default function PricingPage() {
         <div style={{ maxWidth: 1400, margin: '72px auto 0', padding: '0 48px' }}>
           <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.5 }}>
             <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 9, color: 'rgba(71,214,255,0.45)', letterSpacing: '0.32em', marginBottom: 8, textAlign: 'center' }}>EFFICIENCY METRICS</div>
-            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 28, fontWeight: 700, color: '#e1e2e7', letterSpacing: '-0.02em', textAlign: 'center', margin: '0 0 40px' }}>
+            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 28, fontWeight: 700, color: 'rgb(var(--c-text))', letterSpacing: '-0.02em', textAlign: 'center', margin: '0 0 40px' }}>
               Mission ROI Estimator
             </h2>
           </motion.div>
@@ -624,7 +665,7 @@ export default function PricingPage() {
               <motion.div key={m.label}
                 initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }} transition={{ delay: mi * 0.08 }}
-                style={{ background: 'rgba(6,8,13,0.8)', border: '1px solid rgba(165,231,255,0.07)', borderRadius: 16, padding: '28px 24px', textAlign: 'center', position: 'relative', overflow: 'hidden' }}
+                style={{ background: 'rgb(var(--c-deepest) / 0.8)', border: '1px solid rgb(var(--c-primary) / 0.07)', borderRadius: 16, padding: '28px 24px', textAlign: 'center', position: 'relative', overflow: 'hidden' }}
               >
                 <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1, background: 'linear-gradient(90deg, transparent 15%, rgba(71,214,255,0.2) 50%, transparent 85%)' }} />
                 <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 36, fontWeight: 700, color: '#47d6ff', letterSpacing: '-0.03em', marginBottom: 8, lineHeight: 1 }}>
@@ -633,7 +674,7 @@ export default function PricingPage() {
                     : <AnimCount to={m.to} suffix={m.suffix} />
                   }
                 </div>
-                <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 9, color: 'rgba(165,231,255,0.35)', letterSpacing: '0.18em' }}>{m.label}</div>
+                <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 9, color: 'rgb(var(--c-primary) / 0.35)', letterSpacing: '0.18em' }}>{m.label}</div>
               </motion.div>
             ))}
           </motion.div>
@@ -644,9 +685,9 @@ export default function PricingPage() {
           <motion.div
             initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-40px' }} transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
             style={{ position: 'relative', borderRadius: 24, overflow: 'hidden', padding: '72px 60px', textAlign: 'center',
-              background: 'rgba(6,8,13,0.92)',
+              background: 'rgb(var(--c-deepest) / 0.92)',
               border: '1px solid rgba(71,214,255,0.12)',
-              boxShadow: '0 0 80px rgba(71,214,255,0.06), 0 40px 80px rgba(0,0,0,0.5)',
+              boxShadow: '0 0 80px rgba(71,214,255,0.06), 0 40px 80px rgb(var(--c-deepest) / 0.5)',
             }}
           >
             {/* Background glow */}
@@ -665,15 +706,15 @@ export default function PricingPage() {
             <div style={{ position: 'absolute', bottom: 18, right: 22, width: 24, height: 24, borderBottom: '1px solid rgba(71,214,255,0.22)', borderRight: '1px solid rgba(71,214,255,0.22)' }} />
 
             <div style={{ position: 'relative', zIndex: 1 }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '5px 14px', borderRadius: 20, background: 'rgba(165,231,255,0.04)', border: '1px solid rgba(165,231,255,0.1)', marginBottom: 24 }}>
-                <span className="material-symbols-outlined" style={{ fontSize: 12, color: 'rgba(165,231,255,0.4)' }}>shield</span>
-                <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 9, color: 'rgba(165,231,255,0.4)', letterSpacing: '0.22em' }}>ENTERPRISE GRADE</span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '5px 14px', borderRadius: 20, background: 'rgb(var(--c-primary) / 0.04)', border: '1px solid rgb(var(--c-primary) / 0.1)', marginBottom: 24 }}>
+                <span className="material-symbols-outlined" style={{ fontSize: 12, color: 'rgb(var(--c-primary) / 0.4)' }}>shield</span>
+                <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 9, color: 'rgb(var(--c-primary) / 0.4)', letterSpacing: '0.22em' }}>ENTERPRISE GRADE</span>
               </div>
 
-              <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 700, color: '#e1e2e7', letterSpacing: '-0.025em', margin: '0 0 16px', lineHeight: 1.1 }}>
+              <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 700, color: 'rgb(var(--c-text))', letterSpacing: '-0.025em', margin: '0 0 16px', lineHeight: 1.1 }}>
                 Deploy Your Autonomous<br />Product Studio
               </h2>
-              <p style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 13, color: 'rgba(165,231,255,0.38)', letterSpacing: '0.04em', maxWidth: 520, margin: '0 auto 44px', lineHeight: 1.65 }}>
+              <p style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 13, color: 'rgb(var(--c-primary) / 0.38)', letterSpacing: '0.04em', maxWidth: 520, margin: '0 auto 44px', lineHeight: 1.65 }}>
                 Private infrastructure, compliance controls, SSO, and dedicated support — built for enterprise product teams.
               </p>
 
@@ -681,7 +722,7 @@ export default function PricingPage() {
                 <motion.button
                   whileHover={{ scale: 1.02, boxShadow: '0 0 48px rgba(71,214,255,0.35)' }}
                   whileTap={{ scale: 0.98 }}
-                  style={{ padding: '14px 32px', borderRadius: 12, fontFamily: '"JetBrains Mono", monospace', fontSize: 12, fontWeight: 700, letterSpacing: '0.15em', cursor: 'pointer', border: 'none', color: '#06080D', background: 'linear-gradient(135deg, #47d6ff, rgba(71,214,255,0.82))', boxShadow: '0 0 28px rgba(71,214,255,0.28)' }}
+                  style={{ padding: '14px 32px', borderRadius: 12, fontFamily: '"JetBrains Mono", monospace', fontSize: 12, fontWeight: 700, letterSpacing: '0.15em', cursor: 'pointer', border: 'none', color: 'rgb(var(--c-deepest))', background: 'linear-gradient(135deg, #47d6ff, rgba(71,214,255,0.82))', boxShadow: '0 0 28px rgba(71,214,255,0.28)' }}
                 >
                   REQUEST ENTERPRISE ACCESS
                 </motion.button>
@@ -697,8 +738,8 @@ export default function PricingPage() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 28, marginTop: 36, flexWrap: 'wrap' }}>
                 {['SOC 2 Type II', 'GDPR Compliant', 'SSO / SAML', '99.99% SLA', 'Private VPC'].map(badge => (
                   <div key={badge} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ color: 'rgba(165,231,255,0.22)', fontSize: 11 }}>✓</span>
-                    <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 10, color: 'rgba(165,231,255,0.3)', letterSpacing: '0.1em' }}>{badge}</span>
+                    <span style={{ color: 'rgb(var(--c-primary) / 0.22)', fontSize: 11 }}>✓</span>
+                    <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 10, color: 'rgb(var(--c-primary) / 0.3)', letterSpacing: '0.1em' }}>{badge}</span>
                   </div>
                 ))}
               </div>
@@ -710,7 +751,7 @@ export default function PricingPage() {
         <div style={{ maxWidth: 780, margin: '72px auto 0', padding: '0 40px' }}>
           <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5 }}>
             <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 9, color: 'rgba(71,214,255,0.45)', letterSpacing: '0.32em', marginBottom: 8, textAlign: 'center' }}>OPERATOR GUIDE</div>
-            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 26, fontWeight: 700, color: '#e1e2e7', letterSpacing: '-0.02em', textAlign: 'center', margin: '0 0 36px' }}>
+            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 26, fontWeight: 700, color: 'rgb(var(--c-text))', letterSpacing: '-0.02em', textAlign: 'center', margin: '0 0 36px' }}>
               Frequently Asked
             </h2>
           </motion.div>
@@ -742,15 +783,15 @@ function FAQ() {
         <motion.div key={i}
           initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }} transition={{ delay: i * 0.06 }}
-          style={{ background: 'rgba(6,8,13,0.8)', border: `1px solid ${open === i ? 'rgba(71,214,255,0.2)' : 'rgba(165,231,255,0.07)'}`, borderRadius: 14, overflow: 'hidden', transition: 'border-color 0.22s' }}
+          style={{ background: 'rgb(var(--c-deepest) / 0.8)', border: `1px solid ${open === i ? 'rgba(71,214,255,0.2)' : 'rgb(var(--c-primary) / 0.07)'}`, borderRadius: 14, overflow: 'hidden', transition: 'border-color 0.22s' }}
         >
           <button
             onClick={() => setOpen(open === i ? null : i)}
             style={{ width: '100%', padding: '18px 22px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}
           >
-            <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 12, color: open === i ? '#47d6ff' : 'rgba(165,231,255,0.65)', letterSpacing: '0.03em', lineHeight: 1.5 }}>{item.q}</span>
+            <span style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 12, color: open === i ? '#47d6ff' : 'rgb(var(--c-primary) / 0.65)', letterSpacing: '0.03em', lineHeight: 1.5 }}>{item.q}</span>
             <motion.span animate={{ rotate: open === i ? 45 : 0 }} transition={{ duration: 0.22 }}
-              style={{ color: open === i ? '#47d6ff' : 'rgba(165,231,255,0.3)', fontSize: 18, flexShrink: 0, marginLeft: 14, lineHeight: 1 }}>+</motion.span>
+              style={{ color: open === i ? '#47d6ff' : 'rgb(var(--c-primary) / 0.3)', fontSize: 18, flexShrink: 0, marginLeft: 14, lineHeight: 1 }}>+</motion.span>
           </button>
           <AnimatePresence initial={false}>
             {open === i && (
@@ -759,7 +800,7 @@ function FAQ() {
                 transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
                 style={{ overflow: 'hidden' }}
               >
-                <div style={{ padding: '0 22px 20px', fontFamily: '"JetBrains Mono", monospace', fontSize: 11.5, color: 'rgba(165,231,255,0.42)', letterSpacing: '0.03em', lineHeight: 1.7 }}>
+                <div style={{ padding: '0 22px 20px', fontFamily: '"JetBrains Mono", monospace', fontSize: 11.5, color: 'rgb(var(--c-primary) / 0.42)', letterSpacing: '0.03em', lineHeight: 1.7 }}>
                   {item.a}
                 </div>
               </motion.div>

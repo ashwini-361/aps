@@ -131,7 +131,7 @@ function Nav() {
         </div>
         <button className="relative w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/[0.06] border border-transparent hover:border-white/[0.08] transition-all duration-200">
           <span className="material-symbols-outlined text-[18px]">notifications</span>
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgba(165,231,255,0.8)]" />
+          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgb(var(--c-primary) / 0.8)]" />
         </button>
           <SettingsMenu />
       </div>
@@ -205,7 +205,7 @@ function ArtifactNavigator({ artifacts, selected, onSelect, query, onQuery }: {
 }
 
 function ArtifactNavItem({ artifact, selected, onSelect }: { artifact: typeof ARTIFACTS[0]; selected:boolean; onSelect:()=>void }) {
-  const statusColor = artifact.status==='complete' ? '#79ff5b' : artifact.status==='building' ? '#a5e7ff' : '#3c494e';
+  const statusColor = artifact.status==='complete' ? '#79ff5b' : artifact.status==='building' ? 'rgb(var(--c-primary))' : '#3c494e';
   return (
     <button onClick={onSelect}
       className={`w-full text-left px-3 py-2.5 flex items-center gap-2.5 group transition-all duration-150 relative
@@ -230,7 +230,7 @@ function ArtifactNavItem({ artifact, selected, onSelect }: { artifact: typeof AR
       </div>
       {artifact.status==='complete' && (
         <div className="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center"
-          style={{ background:`conic-gradient(#a5e7ff ${artifact.confidence*3.6}deg, rgba(255,255,255,0.04) 0deg)` }}>
+          style={{ background:`conic-gradient(#a5e7ff ${artifact.confidence*3.6}deg, rgb(var(--c-overlay) / 0.04) 0deg)` }}>
           <div className="w-5 h-5 rounded-full bg-[#09090E] flex items-center justify-center">
             <span className="font-mono-label text-[7px] text-primary font-bold">{artifact.confidence}</span>
           </div>
@@ -322,7 +322,7 @@ function ResearchContent({ onTrace, activeTrace }: { onTrace:(id:string)=>void; 
               </div>
               <div className="flex-1 h-2 bg-white/[0.04] rounded-full overflow-hidden">
                 <div className="h-full rounded-full transition-all duration-1000"
-                  style={{ width:`${Math.max(m.pct, 1.5)}%`, background:'linear-gradient(90deg,rgba(165,231,255,0.4),#a5e7ff)', boxShadow:'0 0 8px rgba(165,231,255,0.3)' }} />
+                  style={{ width:`${Math.max(m.pct, 1.5)}%`, background:'linear-gradient(90deg,rgb(var(--c-primary) / 0.4),#a5e7ff)', boxShadow:'0 0 8px rgb(var(--c-primary) / 0.3)' }} />
               </div>
               <span className="font-mono-label text-[14px] font-bold text-primary w-16 text-right">{m.value}</span>
             </div>
@@ -356,8 +356,8 @@ function ResearchContent({ onTrace, activeTrace }: { onTrace:(id:string)=>void; 
               <div className="h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
                 <div className="h-full rounded-full" style={{
                   width:`${p.value}%`,
-                  background:`linear-gradient(90deg, rgba(165,231,255,0.4), #a5e7ff)`,
-                  boxShadow:'0 0 8px rgba(165,231,255,0.35)'
+                  background:`linear-gradient(90deg, rgb(var(--c-primary) / 0.4), #a5e7ff)`,
+                  boxShadow:'0 0 8px rgb(var(--c-primary) / 0.35)'
                 }} />
               </div>
               <div className="flex items-center justify-between mt-1.5">
@@ -422,7 +422,7 @@ function ResearchContent({ onTrace, activeTrace }: { onTrace:(id:string)=>void; 
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {[
-            { icon:'lightbulb', color:'#a5e7ff', title:'Market Gap Confirmed',       body:'No competitor combines AI-native CV scoring with SMB pricing. Defensible 18-month window.' },
+            { icon:'lightbulb', color:'rgb(var(--c-primary))', title:'Market Gap Confirmed',       body:'No competitor combines AI-native CV scoring with SMB pricing. Defensible 18-month window.' },
             { icon:'trending_up', color:'#79ff5b', title:'Strong Tailwinds',          body:'Remote hiring surge +340% post-2020. SMB hiring budget increasing 28% YoY.' },
             { icon:'warning',   color:'#f59e0b',  title:'Competitive Risk',           body:'Workday and Greenhouse shipping AI features Q3. 6-month head-start window critical.' },
             { icon:'check_circle', color:'#79ff5b', title:'OSS Unlocks the Moat',    body:<><Traceable traceId="oss-moat" onTrace={onTrace} active={activeTrace==='oss-moat'}>OSS models eliminate the training-data moat</Traceable>. Mistral 7B achieves GPT-3.5 parity on classification.</> },
@@ -555,14 +555,14 @@ function PRDContent({ onTrace }: { onTrace:(id:string)=>void; activeTrace:string
                 <td className="py-2.5 pr-4">
                   <div className="flex gap-0.5">
                     {Array.from({length:5}).map((_,j)=>(
-                      <div key={j} className="w-2 h-2 rounded-sm" style={{ background: j<f.impact ? '#a5e7ff' : 'rgba(255,255,255,0.06)', boxShadow: j<f.impact ? '0 0 3px rgba(165,231,255,0.4)' : 'none' }} />
+                      <div key={j} className="w-2 h-2 rounded-sm" style={{ background: j<f.impact ? 'rgb(var(--c-primary))' : 'rgb(var(--c-overlay) / 0.06)', boxShadow: j<f.impact ? '0 0 3px rgb(var(--c-primary) / 0.4)' : 'none' }} />
                     ))}
                   </div>
                 </td>
                 <td className="py-2.5 pr-4">
                   <div className="flex gap-0.5">
                     {Array.from({length:5}).map((_,j)=>(
-                      <div key={j} className="w-2 h-2 rounded-sm" style={{ background: j<f.effort ? '#f59e0b55' : 'rgba(255,255,255,0.06)' }} />
+                      <div key={j} className="w-2 h-2 rounded-sm" style={{ background: j<f.effort ? '#f59e0b55' : 'rgb(var(--c-overlay) / 0.06)' }} />
                     ))}
                   </div>
                 </td>
@@ -590,7 +590,7 @@ function PRDContent({ onTrace }: { onTrace:(id:string)=>void; activeTrace:string
 function RoadmapContent() {
   const PHASES = [
     {
-      phase:'Phase 1: Foundation', period:'Month 1–3', color:'#a5e7ff',
+      phase:'Phase 1: Foundation', period:'Month 1–3', color:'rgb(var(--c-primary))',
       milestones:[
         { label:'Semantic scoring engine MVP',    week:2, done:false },
         { label:'CV parsing pipeline',             week:4, done:false },
@@ -634,7 +634,7 @@ function RoadmapContent() {
           ))}
         </div>
         <div className="flex h-2 rounded-full overflow-hidden gap-px">
-          <div className="w-1/3 bg-primary/25 rounded-l-full" style={{ boxShadow:'0 0 8px rgba(165,231,255,0.25)' }} />
+          <div className="w-1/3 bg-primary/25 rounded-l-full" style={{ boxShadow:'0 0 8px rgb(var(--c-primary) / 0.25)' }} />
           <div className="w-1/3 bg-secondary-fixed/20" style={{ boxShadow:'0 0 8px rgba(121,255,91,0.15)' }} />
           <div className="w-1/3 bg-[#f59e0b]/18 rounded-r-full" />
         </div>
@@ -729,11 +729,11 @@ function BuildingContent({ artifact }: { artifact: typeof ARTIFACTS[0] }) {
     <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center px-8">
       <div className="relative mb-8">
         <svg width="120" height="120" viewBox="0 0 120 120">
-          <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="4" />
+          <circle cx="60" cy="60" r="52" fill="none" stroke="rgb(var(--c-overlay) / 0.04)" strokeWidth="4" />
           <circle cx="60" cy="60" r="52" fill="none" stroke="#a5e7ff" strokeWidth="4"
             strokeDasharray={`${2*Math.PI*52}`} strokeDashoffset={`${2*Math.PI*52*(1-pct/100)}`}
             strokeLinecap="round" transform="rotate(-90 60 60)"
-            style={{ filter:'drop-shadow(0 0 8px rgba(165,231,255,0.6))', transition:'stroke-dashoffset 0.3s ease' }} />
+            style={{ filter:'drop-shadow(0 0 8px rgb(var(--c-primary) / 0.6))', transition:'stroke-dashoffset 0.3s ease' }} />
           <text x="60" y="56" textAnchor="middle" fill="#a5e7ff" fontSize="20" fontWeight="700" fontFamily="JetBrains Mono,monospace">{Math.round(pct)}%</text>
           <text x="60" y="72" textAnchor="middle" fill="#bbc9cf" fontSize="9" fontFamily="JetBrains Mono,monospace" opacity="0.5">GENERATING</text>
         </svg>
@@ -1123,10 +1123,10 @@ function StatusChip({ status }: { status: ArtifactStatus }) {
 function ConfidenceRing({ value, size=100 }: { value:number; size?:number }) {
   const R = size*0.4, circ = 2*Math.PI*R;
   const dash = circ * (1 - value/100);
-  const color = value >= 90 ? '#79ff5b' : value >= 70 ? '#a5e7ff' : '#f59e0b';
+  const color = value >= 90 ? '#79ff5b' : value >= 70 ? 'rgb(var(--c-primary))' : '#f59e0b';
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-      <circle cx={size/2} cy={size/2} r={R} fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="5" />
+      <circle cx={size/2} cy={size/2} r={R} fill="none" stroke="rgb(var(--c-overlay) / 0.04)" strokeWidth="5" />
       <circle cx={size/2} cy={size/2} r={R} fill="none" stroke={color} strokeWidth="5"
         strokeDasharray={`${circ}`} strokeDashoffset={`${dash}`} strokeLinecap="round"
         transform={`rotate(-90 ${size/2} ${size/2})`}
@@ -1169,18 +1169,18 @@ function DNAMini({ activeId }: { activeId: string }) {
         const hot = contributed.includes(e.b)||contributed.includes(e.a);
         return (
           <line key={`${e.a}-${e.b}`} x1={na.x} y1={na.y} x2={nb.x} y2={nb.y}
-            stroke={hot?'#a5e7ff':'#3c494e'} strokeWidth={hot?1.2:0.6} opacity={hot?0.6:0.3} />
+            stroke={hot?'rgb(var(--c-primary))':'#3c494e'} strokeWidth={hot?1.2:0.6} opacity={hot?0.6:0.3} />
         );
       })}
       {nodes.map(n=>(
         <g key={n.id} transform={`translate(${n.x},${n.y})`}>
           <circle r={(n as any).core?12:8}
-            fill={(n as any).core ? 'rgba(165,231,255,0.08)' : contributed.includes(n.id) ? 'rgba(165,231,255,0.06)' : 'rgba(255,255,255,0.03)'}
+            fill={(n as any).core ? 'rgb(var(--c-primary) / 0.08)' : contributed.includes(n.id) ? 'rgb(var(--c-primary) / 0.06)' : 'rgb(var(--c-overlay) / 0.03)'}
             stroke={(n as any).core ? '#a5e7ff55' : contributed.includes(n.id) ? '#a5e7ff35' : '#3c494e33'}
             strokeWidth="1" />
-          <circle r={2.5} fill={(n as any).core ? '#a5e7ff' : contributed.includes(n.id) ? '#a5e7ff' : '#3c494e'}
+          <circle r={2.5} fill={(n as any).core ? 'rgb(var(--c-primary))' : contributed.includes(n.id) ? 'rgb(var(--c-primary))' : '#3c494e'}
             opacity={(n as any).core ? 0.9 : contributed.includes(n.id) ? 0.7 : 0.3}
-            style={contributed.includes(n.id) ? { filter:'drop-shadow(0 0 4px rgba(165,231,255,0.6))' } : {}} />
+            style={contributed.includes(n.id) ? { filter:'drop-shadow(0 0 4px rgb(var(--c-primary) / 0.6))' } : {}} />
           <text y={(n as any).core?20:14} textAnchor="middle" fontSize="6.5" fill="#bbc9cf" opacity="0.45"
             style={{ fontFamily:'JetBrains Mono,monospace' }}>{n.label}</text>
         </g>
@@ -1222,7 +1222,7 @@ function ArtifactIntelligence({ artifact, activeTrace, onTrace, rightTab, setRig
                   </div>
                   <div className="flex flex-col items-center gap-1">
                     <div className="text-[36px] font-bold text-primary leading-none"
-                      style={{ textShadow:'0 0 20px rgba(165,231,255,0.4)' }}>{artifact.quality}</div>
+                      style={{ textShadow:'0 0 20px rgb(var(--c-primary) / 0.4)' }}>{artifact.quality}</div>
                     <div className="font-mono-label text-[9px] text-on-surface-variant/35 uppercase tracking-[0.15em]">Quality / 10</div>
                   </div>
                 </div>
@@ -1346,7 +1346,7 @@ function ArtifactIntelligence({ artifact, activeTrace, onTrace, rightTab, setRig
                     <div key={n} className="flex items-center gap-2">
                       <div className={`w-6 h-6 rounded-full border flex items-center justify-center flex-shrink-0
                         ${i===0 ? 'border-[#f59e0b]/30 bg-[#f59e0b]/10' : i===4 ? 'border-primary/30 bg-primary/10' : 'border-white/[0.08] bg-white/[0.02]'}`}>
-                        <span className="font-mono-label text-[8px]" style={{ color: i===0?'#f59e0b':i===4?'#a5e7ff':'#bbc9cf', opacity:0.7 }}>{i+1}</span>
+                        <span className="font-mono-label text-[8px]" style={{ color: i===0?'#f59e0b':i===4?'rgb(var(--c-primary))':'#bbc9cf', opacity:0.7 }}>{i+1}</span>
                       </div>
                       <span className="font-mono-label text-[10px] text-on-surface-variant/45">{n}</span>
                       {i<4 && <span className="ml-auto text-on-surface-variant/20">↓</span>}
@@ -1417,7 +1417,7 @@ function ArtifactIntelligence({ artifact, activeTrace, onTrace, rightTab, setRig
                   <div className="flex gap-0.5">
                     {Array.from({length:5}).map((_,i)=>(
                       <div key={i} className="w-1.5 h-1.5 rounded-sm"
-                        style={{ background: i < Math.floor(a.confidence/20) ? '#a5e7ff' : 'rgba(255,255,255,0.05)', opacity: i < Math.floor(a.confidence/20) ? 0.5 : 1 }} />
+                        style={{ background: i < Math.floor(a.confidence/20) ? 'rgb(var(--c-primary))' : 'rgb(var(--c-overlay) / 0.05)', opacity: i < Math.floor(a.confidence/20) ? 0.5 : 1 }} />
                     ))}
                   </div>
                 </div>
@@ -1475,7 +1475,7 @@ export default function ArtifactsPage() {
         }
         .scrollbar-thin::-webkit-scrollbar       { width:3px; }
         .scrollbar-thin::-webkit-scrollbar-track  { background:transparent; }
-        .scrollbar-thin::-webkit-scrollbar-thumb  { background:rgba(165,231,255,0.07); border-radius:2px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb  { background:rgb(var(--c-primary) / 0.07); border-radius:2px; }
       `}</style>
 
       <Nav />

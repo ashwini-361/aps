@@ -66,7 +66,7 @@ const RADAR_AXES_SEED = [
 
 const SCENARIOS_SEED = [
   { label:'Best Case',  values:[95,75,85,82,90], color:'#79ff5b', opacity:0.14 },
-  { label:'Expected',   values:[88,62,75,71,82], color:'#a5e7ff', opacity:0.22 },
+  { label:'Expected',   values:[88,62,75,71,82], color:'rgb(var(--c-primary))', opacity:0.22 },
   { label:'Worst Case', values:[60,40,50,45,55], color:'#f59e0b', opacity:0.11 },
 ];
 
@@ -186,7 +186,7 @@ function Nav() {
         </div>
         <button className="relative w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/[0.06] border border-transparent hover:border-white/[0.08] transition-all duration-200">
           <span className="material-symbols-outlined text-[18px]">notifications</span>
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgba(165,231,255,0.8)]" />
+          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgb(var(--c-primary) / 0.8)]" />
         </button>
           <SettingsMenu />
       </div>
@@ -212,7 +212,7 @@ function CommandHeader({ elapsed }: { elapsed: number }) {
       <div className="absolute inset-0 bg-gradient-to-b from-[#0A0C12] to-[#0D1016]" />
       {/* Ambient radial */}
       <div className="absolute inset-0 pointer-events-none"
-        style={{ background:'radial-gradient(ellipse at 20% 50%, rgba(165,231,255,0.04) 0%, transparent 55%)' }} />
+        style={{ background:'radial-gradient(ellipse at 20% 50%, rgb(var(--c-primary) / 0.04) 0%, transparent 55%)' }} />
       {/* Scan line */}
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent pointer-events-none"
         style={{ animation:'headerScan 6s ease-in-out infinite' }} />
@@ -242,11 +242,11 @@ function CommandHeader({ elapsed }: { elapsed: number }) {
         <div className="flex items-center gap-3">
           <div className="relative flex-shrink-0">
             <svg width={SZ} height={SZ} viewBox={`0 0 ${SZ} ${SZ}`}>
-              <circle cx={SZ/2} cy={SZ/2} r={R} fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="3" />
+              <circle cx={SZ/2} cy={SZ/2} r={R} fill="none" stroke="rgb(var(--c-overlay) / 0.05)" strokeWidth="3" />
               <circle cx={SZ/2} cy={SZ/2} r={R} fill="none" stroke="#a5e7ff" strokeWidth="3"
                 strokeDasharray={`${circ}`} strokeDashoffset={`${dash}`} strokeLinecap="round"
                 transform={`rotate(-90 ${SZ/2} ${SZ/2})`}
-                style={{ filter:'drop-shadow(0 0 6px rgba(165,231,255,0.55))', transition:'stroke-dashoffset 1.2s ease' }} />
+                style={{ filter:'drop-shadow(0 0 6px rgb(var(--c-primary) / 0.55))', transition:'stroke-dashoffset 1.2s ease' }} />
               <text x="50%" y="50%" textAnchor="middle" dominantBaseline="middle"
                 fill="#a5e7ff" fontSize="12" fontWeight="700" fontFamily="JetBrains Mono, monospace">{PCT}%</text>
             </svg>
@@ -263,7 +263,7 @@ function CommandHeader({ elapsed }: { elapsed: number }) {
           <div className="flex items-center gap-2.5">
             <div className="relative flex-shrink-0">
               <div className="absolute inset-0 rounded-xl bg-primary/20 blur-md" style={{ animation:'agentPulse 2.5s ease-in-out infinite' }} />
-              <div className="relative w-9 h-9 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center shadow-[0_0_14px_rgba(165,231,255,0.15)]">
+              <div className="relative w-9 h-9 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center shadow-[0_0_14px_rgb(var(--c-primary) / 0.15)]">
                 <span className="material-symbols-outlined text-primary text-[17px]">travel_explore</span>
               </div>
             </div>
@@ -290,8 +290,8 @@ function CommandHeader({ elapsed }: { elapsed: number }) {
                 <div className="flex-1 h-px bg-white/[0.05] rounded-full overflow-hidden">
                   <div className="h-full rounded-full" style={{
                     width:`${pct}%`,
-                    background: pct > 80 ? '#79ff5b' : '#a5e7ff',
-                    boxShadow: pct > 80 ? '0 0 4px rgba(121,255,91,0.5)' : '0 0 4px rgba(165,231,255,0.4)',
+                    background: pct > 80 ? '#79ff5b' : 'rgb(var(--c-primary))',
+                    boxShadow: pct > 80 ? '0 0 4px rgba(121,255,91,0.5)' : '0 0 4px rgb(var(--c-primary) / 0.4)',
                     transition:'width 1s ease'
                   }} />
                 </div>
@@ -306,13 +306,13 @@ function CommandHeader({ elapsed }: { elapsed: number }) {
           <span className="font-mono-label text-[10px] text-on-surface-variant/40 uppercase tracking-[0.15em] mb-1.5">Startup Viability</span>
           <div className="flex items-end gap-1 mb-2" style={{ lineHeight:1 }}>
             <span className="text-[44px] font-bold text-primary"
-              style={{ textShadow:'0 0 40px rgba(165,231,255,0.55)', lineHeight:1 }}>{(run as any).viabilityScore}</span>
+              style={{ textShadow:'0 0 40px rgb(var(--c-primary) / 0.55)', lineHeight:1 }}>{(run as any).viabilityScore}</span>
             <span className="text-[14px] text-on-surface-variant mb-0.5">/10</span>
           </div>
           <div className="flex gap-0.5 mb-1">
             {Array.from({length:10}).map((_,i)=>(
               <div key={i} className="flex-1 h-1 rounded-sm"
-                style={i<9 ? { background:'#a5e7ff', opacity:0.55, boxShadow:'0 0 3px rgba(165,231,255,0.4)' } : { background:'rgba(255,255,255,0.05)' }} />
+                style={i<9 ? { background:'rgb(var(--c-primary))', opacity:0.55, boxShadow:'0 0 3px rgb(var(--c-primary) / 0.4)' } : { background:'rgb(var(--c-overlay) / 0.05)' }} />
             ))}
           </div>
           <span className="font-mono-label text-[9px] text-primary/50 uppercase tracking-[0.12em]">High Viability</span>
@@ -362,7 +362,7 @@ function AgentCard({ agent, toolIdx, delay }: { agent:typeof AGENTS_SEED[0]; too
 
   return (
     <div className={`relative rounded-xl border overflow-hidden group cursor-pointer transition-all duration-500
-      ${isRunning  ? 'bg-primary/[0.035] border-primary/20 shadow-[0_0_28px_rgba(165,231,255,0.06)]'
+      ${isRunning  ? 'bg-primary/[0.035] border-primary/20 shadow-[0_0_28px_rgb(var(--c-primary) / 0.06)]'
       : isQueued   ? 'bg-white/[0.015] border-white/[0.06] hover:border-primary/10 hover:bg-white/[0.025]'
       :              'bg-white/[0.01] border-white/[0.035]'}`}
       style={{ animationDelay:`${delay}s` }}>
@@ -371,7 +371,7 @@ function AgentCard({ agent, toolIdx, delay }: { agent:typeof AGENTS_SEED[0]; too
         <>
           {/* Pulse overlay */}
           <div className="absolute inset-0 pointer-events-none"
-            style={{ animation:'agentPulse 3s ease-in-out infinite', background:'radial-gradient(ellipse at 50% 0%, rgba(165,231,255,0.08) 0%, transparent 60%)' }} />
+            style={{ animation:'agentPulse 3s ease-in-out infinite', background:'radial-gradient(ellipse at 50% 0%, rgb(var(--c-primary) / 0.08) 0%, transparent 60%)' }} />
           {/* Animated top border sweep */}
           <div className="absolute top-0 left-0 right-0 h-px pointer-events-none"
             style={{ background:'linear-gradient(90deg,transparent,#a5e7ff,transparent)', backgroundSize:'200% 100%', animation:'borderSweep 2.4s linear infinite' }} />
@@ -419,8 +419,8 @@ function AgentCard({ agent, toolIdx, delay }: { agent:typeof AGENTS_SEED[0]; too
               <div className="h-px bg-white/[0.05] rounded-full overflow-hidden">
                 <div className="h-full rounded-full" style={{
                   width:`${agent.confidence}%`,
-                  background:'linear-gradient(90deg, rgba(165,231,255,0.45), #a5e7ff)',
-                  boxShadow:'0 0 8px rgba(165,231,255,0.5)',
+                  background:'linear-gradient(90deg, rgb(var(--c-primary) / 0.45), #a5e7ff)',
+                  boxShadow:'0 0 8px rgb(var(--c-primary) / 0.5)',
                   transition:'width 1s ease'
                 }} />
               </div>
@@ -503,7 +503,7 @@ function ExecutionStream() {
   function typeStyle(c:string) {
     if (c==='green') return { dot:'bg-secondary-fixed', glow:'rgba(121,255,91,0.8)', line:'text-secondary-fixed', border:'border-secondary-fixed/15', bg:'bg-secondary-fixed/[0.03]' };
     if (c==='amber') return { dot:'bg-[#f59e0b]',       glow:'rgba(245,158,11,0.7)', line:'text-[#f59e0b]',       border:'border-[#f59e0b]/15',         bg:'bg-[#f59e0b]/[0.03]' };
-    return { dot:'bg-primary', glow:'rgba(165,231,255,0.7)', line:'text-primary', border:'border-primary/12', bg:'bg-primary/[0.02]' };
+    return { dot:'bg-primary', glow:'rgb(var(--c-primary) / 0.7)', line:'text-primary', border:'border-primary/12', bg:'bg-primary/[0.02]' };
   }
 
   const displayed = filter==='all' ? logs : logs.filter(l=>l.type===filter);
@@ -538,7 +538,7 @@ function ExecutionStream() {
               style={i>=STREAM_SEED.length ? { animation:'streamIn 0.4s cubic-bezier(0.16,1,0.3,1) forwards' } : {}}>
               <span className="font-mono-label text-[10px] text-on-surface-variant/28 mt-0.5 w-14 flex-shrink-0 tabular-nums">{log.t}</span>
               <span className="flex h-1.5 w-1.5 rounded-full mt-1.5 flex-shrink-0"
-                style={{ background: s.dot==='bg-primary' ? '#a5e7ff' : s.dot==='bg-secondary-fixed' ? '#79ff5b' : '#f59e0b', boxShadow:`0 0 6px ${s.glow}` }} />
+                style={{ background: s.dot==='bg-primary' ? 'rgb(var(--c-primary))' : s.dot==='bg-secondary-fixed' ? '#79ff5b' : '#f59e0b', boxShadow:`0 0 6px ${s.glow}` }} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 mb-0.5">
                   <span className={`material-symbols-outlined text-[12px] ${s.line}`}>{log.icon}</span>
@@ -571,12 +571,12 @@ function EvidenceHub() {
 
   function nodeStyle(type:string) {
     switch(type) {
-      case 'source':  return { fill:'rgba(165,231,255,0.08)', stroke:'rgba(165,231,255,0.35)', color:'#a5e7ff', r:20 };
+      case 'source':  return { fill:'rgb(var(--c-primary) / 0.08)', stroke:'rgb(var(--c-primary) / 0.35)', color:'rgb(var(--c-primary))', r:20 };
       case 'pain':    return { fill:'rgba(245,158,11,0.08)',   stroke:'rgba(245,158,11,0.35)',   color:'#f59e0b', r:18 };
       case 'req':     return { fill:'rgba(121,255,91,0.08)',   stroke:'rgba(121,255,91,0.35)',   color:'#79ff5b', r:17 };
-      case 'arch':    return { fill:'rgba(165,231,255,0.05)', stroke:'rgba(165,231,255,0.2)',  color:'#a5e7ff', r:15 };
-      case 'roadmap': return { fill:'rgba(165,231,255,0.04)', stroke:'rgba(165,231,255,0.15)', color:'#bbc9cf', r:15 };
-      default:        return { fill:'rgba(255,255,255,0.05)', stroke:'rgba(255,255,255,0.15)', color:'#bbc9cf', r:16 };
+      case 'arch':    return { fill:'rgb(var(--c-primary) / 0.05)', stroke:'rgb(var(--c-primary) / 0.2)',  color:'rgb(var(--c-primary))', r:15 };
+      case 'roadmap': return { fill:'rgb(var(--c-primary) / 0.04)', stroke:'rgb(var(--c-primary) / 0.15)', color:'#bbc9cf', r:15 };
+      default:        return { fill:'rgb(var(--c-overlay) / 0.05)', stroke:'rgb(var(--c-overlay) / 0.15)', color:'#bbc9cf', r:16 };
     }
   }
 
@@ -593,7 +593,7 @@ function EvidenceHub() {
           <span className="font-mono-label text-[11px] text-on-surface uppercase tracking-[0.15em]">Evidence Intelligence</span>
         </div>
         <div className="flex items-center gap-3">
-          {([['source','#a5e7ff'],['pain','#f59e0b'],['req','#79ff5b']] as [string,string][]).map(([t,c])=>(
+          {([['source','rgb(var(--c-primary))'],['pain','#f59e0b'],['req','#79ff5b']] as [string,string][]).map(([t,c])=>(
             <div key={t} className="flex items-center gap-1">
               <div className="w-1.5 h-1.5 rounded-full" style={{ background:c }} />
               <span className="font-mono-label text-[9px] text-on-surface-variant/35 uppercase">{t}</span>
@@ -629,14 +629,14 @@ function EvidenceHub() {
             return (
               <g key={key}>
                 <line x1={na.x} y1={na.y} x2={nb.x} y2={nb.y}
-                  stroke={hot ? '#a5e7ff' : '#3c494e'}
+                  stroke={hot ? 'rgb(var(--c-primary))' : '#3c494e'}
                   strokeWidth={hot ? 1.2 : 0.7}
                   strokeDasharray={hot ? 'none' : '3 4'}
                   opacity={hot ? 0.75 : 0.4}
                   style={{ transition:'all 0.25s' }} />
                 {/* Traveling dot along each active edge */}
                 <circle r="2.5" fill="#a5e7ff" opacity={hot ? 0.9 : 0.25}
-                  style={{ filter:'drop-shadow(0 0 4px rgba(165,231,255,0.8))' }}>
+                  style={{ filter:'drop-shadow(0 0 4px rgb(var(--c-primary) / 0.8))' }}>
                   <animateMotion dur={`${1.5 + (len/120)}s`} repeatCount="indefinite" path={`M${na.x},${na.y} L${nb.x},${nb.y}`} />
                 </circle>
               </g>
@@ -742,7 +742,7 @@ function ArtifactFactory() {
                     </div>
                     <div className="mt-1.5 h-0.5 bg-white/[0.04] rounded-full overflow-hidden">
                       <div className="h-full rounded-full bg-gradient-to-r from-primary/40 to-primary transition-all duration-300"
-                        style={{ width:`${buildPct}%`, boxShadow:'0 0 6px rgba(165,231,255,0.4)' }} />
+                        style={{ width:`${buildPct}%`, boxShadow:'0 0 6px rgb(var(--c-primary) / 0.4)' }} />
                     </div>
                   </>
                 )}
@@ -971,7 +971,7 @@ function ReplayTimeline() {
               <div key={i} className="flex-1 flex flex-col items-center gap-1.5">
                 <div className={`relative w-9 h-9 rounded-xl border flex items-center justify-center transition-all duration-400
                   ${done   ? 'bg-secondary-fixed/10 border-secondary-fixed/25'
-                  : active ? 'bg-primary/10 border-primary/30 shadow-[0_0_12px_rgba(165,231,255,0.18)]'
+                  : active ? 'bg-primary/10 border-primary/30 shadow-[0_0_12px_rgb(var(--c-primary) / 0.18)]'
                   :          'bg-white/[0.02] border-white/[0.05]'}`}>
                   {active && <div className="absolute inset-0 rounded-xl bg-primary/10 blur-sm animate-pulse" />}
                   <span className={`material-symbols-outlined text-[15px] relative
@@ -997,12 +997,12 @@ function ReplayTimeline() {
               setPos(Math.round(((e.clientX-r.left)/r.width)*100));
             }}>
             <div className="h-full rounded-full transition-all duration-300"
-              style={{ width:`${pos}%`, background:'linear-gradient(90deg,rgba(165,231,255,0.35),#a5e7ff)', boxShadow:'0 0 8px rgba(165,231,255,0.45)' }} />
+              style={{ width:`${pos}%`, background:'linear-gradient(90deg,rgb(var(--c-primary) / 0.35),#a5e7ff)', boxShadow:'0 0 8px rgb(var(--c-primary) / 0.45)' }} />
             {TIMELINE_PHASES.slice(1).map((p,i)=>(
               <div key={i} className="absolute top-0 bottom-0 w-px bg-white/[0.08]" style={{ left:`${p.start}%` }} />
             ))}
             {/* Playhead */}
-            <div className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-primary border-2 border-[#111417] shadow-[0_0_8px_rgba(165,231,255,0.6)] transition-all duration-300"
+            <div className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-primary border-2 border-[#111417] shadow-[0_0_8px_rgb(var(--c-primary) / 0.6)] transition-all duration-300"
               style={{ left:`calc(${pos}% - 6px)` }} />
           </div>
 
@@ -1015,7 +1015,7 @@ function ReplayTimeline() {
               <button key={i} onClick={btn.action}
                 className={`flex items-center justify-center rounded-xl border transition-all
                   ${btn.primary
-                    ? 'w-10 h-10 bg-primary/10 border-primary/28 text-primary hover:bg-primary/18 shadow-[0_0_14px_rgba(165,231,255,0.12)]'
+                    ? 'w-10 h-10 bg-primary/10 border-primary/28 text-primary hover:bg-primary/18 shadow-[0_0_14px_rgb(var(--c-primary) / 0.12)]'
                     : 'w-8 h-8 bg-white/[0.03] border-white/[0.07] text-on-surface-variant hover:text-on-surface hover:border-white/10'}`}>
                 <span className="material-symbols-outlined text-[17px]">{btn.icon}</span>
               </button>
@@ -1080,13 +1080,13 @@ function StartupDNAGraph() {
             return (
               <g key={`${e.a}-${e.b}`}>
                 <line x1={na.x} y1={na.y} x2={nb.x} y2={nb.y}
-                  stroke={hot ? '#a5e7ff' : '#3c494e'}
+                  stroke={hot ? 'rgb(var(--c-primary))' : '#3c494e'}
                   strokeWidth={hot ? 1.2 : 0.7}
                   opacity={hot ? 0.6 : 0.35}
                   style={{ transition:'all 0.25s' }} />
                 {/* Traveling pulse */}
-                <circle r="2.5" fill={hot?'#a5e7ff':'#a5e7ff'} opacity={hot?0.9:0.35}
-                  style={{ filter:'drop-shadow(0 0 4px rgba(165,231,255,0.75))' }}>
+                <circle r="2.5" fill={hot?'rgb(var(--c-primary))':'rgb(var(--c-primary))'} opacity={hot?0.9:0.35}
+                  style={{ filter:'drop-shadow(0 0 4px rgb(var(--c-primary) / 0.75))' }}>
                   <animateMotion dur={`${dur}s`} repeatCount="indefinite" path={pathD(na,nb)} />
                 </circle>
                 {/* Reverse pulse (offset) */}
@@ -1102,7 +1102,7 @@ function StartupDNAGraph() {
           {DNA_NODES.map(n=>{
             const isHov  = hovered===n.id;
             const isCore = n.core;
-            const glow   = isCore ? '#a5e7ff' : '#79ff5b';
+            const glow   = isCore ? 'rgb(var(--c-primary))' : '#79ff5b';
             const scale  = isHov ? 1.2 : 1;
             return (
               <g key={n.id} transform={`translate(${n.x},${n.y})`}
@@ -1114,17 +1114,17 @@ function StartupDNAGraph() {
                     opacity="0.2" style={{ animation:'nodePing 2s ease-out infinite' }} />
                 )}
                 {/* Node fill */}
-                <circle r={n.r * scale} fill={isCore ? 'rgba(165,231,255,0.08)' : 'rgba(121,255,91,0.06)'}
-                  stroke={isCore ? 'rgba(165,231,255,0.4)' : 'rgba(121,255,91,0.3)'}
+                <circle r={n.r * scale} fill={isCore ? 'rgb(var(--c-primary) / 0.08)' : 'rgba(121,255,91,0.06)'}
+                  stroke={isCore ? 'rgb(var(--c-primary) / 0.4)' : 'rgba(121,255,91,0.3)'}
                   strokeWidth={isHov ? 1.5 : 1}
-                  style={{ transition:'all 0.25s', filter: isHov ? `drop-shadow(0 0 10px ${glow}55)` : isCore ? `drop-shadow(0 0 8px rgba(165,231,255,0.3))` : 'none' }} />
+                  style={{ transition:'all 0.25s', filter: isHov ? `drop-shadow(0 0 10px ${glow}55)` : isCore ? `drop-shadow(0 0 8px rgb(var(--c-primary) / 0.3))` : 'none' }} />
                 {/* Center dot */}
                 <circle r={isCore ? 5 : 3.5} fill={glow} opacity={isHov?1:0.75}
                   style={{ filter:`drop-shadow(0 0 ${isHov?'8':'4'}px ${glow})`, transition:'all 0.2s' }} />
                 {/* Label */}
                 <text y={n.r * scale + 13} textAnchor="middle"
                   fontSize={isCore ? 9 : 8} fontWeight={isCore ? '700' : '500'}
-                  fill={isCore ? '#a5e7ff' : '#79ff5b'}
+                  fill={isCore ? 'rgb(var(--c-primary))' : '#79ff5b'}
                   opacity={isHov ? 0.9 : isCore ? 0.7 : 0.5}
                   style={{ fontFamily:'JetBrains Mono,monospace', letterSpacing:'0.04em', transition:'all 0.2s' }}>
                   {n.label}
@@ -1312,7 +1312,7 @@ export default function DashboardPage() {
         }
         .scrollbar-thin::-webkit-scrollbar       { width:3px; }
         .scrollbar-thin::-webkit-scrollbar-track  { background:transparent; }
-        .scrollbar-thin::-webkit-scrollbar-thumb  { background:rgba(165,231,255,0.08); border-radius:2px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb  { background:rgb(var(--c-primary) / 0.08); border-radius:2px; }
       `}</style>
 
       <Nav />

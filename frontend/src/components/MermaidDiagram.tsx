@@ -15,7 +15,7 @@ async function getMermaid() {
       securityLevel: 'loose',
       fontFamily: 'JetBrains Mono, monospace',
       themeVariables: {
-        background: '#0C0E14',
+        background: 'rgb(var(--c-bg-deep))',
         primaryColor: '#0F1320',
         primaryBorderColor: '#a5e7ff55',
         primaryTextColor: '#cfe9f5',
