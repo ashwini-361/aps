@@ -117,6 +117,10 @@ export const api = {
     authedGet<any[]>(`/v1/artifacts/${artifactId}/evidence-traces?run=${run}`),
   versions: (artifactId: string, run: string) =>
     authedGet<any[]>(`/v1/artifacts/${artifactId}/versions?run=${run}`),
+  // history — the signed-in user's personal run archive
+  history: () => authedGet<any[]>('/v1/history'),
+  historyStats: () => authedGet<any>('/v1/history/stats'),
+  historyDetail: (id: string) => authedGet<any>(`/v1/history/${id}`),
   // exports
   exportNotion: (runId: string) =>
     authedPost<any>(`/v1/runs/${runId}/export/notion`, {}),
@@ -134,6 +138,26 @@ export const api = {
   systemHeatmap: () => authedGet<any>('/v1/system/activity-heatmap'),
   telemetry: () => fetch(`${BASE}/v1/system/telemetry/live`).then(r => r.json()).then(unwrap),
 };
+
+// Download a run's artifact bundle as a ZIP (auth header → blob → save). Used by the History
+// page Export action. Returns false if the export isn't available (e.g. run produced nothing).
+export async function downloadRunZip(runId: string, kind: 'all' | 'investor' = 'all'): Promise<boolean> {
+  const tok = await ensureToken();
+  const r = await fetch(`${BASE}/v1/runs/${runId}/export/zip?kind=${kind}`, {
+    headers: tok ? { Authorization: `Bearer ${tok}` } : {},
+  });
+  if (!r.ok) return false;
+  const blob = await r.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${runId}.zip`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  return true;
+}
 
 // Open a run/global WebSocket with the auth token as a query param (WS can't set headers).
 export async function openRunSocket(runId: string, onMessage: (type: string, payload: any) => void): Promise<WebSocket | null> {

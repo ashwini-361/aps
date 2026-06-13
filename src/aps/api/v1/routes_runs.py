@@ -48,7 +48,7 @@ def start_run(req: StartReq, user=Depends(current_user)):
     # pass the UI-selected model/provider through to the shared engine (it pins them per-run);
     # omitted → the run uses the resolved default. The engine already supports this config.
     config = {k: v for k, v in (("model", req.model), ("provider", req.provider)) if v}
-    alias = engine.start_run(req.prompt, config or None)
+    alias = engine.start_run(req.prompt, config or None, user=user)
     return ok({"runId": alias, "status": "running"})
 
 

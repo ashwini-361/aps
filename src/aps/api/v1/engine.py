@@ -16,14 +16,31 @@ def _main():
 
 
 def start_run(idea: str, config: dict | None = None,
-              idempotency_key: str | None = None) -> str:
+              idempotency_key: str | None = None, user: dict | None = None) -> str:
     """Start a real orchestrator run via the shared engine; return its RUN_NNNN alias.
 
     Routes through the single admission path (queue + worker pool + idempotency, plan §2) so
-    /v1 and the lean API share one set of concurrency guards rather than two run spawners."""
+    /v1 and the lean API share one set of concurrency guards rather than two run spawners.
+
+    When a `user` is supplied (the authenticated /v1 caller), the run is registered in that
+    user's personal History archive at admission time. Best-effort: a history hiccup never
+    blocks starting the run."""
     m = _main()
     rec = m.submit_run(idea, config, idempotency_key=idempotency_key)
-    return idmap.alias_for(rec["run_id"])
+    alias = idmap.alias_for(rec["run_id"])
+    if user:
+        try:
+            from aps.infra import history_store
+            cfg = config or {}
+            history_store.record_start(
+                rec["run_id"], alias=alias,
+                user_email=user.get("email"), user_id=user.get("id"),
+                idea=idea, provider=cfg.get("provider"), model=cfg.get("model"),
+                created_at=m._now_iso(),
+            )
+        except Exception:
+            pass
+    return alias
 
 
 def cancel_run(alias: str) -> bool:
