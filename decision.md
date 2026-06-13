@@ -838,3 +838,26 @@ free" (losing "trials"). Raised to 12 words + trailing function-word trim → fu
 Also a small feature-title polish: `pain_to_feature_title` now strips a leading conjunction
 ("And the postmortem was" → "Postmortem…"). **+6 tests**; full suite **541 pass / 1 skip**, ruff
 clean, frontend `npm run build` ok.
+
+## D45 — Backend accepts Firebase ID tokens (the proper fix for the frontend↔backend auth gap)
+
+Live testing surfaced a hard break: after the team added Firebase auth to the frontend (PRs #51/#52),
+the frontend logs in via Firebase and stores a **Firebase ID token**, but the `/v1` API only validated
+its **own HMAC JWT** (tokens.py) — it had **no Firebase verification**. So Firebase tokens were rejected:
+- `authedGet` survived via a silent demo-login retry (pages still hydrated),
+- but **`authedPost` (Start a run) got `401` with no retry → "the app won't initialize a run."**
+
+Fix (the proper one — backend now trusts Firebase users):
+- **New `firebase_auth.py`** verifies a Firebase ID token with **google-auth** (`verify_firebase_token`):
+  Google's public RS256 signature + audience (the project id) + issuer/expiry. **No service-account
+  JSON** — only the project id, matching the frontend's `VITE_FIREBASE_PROJECT_ID`.
+- **`current_user` (HTTP) and the WebSocket `_authed`** now accept EITHER the demo JWT OR a Firebase
+  token, and auto-provision the Firebase user into the in-memory store.
+- **Gated on `APS_FIREBASE_PROJECT_ID`**: unset (CI/pytest, or Firebase not configured) → the Firebase
+  path is skipped entirely, so the suite stays hermetic and the demo-JWT flow is unchanged.
+- `google-auth` declared as an explicit dependency; `APS_FIREBASE_PROJECT_ID` documented in `.env.example`.
+
+Verified live: with the project id set, `POST /v1/runs` returns **201** for a Firebase-authenticated
+request (was 401); demo JWT still works; bad tokens still 401. **+6 tests** (accept + provision, demo
+JWT, bad-token 401, WS dual-auth, hermetic-when-unconfigured). Full suite **547 pass / 1 skip**, ruff
+clean, frontend `npm run build` ok.

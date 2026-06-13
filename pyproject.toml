@@ -8,6 +8,7 @@ dependencies = [
   "langchain>=0.3",
   "langchain-google-genai>=2.0",   # Gemini free tier (ADR-0002)
   "langchain-openai>=0.2",          # NIM fallback (OpenAI-compatible)
+  "google-auth>=2.0",               # verifies Firebase ID tokens in /v1 auth (firebase_auth.py)
   "pydantic>=2.7",
   "pydantic-settings>=2.3",
   "fastapi>=0.111",

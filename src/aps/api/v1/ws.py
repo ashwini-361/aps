@@ -17,7 +17,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from starlette.websockets import WebSocketState
 
 from aps.api.v1 import engine, mappers, mockdata
-from aps.api.v1 import tokens
+from aps.api.v1 import tokens, firebase_auth
 
 router = APIRouter()
 
@@ -26,7 +26,10 @@ _TICK_SECONDS = 1.0   # internal loop granularity; frames pace themselves off co
 
 def _authed(websocket: WebSocket) -> bool:
     token = websocket.query_params.get("token", "")
-    return bool(tokens.decode(token)) if token else False
+    if not token:
+        return False
+    # Accept the demo JWT or a Firebase ID token (same dual-auth as the HTTP current_user).
+    return bool(tokens.decode(token)) or bool(firebase_auth.verify(token))
 
 
 async def _send(ws: WebSocket, type_: str, payload) -> None:
