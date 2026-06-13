@@ -12,7 +12,7 @@ import re
 from fastapi import APIRouter, Header
 from pydantic import BaseModel
 
-from aps.api.v1 import tokens
+from aps.api.v1 import tokens, firebase_auth
 from aps.api.v1.envelope import V1Error, ok
 
 router = APIRouter()
@@ -61,16 +61,25 @@ def _issue(user: dict) -> dict:
 # Dependency
 # --------------------------------------------------------------------------- #
 def current_user(authorization: str | None = Header(default=None)) -> dict:
-    """Parse `Authorization: Bearer <jwt>` → the user dict, or 401 in the error envelope."""
+    """Parse `Authorization: Bearer <jwt>` → the user dict, or 401 in the error envelope.
+
+    Accepts EITHER the built-in demo JWT (tokens.py) OR a Firebase ID token (when
+    APS_FIREBASE_PROJECT_ID is set) — so social/email logins via the frontend's Firebase SDK
+    authenticate against the same API.
+    """
     if not authorization or not authorization.lower().startswith("bearer "):
         raise V1Error("UNAUTHORIZED", "Authentication required.")
-    payload = tokens.decode(authorization.split(" ", 1)[1].strip())
-    if not payload:
-        raise V1Error("UNAUTHORIZED", "Token missing or expired.")
-    user = _USERS.get(payload.get("email", ""))
-    if not user:
-        raise V1Error("UNAUTHORIZED", "Token missing or expired.")
-    return user
+    raw = authorization.split(" ", 1)[1].strip()
+    payload = tokens.decode(raw)
+    if payload:
+        user = _USERS.get(payload.get("email", ""))
+        if user:
+            return user
+    # Fall back to a Firebase ID token (no-op unless APS_FIREBASE_PROJECT_ID is configured).
+    fb = firebase_auth.verify(raw)
+    if fb:
+        return _USERS.setdefault(fb["email"], fb)   # auto-provision the Firebase user once
+    raise V1Error("UNAUTHORIZED", "Token missing or expired.")
 
 
 # --------------------------------------------------------------------------- #

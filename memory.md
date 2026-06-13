@@ -347,3 +347,10 @@ Read-only audit of the Launch Studio agents found 3 quality bugs; fixed all (not
 - [x] **Positioning truncation:** `clean_core` 8→12 words + trailing trim → no mid-phrase cut.
 - [x] Polish: `pain_to_feature_title` strips a leading conjunction.
 - **Verified:** +6 tests, full suite **541 pass / 1 skip**, ruff clean, frontend build ok.
+
+### Round 18 (proper fix: backend verifies Firebase ID tokens — decision [`D45`](decision.md))
+Frontend Firebase auth (PRs #51/#52) sent Firebase ID tokens the `/v1` API couldn't validate → Start
+(authedPost) 401'd with no retry → "won't initialize a run". Fixed: `firebase_auth.py` verifies Firebase
+tokens via google-auth (project-id audience, no service account); `current_user` + WS accept demo JWT OR
+Firebase token; gated on `APS_FIREBASE_PROJECT_ID` (hermetic when unset). Verified live: `POST /v1/runs`
+→ 201 for a Firebase user. +6 tests, 547 pass / 1 skip, ruff clean, build ok.

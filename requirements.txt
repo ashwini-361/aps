@@ -3,6 +3,7 @@ langgraph
 langchain
 langchain-google-genai
 langchain-openai
+google-auth
 pydantic
 pydantic-settings
 fastapi
