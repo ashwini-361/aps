@@ -337,3 +337,13 @@ backend-only (renderable but not in the `/v1` catalog or frontend navigator). Wi
   new `MarkdownArtifact` renders real backend markdown for non-bespoke artifacts; ```svg → real logo.
 - **Verified on a fresh LIVE run:** 9 artifacts surfaced (5 core + brand/legal/funding/availability),
   all render real markdown, compliance correctly absent. +2 tests, 535 pass / 1 skip, build ok.
+
+### Round 17 (audit fixes: brand naming + pain noise 2nd pass + positioning — decision [`D44`](decision.md))
+Read-only audit of the Launch Studio agents found 3 quality bugs; fixed all (nothing else touched):
+- [x] **Pain extraction (2nd pass):** added solicitation-question, marketing/article-title, Title-Case
+  headline, positive-idiom, and extra-pitch ("was born out of") filters. ~10/15 garbage → real pains.
+- [x] **Brand naming:** `derive_name` skips adjectives/verbs/generic words + a trademark denylist, fixes
+  the article-only fallback, singularizes → SubscriptionTracker / DogWalking / Studio (no Unwanted/Uber/AnApp).
+- [x] **Positioning truncation:** `clean_core` 8→12 words + trailing trim → no mid-phrase cut.
+- [x] Polish: `pain_to_feature_title` strips a leading conjunction.
+- **Verified:** +6 tests, full suite **541 pass / 1 skip**, ruff clean, frontend build ok.

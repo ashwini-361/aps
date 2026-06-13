@@ -806,3 +806,35 @@ branches populated; `/v1` listed **9 artifacts** (5 core + brand/legal/funding/a
 one `complete` with the right agent and rendering real markdown (brand 6983 / legal 12110 / funding
 3604 / availability 991 chars; availability shows REAL RDAP domain results). Compliance correctly
 absent. **+2 tests**; full suite **535 pass / 1 skip**, ruff clean, `npm run build` ok.
+
+## D44 — Audit-driven fixes: brand naming, pain noise (2nd pass), positioning truncation
+
+A read-only audit of the Launch Studio agents (decision request: "find bugs, report") surfaced 3
+quality bugs; this fixes them (no other behavior touched).
+
+**BUG 1 — pain extraction still admitted garbage on noisy evidence (2nd pass after D40).** On the
+subscription-tracker live run, ~10/15 "pains" were non-pains that cascaded into PRD features → MVP
+scope → pitch → funding pack. Added filters to `extract_pain_points`:
+- opinion-SOLICITATION questions ("What are your thoughts…", "anyone else…") — but a rhetorical
+  complaint question ("Why do companies make it so hard…") is kept;
+- marketing / listicle / article-title leads ("Why You Need…", "The 7 Best…");
+- **Title-Case headline** detector (≥4 words mostly Capitalized = an article title, not lowercase
+  user prose) — catches "When Websites Make It Hard to Cancel", "Canceling Difficult Cancellation…";
+- positive idioms ("can't believe this worked", "works great") misread as complaints;
+- pitch markers extended ("was born out of", "we work hard to").
+Result on that evidence: garbage replaced by real complaints ("Terrible company that guarantees
+delivery…", "You cannot do free trial again", "Tricks where companies deliberately make it hard to
+cancel"). Clean synthetic pains unaffected.
+
+**BUG 2 — brand name picked the wrong tokens.** `derive_name` chose the two longest words → grabbed
+adjectives ("SubscriptionUnwanted"), trademarks ("UberWalking"), and the fallback re-included
+articles ("AnApp"). Fixed: expanded the stop set (adjectives/verbs/generic-product words), added a
+trademark denylist (uber/airbnb/…), fixed the fallback to never re-include articles, and singularize
+the picked words. Now: SubscriptionTracker, DogWalking, RecruiterResume, Studio (for "an app").
+
+**BUG 3 — positioning truncated mid-phrase.** `clean_core` capped at 8 words → "…cancels unwanted
+free" (losing "trials"). Raised to 12 words + trailing function-word trim → full, clean copy.
+
+Also a small feature-title polish: `pain_to_feature_title` now strips a leading conjunction
+("And the postmortem was" → "Postmortem…"). **+6 tests**; full suite **541 pass / 1 skip**, ruff
+clean, frontend `npm run build` ok.
