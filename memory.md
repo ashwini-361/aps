@@ -387,3 +387,20 @@ Activity Tracker") and broken features ("However about a week", "Maintainer]"). 
   (default on; off = byte-identical), `APS_RELEVANCE_MIN=0.15`, `APS_ENABLE_RELEVANCE_LLM` (off).
 - Registry 68→69. **+12 tests** (relevance scorer/gate, fragment fixes, off-topic-pain integration);
   full suite **561 pass / 1 skip**, hermetic/offline. Not committed (user handles git).
+
+### Round 21 (intent-based query planning — decision [`D48`](decision.md))
+Phase 1 "fix the source" (companion to Round 20's relevance gate which fixed the downstream): make
+retrieval ask on-topic questions so off-topic material is never pulled.
+- [x] New `plan_queries(idea)` in `supervisor.py` — one cheap LLM call → N=6 idea-anchored search
+  phrases (ODR local-deep-researcher `query_writer_instructions` adapted), deterministic
+  `_fallback_queries` for no-key/pytest/keyless.
+- [x] Sharpened `plan_subtopics`: `_PLAN_SYSTEM` rewritten (ODR `lead_researcher_prompt` /
+  `research_lead_agent.md` scoping) + `_fallback_subtopics(idea,k)` interpolates the idea core so the
+  no-key/pytest path delegates SHARP sub-questions, not generic category labels.
+- [x] Seeding (one planning call per path): `gather_evidence(seed_queries=…)` appends phrases to the
+  task; single-unit `run_research` seeds via `plan_queries` (lazy import — agent↔supervisor cycle);
+  keyless asks each no-key tool the top-3 planned phrases instead of one token-query.
+- [x] Flag `APS_ENABLE_QUERY_PLANNING` (default on; off = byte-identical) + `APS_QUERY_PLAN_COUNT=6`.
+- **+8 tests** (hermetic fallback paths) → **569 pass / 1 skip**, ruff clean. Live (NIM) verified:
+  sub-questions + phrases sharp/idea-anchored. Branch `feat/research-query-planning` stacked on
+  `feat/research-relevance-gate`. Not committed at log time (user handles git / PR).

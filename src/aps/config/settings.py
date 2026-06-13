@@ -94,6 +94,13 @@ class Settings(BaseSettings):
         return (self.deep_tool_calls_per_agent if self.research_mode == "deep"
                 else self.max_tool_calls_per_agent)
 
+    # ── research query planning (intent-based query expansion) ──────────────
+    # Turn the idea into targeted, idea-anchored search phrases + sharp fan-out sub-questions so
+    # retrieval asks on-topic questions (fixes keyword-scraping at the source). Off ⇒ byte-identical
+    # prior behavior (no plan_queries seeding; the original generic fallback sub-topics).
+    enable_query_planning: bool = True
+    query_plan_count: int = 6            # target number of search phrases plan_queries emits
+
     # ── research relevance gate (intent filter) ─────────────────────────────
     # Score each evidence item for relevance to the idea during compression and drop the
     # off-topic before pain/competitor extraction (kills "YouTube AdBlock" surfacing for a

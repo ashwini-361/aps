@@ -27,33 +27,48 @@ _KEYLESS_TOOLS = (
 )
 
 
-def _keyless_query(idea: str) -> str:
-    """A focused query for the no-key path. With no model to formulate one, derive it from the
-    idea's distinctive noun stems so the keyless tools retrieve on-topic evidence instead of
-    matching on one stray word. Falls back to the raw idea when nothing distinctive survives."""
+# How many planned phrases the keyless path issues per tool (bounded so N_tools × N_phrases stays
+# small on the free/no-key path; the relevance gate + dedupe clean the merged union).
+_KEYLESS_QUERY_K = 3
+
+
+def _keyless_queries(idea: str) -> list[str]:
+    """Idea-anchored search phrases for the no-key path. With no model, `plan_queries` falls back
+    to its deterministic generator, so the keyless tools are asked several on-topic questions
+    instead of one bare token-query. Honors APS_ENABLE_QUERY_PLANNING (off ⇒ the prior single
+    token-query). Falls back to the raw idea if anything goes wrong."""
     try:
-        from aps.tools.analysis._text import tokenize
-        terms = tokenize(idea)           # stopword-stripped, lowercased key terms
-        return " ".join(terms) if terms else idea
+        from aps.config.settings import get_settings
+        if not get_settings().enable_query_planning:
+            from aps.tools.analysis._text import tokenize
+            terms = tokenize(idea)
+            return [" ".join(terms) if terms else idea]
+        from aps.agents.research.supervisor import plan_queries
+        return plan_queries(idea, n=_KEYLESS_QUERY_K)[:_KEYLESS_QUERY_K] or [idea]
     except Exception:
-        return idea
+        return [idea]
 
 
 def keyless_research(idea: str) -> ResearchReturn:
-    """Run the no-key retrieval tools directly on `idea` and compress to a ResearchReturn.
+    """Run the no-key retrieval tools directly on the planned `idea` queries and compress.
 
     Returns real (deterministic) evidence — `degraded` stays False; this is a genuine result,
-    not the stub. A per-tool failure is skipped so one flaky source can't sink the run. The
-    relevance gate in `_compress` then drops anything the broad keyless query pulled off-topic.
+    not the stub. Each no-key tool is asked the top-K idea-anchored phrases; a per-tool/per-query
+    failure is skipped so one flaky source can't sink the run. The relevance gate in `_compress`
+    then drops anything still off-topic, and dedupe collapses cross-query duplicates.
     """
-    query = _keyless_query(idea)
+    queries = _keyless_queries(idea)
     collected: list[Evidence] = []
     for mod_path, extra in _KEYLESS_TOOLS:
         try:
             tool = importlib.import_module(mod_path).TOOL
-            res = tool.run(query=query, **extra)
-            if res.ok:
-                collected.extend(res.evidence)
         except Exception:
             continue
+        for query in queries:
+            try:
+                res = tool.run(query=query, **extra)
+                if res.ok:
+                    collected.extend(res.evidence)
+            except Exception:
+                continue
     return _compress(idea, collected)
