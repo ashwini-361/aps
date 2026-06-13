@@ -1,12 +1,15 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
+import { useTheme } from '../lib/useTheme';
 
 export function SettingsMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const [theme, toggleTheme] = useTheme();
+  const isLight = theme === 'light';
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -29,28 +32,56 @@ export function SettingsMenu() {
   return (
     <div ref={ref} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 6 }}>
 
+      {/* Theme toggle — sliding sun/moon pill */}
+      <button
+        onClick={toggleTheme}
+        aria-label={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
+        title={isLight ? 'Dark mode' : 'Light mode'}
+        style={{
+          position: 'relative', width: 52, height: 26, borderRadius: 999, cursor: 'pointer',
+          padding: 0, border: '1px solid', flexShrink: 0,
+          borderColor: isLight ? 'rgba(14,116,144,0.30)' : 'rgb(var(--c-primary) / 0.20)',
+          background: isLight
+            ? 'linear-gradient(135deg, #fde9c8 0%, #ffd9a8 100%)'
+            : 'linear-gradient(135deg, #0d1b2a 0%, #11203a 100%)',
+          transition: 'all 0.35s cubic-bezier(0.16,1,0.3,1)',
+        }}
+      >
+        <span style={{
+          position: 'absolute', top: 2, left: isLight ? 28 : 2, width: 20, height: 20,
+          borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: isLight ? '#fff7ed' : '#0a1422',
+          boxShadow: isLight ? '0 1px 4px rgba(180,120,40,0.45)' : '0 1px 4px rgb(var(--c-deepest) / 0.6)',
+          transition: 'left 0.35s cubic-bezier(0.16,1,0.3,1)',
+        }}>
+          <span className="material-symbols-outlined" style={{
+            fontSize: 14, color: isLight ? '#f59e0b' : 'rgb(var(--c-primary))', lineHeight: 1,
+          }}>{isLight ? 'light_mode' : 'dark_mode'}</span>
+        </span>
+      </button>
+
       {/* Settings gear */}
       <button
         onClick={() => setOpen(o => !o)}
         className="w-8 h-8 flex items-center justify-center rounded-lg border transition-all duration-200"
         style={{
-          color:       open ? 'var(--color-primary, #00E5FF)' : 'rgba(165,231,255,0.5)',
-          background:  open ? 'rgba(255,255,255,0.06)' : 'transparent',
-          borderColor: open ? 'rgba(255,255,255,0.08)' : 'transparent',
+          color:       open ? 'var(--color-primary, #00E5FF)' : 'rgb(var(--c-primary) / 0.5)',
+          background:  open ? 'rgb(var(--c-overlay) / 0.06)' : 'transparent',
+          borderColor: open ? 'rgb(var(--c-overlay) / 0.08)' : 'transparent',
         }}
-        onMouseEnter={e => { if (!open) { e.currentTarget.style.color = 'var(--color-primary, #00E5FF)'; e.currentTarget.style.background = 'rgba(255,255,255,0.06)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; }}}
-        onMouseLeave={e => { if (!open) { e.currentTarget.style.color = 'rgba(165,231,255,0.5)'; e.currentTarget.style.background = 'transparent'; e.currentTarget.style.borderColor = 'transparent'; }}}
+        onMouseEnter={e => { if (!open) { e.currentTarget.style.color = 'var(--color-primary, #00E5FF)'; e.currentTarget.style.background = 'rgb(var(--c-overlay) / 0.06)'; e.currentTarget.style.borderColor = 'rgb(var(--c-overlay) / 0.08)'; }}}
+        onMouseLeave={e => { if (!open) { e.currentTarget.style.color = 'rgb(var(--c-primary) / 0.5)'; e.currentTarget.style.background = 'transparent'; e.currentTarget.style.borderColor = 'transparent'; }}}
       >
         <span className="material-symbols-outlined" style={{ fontSize: 18 }}>settings</span>
       </button>
 
       {/* Avatar */}
       <div className="relative group cursor-pointer" onClick={() => setOpen(o => !o)}>
-        <div className="absolute inset-0 rounded-full blur-md opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ background: 'rgba(0,229,255,0.2)' }} />
-        <div className="relative w-8 h-8 rounded-full p-0.5 overflow-hidden transition-colors duration-300" style={{ border: open ? '1px solid rgba(0,229,255,0.6)' : '1px solid rgba(0,229,255,0.3)' }}>
+        <div className="absolute inset-0 rounded-full blur-md opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ background: 'rgb(var(--c-accent-cyan) / 0.2)' }} />
+        <div className="relative w-8 h-8 rounded-full p-0.5 overflow-hidden transition-colors duration-300" style={{ border: open ? '1px solid rgb(var(--c-accent-cyan) / 0.6)' : '1px solid rgb(var(--c-accent-cyan) / 0.3)' }}>
           {user?.avatarUrl
             ? <img src={user.avatarUrl} alt={user.name} className="w-full h-full rounded-full object-cover" onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-            : <div className="w-full h-full rounded-full flex items-center justify-center" style={{ background: 'rgba(0,229,255,0.15)', fontFamily: '"JetBrains Mono",monospace', fontSize: 13, color: '#00E5FF', fontWeight: 700 }}>{initials}</div>
+            : <div className="w-full h-full rounded-full flex items-center justify-center" style={{ background: 'rgb(var(--c-accent-cyan) / 0.15)', fontFamily: '"JetBrains Mono",monospace', fontSize: 13, color: 'rgb(var(--c-accent-cyan))', fontWeight: 700 }}>{initials}</div>
           }
         </div>
       </div>
@@ -60,26 +91,26 @@ export function SettingsMenu() {
         <div style={{
           position: 'absolute', top: 'calc(100% + 10px)', right: 0,
           minWidth: 220, zIndex: 1000,
-          background: 'rgba(10,13,19,0.97)',
-          border: '1px solid rgba(165,231,255,0.10)',
+          background: 'rgb(var(--c-deep) / 0.97)',
+          border: '1px solid rgb(var(--c-primary) / 0.10)',
           borderRadius: 14,
-          boxShadow: '0 12px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,229,255,0.04)',
+          boxShadow: '0 12px 40px rgb(var(--c-deepest) / 0.6), 0 0 0 1px rgb(var(--c-accent-cyan) / 0.04)',
           backdropFilter: 'blur(24px)',
           overflow: 'hidden',
         }}>
           {/* User info */}
           {user && (
-            <div style={{ padding: '14px 16px', borderBottom: '1px solid rgba(165,231,255,0.07)' }}>
+            <div style={{ padding: '14px 16px', borderBottom: '1px solid rgb(var(--c-primary) / 0.07)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid rgba(0,229,255,0.25)', overflow: 'hidden', flexShrink: 0 }}>
+                <div style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid rgb(var(--c-accent-cyan) / 0.25)', overflow: 'hidden', flexShrink: 0 }}>
                   {user.avatarUrl
                     ? <img src={user.avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    : <div style={{ width: '100%', height: '100%', background: 'rgba(0,229,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: '"JetBrains Mono",monospace', fontSize: 14, color: '#00E5FF', fontWeight: 700 }}>{initials}</div>
+                    : <div style={{ width: '100%', height: '100%', background: 'rgb(var(--c-accent-cyan) / 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: '"JetBrains Mono",monospace', fontSize: 14, color: 'rgb(var(--c-accent-cyan))', fontWeight: 700 }}>{initials}</div>
                   }
                 </div>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontFamily: '"JetBrains Mono",monospace', fontSize: 12, color: '#e1e2e7', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.name}</div>
-                  <div style={{ fontFamily: '"JetBrains Mono",monospace', fontSize: 10, color: 'rgba(165,231,255,0.4)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</div>
+                  <div style={{ fontFamily: '"JetBrains Mono",monospace', fontSize: 12, color: 'rgb(var(--c-text))', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.name}</div>
+                  <div style={{ fontFamily: '"JetBrains Mono",monospace', fontSize: 10, color: 'rgb(var(--c-primary) / 0.4)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</div>
                 </div>
               </div>
             </div>

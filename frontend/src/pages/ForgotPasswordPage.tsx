@@ -9,7 +9,7 @@ const CSS = `
     border-radius: 10px;
     font-family: "JetBrains Mono", monospace;
     font-size: 13px; color: #e1e2e7;
-    background: rgba(8,10,16,0.9);
+    background: rgb(var(--c-deep) / 0.9);
     border: 1px solid rgba(245,158,11,0.09);
     outline: none;
     transition: border-color 0.2s, box-shadow 0.2s;
@@ -78,7 +78,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', overflow: 'hidden', background: '#0D0F14' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', overflow: 'hidden', background: 'rgb(var(--c-bg-deep))' }}>
       <style>{CSS}</style>
 
       {/* LEFT */}
@@ -99,10 +99,10 @@ export default function ForgotPasswordPage() {
           <motion.div
             style={{
               borderRadius: 20,
-              background: 'rgba(13,16,22,0.93)',
+              background: 'rgb(var(--c-bg-deep) / 0.93)',
               backdropFilter: 'blur(36px)',
               border: '1px solid rgba(245,158,11,0.08)',
-              boxShadow: 'inset 0 0 0 1px rgba(245,158,11,0.03), 0 0 55px rgba(245,158,11,0.05), 0 40px 80px rgba(0,0,0,0.55)',
+              boxShadow: 'inset 0 0 0 1px rgba(245,158,11,0.03), 0 0 55px rgba(245,158,11,0.05), 0 40px 80px rgb(var(--c-deepest) / 0.55)',
               overflow: 'hidden', position: 'relative',
             }}
             initial={{ opacity: 0, y: 22 }}
@@ -126,7 +126,7 @@ export default function ForgotPasswordPage() {
                     <div style={{ color: 'rgba(245,158,11,0.32)', fontFamily: '"JetBrains Mono", monospace', fontSize: 8.5, letterSpacing: '0.12em' }}>CREDENTIAL RESET SYSTEM</div>
                   </div>
                 </div>
-                <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700, color: '#e1e2e7', letterSpacing: '-0.02em', margin: 0, lineHeight: 1.2 }}>
+                <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700, color: 'rgb(var(--c-text))', letterSpacing: '-0.02em', margin: 0, lineHeight: 1.2 }}>
                   Recover Access Node
                 </h1>
                 <p style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, color: '#4A5268', marginTop: 7, letterSpacing: '0.04em', lineHeight: 1.5 }}>
@@ -183,9 +183,9 @@ export default function ForgotPasswordPage() {
 
                       <div style={{ textAlign: 'center', marginTop: 22 }}>
                         <Link to="/login"
-                          style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, color: 'rgba(0,229,255,0.52)', textDecoration: 'none', transition: 'color 0.2s' }}
-                          onMouseOver={e => (e.currentTarget.style.color = '#00E5FF')}
-                          onMouseOut={e  => (e.currentTarget.style.color = 'rgba(0,229,255,0.52)')}
+                          style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, color: 'rgb(var(--c-accent-cyan) / 0.52)', textDecoration: 'none', transition: 'color 0.2s' }}
+                          onMouseOver={e => (e.currentTarget.style.color = 'rgb(var(--c-accent-cyan))')}
+                          onMouseOut={e  => (e.currentTarget.style.color = 'rgb(var(--c-accent-cyan) / 0.52)')}
                         >
                           ← Return to Access Portal
                         </Link>
@@ -212,7 +212,7 @@ export default function ForgotPasswordPage() {
                       </div>
                       <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, color: '#5A6175', lineHeight: 1.65, letterSpacing: '0.04em' }}>
                         Recovery protocol dispatched to<br />
-                        <span style={{ color: '#a5e7ff' }}>{email}</span>
+                        <span style={{ color: 'rgb(var(--c-primary))' }}>{email}</span>
                       </div>
                       <div style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 10, color: '#343b4d', marginTop: 11, letterSpacing: '0.04em' }}>
                         Check your inbox. Link expires in 15 minutes.
@@ -220,9 +220,9 @@ export default function ForgotPasswordPage() {
 
                       <div style={{ marginTop: 26 }}>
                         <Link to="/login"
-                          style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, color: 'rgba(0,229,255,0.52)', textDecoration: 'none', transition: 'color 0.2s' }}
-                          onMouseOver={e => (e.currentTarget.style.color = '#00E5FF')}
-                          onMouseOut={e  => (e.currentTarget.style.color = 'rgba(0,229,255,0.52)')}
+                          style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: 11, color: 'rgb(var(--c-accent-cyan) / 0.52)', textDecoration: 'none', transition: 'color 0.2s' }}
+                          onMouseOver={e => (e.currentTarget.style.color = 'rgb(var(--c-accent-cyan))')}
+                          onMouseOut={e  => (e.currentTarget.style.color = 'rgb(var(--c-accent-cyan) / 0.52)')}
                         >
                           ← Return to Access Portal
                         </Link>

@@ -18,14 +18,14 @@ const SYS_AGENTS = [
 ];
 
 const MODELS = [
-  { id:'claude',   name:'Claude Sonnet 4.6', provider:'Anthropic', icon:'psychology',    available:true,  latencyMs:1240, tokensM:0.847, costUSD:12.40, successRate:99.2, primary:true,  color:'#a5e7ff' },
+  { id:'claude',   name:'Claude Sonnet 4.6', provider:'Anthropic', icon:'psychology',    available:true,  latencyMs:1240, tokensM:0.847, costUSD:12.40, successRate:99.2, primary:true,  color:'rgb(var(--c-primary))' },
   { id:'gpt4o',    name:'GPT-4o',            provider:'OpenAI',    icon:'smart_toy',     available:true,  latencyMs:1820, tokensM:0.243, costUSD:4.86,  successRate:98.7, primary:false, color:'#79ff5b' },
   { id:'gemini',   name:'Gemini 1.5 Pro',    provider:'Google',    icon:'auto_awesome',  available:true,  latencyMs:2140, tokensM:0.091, costUSD:1.37,  successRate:97.3, primary:false, color:'#bbc9cf' },
   { id:'local',    name:'Mistral 7B',        provider:'Local',     icon:'memory',        available:true,  latencyMs:380,  tokensM:0.412, costUSD:0,     successRate:94.1, primary:false, color:'#f59e0b' },
 ];
 
 const TOOL_GROUPS = [
-  { ns:'Research',     color:'#a5e7ff', tools:[
+  { ns:'Research',     color:'rgb(var(--c-primary))', tools:[
     { name:'web_search',    inv:847, succ:98.4, avgMs:1200, last:'14:03:09', health:'healthy' },
     { name:'github_api',    inv:412, succ:99.1, avgMs:840,  last:'14:02:58', health:'healthy' },
     { name:'reddit_api',    inv:231, succ:97.8, avgMs:620,  last:'14:02:45', health:'healthy' },
@@ -49,11 +49,11 @@ const TOOL_GROUPS = [
 ];
 
 const MEMORY_TYPES = [
-  { id:'working',   name:'Working Memory',   icon:'memory_alt',    size:'2.4 MB',  nodes:127, speed:12,  pct:72, color:'#a5e7ff', note:'Current run context' },
-  { id:'run',       name:'Run Memory',        icon:'history',       size:'14.2 MB', nodes:847, speed:28,  pct:45, color:'#a5e7ff', note:'Session history' },
+  { id:'working',   name:'Working Memory',   icon:'memory_alt',    size:'2.4 MB',  nodes:127, speed:12,  pct:72, color:'rgb(var(--c-primary))', note:'Current run context' },
+  { id:'run',       name:'Run Memory',        icon:'history',       size:'14.2 MB', nodes:847, speed:28,  pct:45, color:'rgb(var(--c-primary))', note:'Session history' },
   { id:'artifact',  name:'Artifact Memory',   icon:'inventory_2',   size:'8.1 MB',  nodes:312, speed:18,  pct:31, color:'#79ff5b', note:'Generated documents' },
   { id:'evidence',  name:'Evidence Memory',   icon:'device_hub',    size:'31.7 MB', nodes:2841,speed:45,  pct:88, color:'#f59e0b', note:'Source intelligence' },
-  { id:'kg',        name:'Knowledge Graph',   icon:'scatter_plot',  size:'5.6 MB',  nodes:493, speed:22,  pct:62, color:'#a5e7ff', note:'Concept relationships' },
+  { id:'kg',        name:'Knowledge Graph',   icon:'scatter_plot',  size:'5.6 MB',  nodes:493, speed:22,  pct:62, color:'rgb(var(--c-primary))', note:'Concept relationships' },
   { id:'longterm',  name:'Long-Term Memory',  icon:'cloud_sync',    size:'127 MB',  nodes:18400,speed:180, pct:15, color:'#bbc9cf', note:'Cross-run learnings' },
 ];
 
@@ -121,7 +121,7 @@ const HEATMAP = Array.from({length:7*24},(_,i)=>{
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function Sparkline({ data, color='#a5e7ff', h=32 }: { data:number[]; color?:string; h?:number }) {
+function Sparkline({ data, color='rgb(var(--c-primary))', h=32 }: { data:number[]; color?:string; h?:number }) {
   const max=Math.max(...data,1), w=100;
   const pts=data.map((v,i)=>`${(i/(data.length-1))*w},${h-(v/max)*(h-2)+1}`).join(' ');
   return (
@@ -139,7 +139,7 @@ function Sparkline({ data, color='#a5e7ff', h=32 }: { data:number[]; color?:stri
   );
 }
 
-function MiniBar({ pct, color='#a5e7ff' }: { pct:number; color?:string }) {
+function MiniBar({ pct, color='rgb(var(--c-primary))' }: { pct:number; color?:string }) {
   return (
     <div className="h-px bg-white/[0.04] rounded-full overflow-hidden">
       <div className="h-full rounded-full" style={{ width:`${pct}%`, background:color, boxShadow:`0 0 4px ${color}55`, transition:'width 1s ease' }} />
@@ -163,7 +163,7 @@ function StatusDot({ status }: { status:string }) {
   const col = status==='running'||status==='healthy'||status==='optimal'
     ? { bg:'bg-secondary-fixed', glow:'rgba(121,255,91,0.9)', animate:true }
     : status==='queued'||status==='standby'
-    ? { bg:'bg-primary/40', glow:'rgba(165,231,255,0.4)', animate:false }
+    ? { bg:'bg-primary/40', glow:'rgb(var(--c-primary) / 0.4)', animate:false }
     : { bg:'bg-on-surface-variant/20', glow:'', animate:false };
   return (
     <span className={`flex h-1.5 w-1.5 rounded-full ${col.bg} flex-shrink-0 ${col.animate?'animate-pulse':''}`}
@@ -210,7 +210,7 @@ function Nav() {
         </div>
         <button className="relative w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/[0.06] border border-transparent hover:border-white/[0.08] transition-all duration-200">
           <span className="material-symbols-outlined text-[18px]">notifications</span>
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgba(165,231,255,0.8)]" />
+          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgb(var(--c-primary) / 0.8)]" />
         </button>
           <SettingsMenu />
       </div>
@@ -228,12 +228,12 @@ function SystemHealthBar({ elapsed }: { elapsed:number }) {
 
   const STATS = [
     { label:'Agents Active', value: h?.agentsActive ?? '5/5',   icon:'groups',        color:'#79ff5b' },
-    { label:'Tools Online',  value: h?.toolsOnline ?? '84/84',  icon:'construction',  color:'#a5e7ff' },
-    { label:'Memory Load',   value: h?.memoryLoad ?? '2.4 GB',  icon:'memory_alt',    color:'#a5e7ff' },
+    { label:'Tools Online',  value: h?.toolsOnline ?? '84/84',  icon:'construction',  color:'rgb(var(--c-primary))' },
+    { label:'Memory Load',   value: h?.memoryLoad ?? '2.4 GB',  icon:'memory_alt',    color:'rgb(var(--c-primary))' },
     { label:'Models Ready',  value: h?.modelsReady ?? '4/4',    icon:'psychology',    color:'#79ff5b' },
-    { label:'Evidence Items',value: h?.evidenceItems ?? '2,841',icon:'device_hub',    color:'#a5e7ff' },
+    { label:'Evidence Items',value: h?.evidenceItems ?? '2,841',icon:'device_hub',    color:'rgb(var(--c-primary))' },
     { label:'Runs Today',    value: String(h?.runsToday ?? '12'), icon:'play_circle', color:'#f59e0b' },
-    { label:'Tokens Used',   value: h ? `${(h.tokensUsed/1000).toFixed(0)}K` : `${(totalTokens/1000).toFixed(0)}K`, icon:'token', color:'#a5e7ff' },
+    { label:'Tokens Used',   value: h ? `${(h.tokensUsed/1000).toFixed(0)}K` : `${(totalTokens/1000).toFixed(0)}K`, icon:'token', color:'rgb(var(--c-primary))' },
     { label:'Runtime',       value:`${mm}:${ss}`, icon:'timer',    color:'#79ff5b' },
   ];
 
@@ -324,7 +324,7 @@ function AgentRow({ agent, onInspect }: { agent:typeof SYS_AGENTS[0]; onInspect:
         ${isRunning ? 'border-primary/20 bg-primary/[0.03] hover:border-primary/35' : 'border-white/[0.05] bg-white/[0.01] hover:border-white/[0.08]'}`}>
       {isRunning && (
         <div className="absolute inset-0 pointer-events-none"
-          style={{ animation:'agentPulse 3s ease-in-out infinite', background:'radial-gradient(ellipse at 0% 50%, rgba(165,231,255,0.06) 0%, transparent 60%)' }} />
+          style={{ animation:'agentPulse 3s ease-in-out infinite', background:'radial-gradient(ellipse at 0% 50%, rgb(var(--c-primary) / 0.06) 0%, transparent 60%)' }} />
       )}
       {isRunning && (
         <div className="absolute top-0 left-0 right-0 h-px pointer-events-none"
@@ -427,12 +427,12 @@ function ModelOrchestration() {
             {/* Arrow with traveling dot */}
             <div className="relative flex flex-col items-center my-0.5" style={{ height:28 }}>
               <div className="w-px h-full bg-primary/20" />
-              <div className="absolute w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(165,231,255,0.8)]"
-                style={{ top:`${routePos > 50 ? 0 : routePos * 2}%`, transition:'top 0.08s linear', filter:'drop-shadow(0 0 6px rgba(165,231,255,0.9))' }} />
+              <div className="absolute w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgb(var(--c-primary) / 0.8)]"
+                style={{ top:`${routePos > 50 ? 0 : routePos * 2}%`, transition:'top 0.08s linear', filter:'drop-shadow(0 0 6px rgb(var(--c-primary) / 0.9))' }} />
             </div>
             {/* PRIMARY — the resolved provider at the head of the real failover chain */}
             {primary && (
-              <div className="relative flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/[0.06] border border-primary/25 w-full max-w-[200px] shadow-[0_0_14px_rgba(165,231,255,0.07)]">
+              <div className="relative flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/[0.06] border border-primary/25 w-full max-w-[200px] shadow-[0_0_14px_rgb(var(--c-primary) / 0.07)]">
                 <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary rounded-l-lg" />
                 <span className="material-symbols-outlined text-primary text-[14px]">{PROV_ICON[primary.name] ?? 'psychology'}</span>
                 <div className="flex-1 min-w-0">
@@ -639,10 +639,10 @@ function KnowledgeGraph() {
             return (
               <g key={`conn-${i}`}>
                 <line x1={CX} y1={n.y+16} x2={CX} y2={next.y-16}
-                  stroke={nodeActive?'#a5e7ff':'#3c494e'} strokeWidth={nodeActive?1.2:0.7}
+                  stroke={nodeActive?'rgb(var(--c-primary))':'#3c494e'} strokeWidth={nodeActive?1.2:0.7}
                   opacity={nodeActive?0.7:0.35} style={{ transition:'all 0.4s' }} />
                 <circle r="2.5" fill="#a5e7ff" opacity={nodeActive?0.9:0.35}
-                  style={{ filter:'drop-shadow(0 0 4px rgba(165,231,255,0.7))' }}>
+                  style={{ filter:'drop-shadow(0 0 4px rgb(var(--c-primary) / 0.7))' }}>
                   <animateMotion dur="1.2s" repeatCount="indefinite" path={`M${CX},${n.y+16} L${CX},${next.y-16}`}
                     begin={`${i*0.3}s`} />
                 </circle>
@@ -658,15 +658,15 @@ function KnowledgeGraph() {
               return (
                 <g key={`side-${ni}-${si}`}>
                   <line x1={CX} y1={n.y} x2={sx} y2={n.y}
-                    stroke={nodeActive?'#a5e7ff':'#3c494e'} strokeWidth="0.7"
+                    stroke={nodeActive?'rgb(var(--c-primary))':'#3c494e'} strokeWidth="0.7"
                     strokeDasharray="3 4" opacity={nodeActive?0.55:0.25} style={{ transition:'all 0.4s' }} />
                   <circle cx={sx} cy={n.y} r="10"
-                    fill={nodeActive?'rgba(165,231,255,0.08)':'rgba(255,255,255,0.02)'}
-                    stroke={nodeActive?'rgba(165,231,255,0.35)':'rgba(60,73,78,0.5)'}
+                    fill={nodeActive?'rgb(var(--c-primary) / 0.08)':'rgb(var(--c-overlay) / 0.02)'}
+                    stroke={nodeActive?'rgb(var(--c-primary) / 0.35)':'rgba(60,73,78,0.5)'}
                     strokeWidth="0.8" style={{ transition:'all 0.4s' }} />
                   <circle cx={sx} cy={n.y} r="2.5"
                     fill="#a5e7ff" opacity={nodeActive?0.8:0.25}
-                    style={{ filter: nodeActive?'drop-shadow(0 0 4px rgba(165,231,255,0.7))':'none', transition:'all 0.4s' }} />
+                    style={{ filter: nodeActive?'drop-shadow(0 0 4px rgb(var(--c-primary) / 0.7))':'none', transition:'all 0.4s' }} />
                   <text x={sx} y={n.y+20} textAnchor="middle" fontSize="7.5" fill="#bbc9cf" opacity="0.45"
                     style={{ fontFamily:'JetBrains Mono,monospace' }}>{s.label}</text>
                 </g>
@@ -677,7 +677,7 @@ function KnowledgeGraph() {
           {/* Main nodes */}
           {KG_NODES.map((n,i)=>{
             const nodeActive = waveStep===i || waveStep===i+KG_NODES.length;
-            const colors = ['#a5e7ff','#f59e0b','#f59e0b','#79ff5b','#a5e7ff','#79ff5b','#a5e7ff'];
+            const colors = ['rgb(var(--c-primary))','#f59e0b','#f59e0b','#79ff5b','rgb(var(--c-primary))','#79ff5b','rgb(var(--c-primary))'];
             const col = colors[i];
             return (
               <g key={n.id} transform={`translate(${CX},${n.y})`}>
@@ -685,7 +685,7 @@ function KnowledgeGraph() {
                   <circle r="30" fill={col} opacity="0.06"
                     style={{ animation:'nodePing 1.5s ease-out infinite' }} />
                 )}
-                <circle r="18" fill={nodeActive?`${col}18`:'rgba(255,255,255,0.03)'}
+                <circle r="18" fill={nodeActive?`${col}18`:'rgb(var(--c-overlay) / 0.03)'}
                   stroke={nodeActive?col:'#3c494e'} strokeWidth={nodeActive?1.5:0.8}
                   style={{ transition:'all 0.4s', filter:nodeActive?`drop-shadow(0 0 10px ${col}55)`:'none' }} />
                 <circle r="5" fill={col} opacity={nodeActive?1:0.4}
@@ -706,9 +706,9 @@ function KnowledgeGraph() {
 function ObservabilityCenter() {
   const [OBS] = usePolled<typeof SPARK>(api.systemObservability, SPARK, 5000);
   const METRICS = [
-    { label:'Total Runs',     value:'12',       delta:'+2', spark:OBS.runs,    color:'#a5e7ff' },
+    { label:'Total Runs',     value:'12',       delta:'+2', spark:OBS.runs,    color:'rgb(var(--c-primary))' },
     { label:'Avg Latency',    value:'1,240ms',  delta:'-8%', spark:OBS.latency, color:'#79ff5b' },
-    { label:'Tokens Used',    value:'1.59M',    delta:'+24%', spark:OBS.tokens,  color:'#a5e7ff' },
+    { label:'Tokens Used',    value:'1.59M',    delta:'+24%', spark:OBS.tokens,  color:'rgb(var(--c-primary))' },
     { label:'Error Rate',     value:'0.31%',    delta:'-0.1', spark:OBS.errors,  color:'#f59e0b' },
   ];
 
@@ -743,7 +743,7 @@ function ObservabilityCenter() {
                 const v = HEATMAP[row*24+col];
                 return (
                   <div key={`${row}-${col}`} className="aspect-square rounded-sm"
-                    style={{ background:'#a5e7ff', opacity:v*0.65, minHeight:6 }} />
+                    style={{ background:'rgb(var(--c-primary))', opacity:v*0.65, minHeight:6 }} />
                 );
               })
             )}
@@ -774,7 +774,7 @@ function ObservabilityCenter() {
         <div className="p-3 rounded-xl border border-white/[0.05] bg-white/[0.01]">
           <div className="font-mono-label text-[10px] text-on-surface uppercase tracking-[0.12em] mb-3">Latency Distribution</div>
           <div className="space-y-1.5">
-            {[['<500ms','22%',22,'#79ff5b'],['500–1s','31%',31,'#a5e7ff'],['1–2s','34%',34,'#a5e7ff'],['2–5s','11%',11,'#f59e0b'],['>5s','2%',2,'#ef4444']].map(([b,l,p,c])=>(
+            {[['<500ms','22%',22,'#79ff5b'],['500–1s','31%',31,'rgb(var(--c-primary))'],['1–2s','34%',34,'rgb(var(--c-primary))'],['2–5s','11%',11,'#f59e0b'],['>5s','2%',2,'#ef4444']].map(([b,l,p,c])=>(
               <div key={b as string} className="flex items-center gap-3">
                 <span className="font-mono-label text-[9px] text-on-surface-variant/35 w-16 flex-shrink-0">{b}</span>
                 <div className="flex-1 h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
@@ -814,7 +814,7 @@ function EventStream() {
   function typeStyle(c:string) {
     if(c==='green') return { dot:'#79ff5b', line:'text-secondary-fixed', border:'border-secondary-fixed/12', bg:'bg-secondary-fixed/[0.025]' };
     if(c==='amber') return { dot:'#f59e0b',  line:'text-[#f59e0b]',       border:'border-[#f59e0b]/12',         bg:'bg-[#f59e0b]/[0.025]' };
-    return { dot:'#a5e7ff', line:'text-primary', border:'border-primary/10', bg:'bg-primary/[0.015]' };
+    return { dot:'rgb(var(--c-primary))', line:'text-primary', border:'border-primary/10', bg:'bg-primary/[0.015]' };
   }
 
   return (
@@ -874,13 +874,13 @@ function QualityEvaluation() {
               <span className="font-mono-label text-[12px] font-semibold text-on-surface/70">{q.name}</span>
               <div className="flex items-end gap-1">
                 <span className="font-mono-label text-[22px] font-bold text-primary leading-none"
-                  style={{ textShadow:'0 0 15px rgba(165,231,255,0.4)' }}>{q.score}</span>
+                  style={{ textShadow:'0 0 15px rgb(var(--c-primary) / 0.4)' }}>{q.score}</span>
                 <span className="font-mono-label text-[11px] text-on-surface-variant/40 mb-0.5">/10</span>
               </div>
             </div>
             <div className="space-y-2">
               {[
-                { label:'Evidence Coverage', value:q.coverage, color:'#a5e7ff' },
+                { label:'Evidence Coverage', value:q.coverage, color:'rgb(var(--c-primary))' },
                 { label:'Research Depth',    value:q.depth*10, color:'#79ff5b' },
                 { label:'Hallucination Risk',value:100-q.hRisk*10, color:'#f59e0b', invert:true },
               ].map(m=>(
@@ -932,10 +932,10 @@ function InfrastructureMap() {
 
   const LAYERS = [
     { label:'User',     nodes:[{id:'user',label:'User',icon:'person'}],            color:'#bbc9cf', x:55 },
-    { label:'APS Core', nodes:[{id:'aps',label:'APS',icon:'hub'}],                 color:'#a5e7ff', x:145 },
-    { label:'Agents',   nodes:SYS_AGENTS.map(a=>({id:a.id,label:a.name.split(' ')[0],icon:a.icon})), color:'#a5e7ff', x:255 },
+    { label:'APS Core', nodes:[{id:'aps',label:'APS',icon:'hub'}],                 color:'rgb(var(--c-primary))', x:145 },
+    { label:'Agents',   nodes:SYS_AGENTS.map(a=>({id:a.id,label:a.name.split(' ')[0],icon:a.icon})), color:'rgb(var(--c-primary))', x:255 },
     { label:'Tools',    nodes:[{id:'t1',label:'Search',icon:'search'},{id:'t2',label:'GitHub',icon:'code'},{id:'t3',label:'Reddit',icon:'forum'},{id:'t4',label:'Papers',icon:'library_books'}], color:'#79ff5b', x:355 },
-    { label:'Output',   nodes:[{id:'o1',label:'Artifacts',icon:'inventory_2'},{id:'o2',label:'Evidence',icon:'device_hub'}], color:'#a5e7ff', x:445 },
+    { label:'Output',   nodes:[{id:'o1',label:'Artifacts',icon:'inventory_2'},{id:'o2',label:'Evidence',icon:'device_hub'}], color:'rgb(var(--c-primary))', x:445 },
   ];
 
   const H = 280;
@@ -970,13 +970,13 @@ function InfrastructureMap() {
                 return (
                   <g key={`${na.id}-${nb.id}`}>
                     <line x1={layer.x+14} y1={y1} x2={nextLayer.x-14} y2={y2}
-                      stroke={edgeActive?'#a5e7ff':'#3c494e'}
+                      stroke={edgeActive?'rgb(var(--c-primary))':'#3c494e'}
                       strokeWidth={edgeActive?0.9:0.5}
                       opacity={edgeActive?0.6:0.25}
                       style={{ transition:'all 0.4s' }} />
                     {edgeActive && (
                       <circle r="2" fill="#a5e7ff" opacity="0.8"
-                        style={{ filter:'drop-shadow(0 0 3px rgba(165,231,255,0.7))' }}>
+                        style={{ filter:'drop-shadow(0 0 3px rgb(var(--c-primary) / 0.7))' }}>
                         <animateMotion dur="0.8s" repeatCount="indefinite"
                           path={`M${layer.x+14},${y1} L${nextLayer.x-14},${y2}`} />
                       </circle>
@@ -995,7 +995,7 @@ function InfrastructureMap() {
               return (
                 <g key={n.id} transform={`translate(${layer.x},${y})`}>
                   {nodeActive && <circle r="22" fill={layer.color} opacity="0.06" style={{ animation:'nodePing 1.5s ease-out infinite' }} />}
-                  <circle r="14" fill={nodeActive?`rgba(165,231,255,0.07)`:'rgba(255,255,255,0.02)'}
+                  <circle r="14" fill={nodeActive?`rgb(var(--c-primary) / 0.07)`:'rgb(var(--c-overlay) / 0.02)'}
                     stroke={nodeActive?layer.color:'#3c494e'} strokeWidth={nodeActive?1.2:0.7}
                     style={{ transition:'all 0.4s', filter:nodeActive?`drop-shadow(0 0 8px ${layer.color}44)`:'none' }} />
                   <circle r="3.5" fill={layer.color} opacity={nodeActive?0.9:0.3}
@@ -1061,7 +1061,7 @@ function CostCenter({ elapsed }: { elapsed:number }) {
             {COST.map((c,i)=>(
               <div key={i} className="rounded-sm" style={{
                 width:`${(c.value/total*100).toFixed(1)}%`,
-                background: c.category==='Model'?'#a5e7ff':c.category==='Tool'?'#79ff5b':'#3c494e',
+                background: c.category==='Model'?'rgb(var(--c-primary))':c.category==='Tool'?'#79ff5b':'#3c494e',
                 opacity: 0.6
               }} />
             ))}
@@ -1217,11 +1217,11 @@ function AgentInspectionDrawer({ agentId, onClose }: { agentId:string|null; onCl
           {/* Metrics grid */}
           <div className="grid grid-cols-2 gap-2">
             {[
-              { label:'Memory',       value:`${agent.memPct}%`,        color:'#a5e7ff' },
+              { label:'Memory',       value:`${agent.memPct}%`,        color:'rgb(var(--c-primary))' },
               { label:'Tasks Done',   value:`${agent.tasksCompleted}`,  color:'#79ff5b' },
               { label:'Success Rate', value:`${agent.successRate}%`,    color:'#79ff5b' },
-              { label:'Confidence',   value:agent.confidence?`${agent.confidence}%`:'—', color:'#a5e7ff' },
-              { label:'Latency',      value:agent.latencyMs?`${agent.latencyMs}ms`:'—',  color:'#a5e7ff' },
+              { label:'Confidence',   value:agent.confidence?`${agent.confidence}%`:'—', color:'rgb(var(--c-primary))' },
+              { label:'Latency',      value:agent.latencyMs?`${agent.latencyMs}ms`:'—',  color:'rgb(var(--c-primary))' },
               { label:'Tokens Used',  value:`${(agent.tokensUsed/1000).toFixed(1)}K`,    color:'#f59e0b' },
             ].map(m=>(
               <div key={m.label} className="p-3 rounded-xl border border-white/[0.05] bg-white/[0.01]">
@@ -1238,7 +1238,7 @@ function AgentInspectionDrawer({ agentId, onClose }: { agentId:string|null; onCl
               <span className="font-mono-label text-[9px] text-primary">{agent.memPct}%</span>
             </div>
             <div className="h-2 bg-white/[0.04] rounded-full overflow-hidden">
-              <div className="h-full rounded-full bg-gradient-to-r from-primary/50 to-primary" style={{ width:`${agent.memPct}%`, boxShadow:'0 0 8px rgba(165,231,255,0.4)' }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-primary/50 to-primary" style={{ width:`${agent.memPct}%`, boxShadow:'0 0 8px rgb(var(--c-primary) / 0.4)' }} />
             </div>
           </div>
 
@@ -1289,7 +1289,7 @@ export default function SystemPage() {
         @keyframes slideInRight { from{transform:translateX(100%)}to{transform:translateX(0)} }
         .scrollbar-thin::-webkit-scrollbar{width:3px}
         .scrollbar-thin::-webkit-scrollbar-track{background:transparent}
-        .scrollbar-thin::-webkit-scrollbar-thumb{background:rgba(165,231,255,0.07);border-radius:2px}
+        .scrollbar-thin::-webkit-scrollbar-thumb{background:rgb(var(--c-primary) / 0.07);border-radius:2px}
       `}</style>
 
       <Nav />

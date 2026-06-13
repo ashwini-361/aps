@@ -87,9 +87,9 @@ export default function PipelinePage() {
     <div className="bg-background text-on-surface font-body-lg overflow-x-hidden selection:bg-primary/30 min-h-screen">
       <style>{`
         .glass-panel {
-            background: rgba(17, 20, 23, 0.7);
+            background: rgb(var(--c-bg) / 0.7);
             backdrop-filter: blur(16px);
-            border: 1px solid rgba(165, 231, 255, 0.15);
+            border: 1px solid rgb(var(--c-primary) / 0.15);
         }
         .glow-blue {
             box-shadow: 0 0 30px rgba(71, 214, 255, 0.15);
@@ -142,7 +142,7 @@ export default function PipelinePage() {
           .w-full.md\\:w-\\[280px\\] {
             width: 100% !important;
             border-left: none !important;
-            border-top: 1px solid rgba(255,255,255,0.05);
+            border-top: 1px solid rgb(var(--c-overlay) / 0.05);
           }
           .flex.flex-wrap.gap-3 {
             flex-wrap: wrap !important;
@@ -215,7 +215,7 @@ export default function PipelinePage() {
             </div>
             <h1 className="font-display-lg text-[64px] md:text-[96px] leading-[0.9] tracking-tighter mb-md max-w-5xl">
               <span className="block text-on-surface">THE AUTONOMOUS</span>
-              <span className="block text-primary drop-shadow-[0_0_30px_rgba(165,231,255,0.4)]">PRODUCT STUDIO</span>
+              <span className="block text-primary drop-shadow-[0_0_30px_rgb(var(--c-primary) / 0.4)]">PRODUCT STUDIO</span>
             </h1>
             <p className="font-body-lg text-body-lg text-on-surface-variant max-w-2xl mb-xl opacity-80">
               Synthesize venture-scale products at the speed of thought. Our swarm of autonomous agents handles the entire lifecycle—from deep market analysis to architecture deployment.

@@ -64,7 +64,7 @@ export default function AgentCanvas() {
       const OR  = Math.min(W, H) * 0.30;
 
       ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = '#0D0F14';
+      ctx.fillStyle = 'rgb(var(--c-bg-deep))';
       ctx.fillRect(0, 0, W, H);
 
       // Stars
@@ -96,7 +96,7 @@ export default function AgentCanvas() {
       ctx.setLineDash([3, 16]);
       ctx.beginPath();
       ctx.arc(cx, cy, OR, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(165,231,255,0.06)';
+      ctx.strokeStyle = 'rgb(var(--c-primary) / 0.06)';
       ctx.lineWidth   = 0.7;
       ctx.stroke();
       ctx.restore();
@@ -105,8 +105,8 @@ export default function AgentCanvas() {
       for (let i = 0; i < 5; i++) {
         const { x, y } = pos[i];
         const g = ctx.createLinearGradient(cx, cy, x, y);
-        g.addColorStop(0, 'rgba(0,229,255,0.45)');
-        g.addColorStop(1, 'rgba(0,229,255,0.03)');
+        g.addColorStop(0, 'rgb(var(--c-accent-cyan) / 0.45)');
+        g.addColorStop(1, 'rgb(var(--c-accent-cyan) / 0.03)');
         ctx.beginPath();
         ctx.moveTo(cx, cy);
         ctx.lineTo(x, y);
@@ -196,7 +196,7 @@ export default function AgentCanvas() {
       // Core fill
       const cf = ctx.createRadialGradient(cx, cy - 4, 0, cx, cy, cR);
       cf.addColorStop(0,    'rgba(210,248,255,0.95)');
-      cf.addColorStop(0.45, 'rgba(0,229,255,0.82)');
+      cf.addColorStop(0.45, 'rgb(var(--c-accent-cyan) / 0.82)');
       cf.addColorStop(1,    'rgba(0,120,170,0.55)');
       ctx.beginPath();
       ctx.arc(cx, cy, cR, 0, Math.PI * 2);
@@ -206,14 +206,14 @@ export default function AgentCanvas() {
       // Core center dot
       ctx.beginPath();
       ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.96)';
+      ctx.fillStyle = 'rgb(var(--c-overlay) / 0.96)';
       ctx.fill();
 
       // Core text
       ctx.textAlign    = 'center';
       ctx.textBaseline = 'middle';
       ctx.font         = 'bold 7px "JetBrains Mono", monospace';
-      ctx.fillStyle    = 'rgba(0,18,28,0.88)';
+      ctx.fillStyle    = 'rgb(var(--c-bg-deep) / 0.88)';
       ctx.fillText('APS',  cx, cy - 2.5);
       ctx.font = '6px "JetBrains Mono", monospace';
       ctx.fillText('CORE', cx, cy + 5.5);
@@ -258,10 +258,10 @@ export default function AgentCanvas() {
         ctx.textAlign    = 'center';
         ctx.textBaseline = 'middle';
         ctx.font         = 'bold 8px "JetBrains Mono", monospace';
-        ctx.fillStyle    = 'rgba(165,231,255,0.88)';
+        ctx.fillStyle    = 'rgb(var(--c-primary) / 0.88)';
         ctx.fillText(agents[i].name, lx, ly);
         ctx.font      = '7.5px "JetBrains Mono", monospace';
-        ctx.fillStyle = 'rgba(165,231,255,0.36)';
+        ctx.fillStyle = 'rgb(var(--c-primary) / 0.36)';
         ctx.fillText(agents[i].sub, lx, ly + 12);
       }
 
