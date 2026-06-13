@@ -419,3 +419,15 @@ Quality hardening after Round 20 (gate) + 21 (query planning); feature-synthesis
 - **+9 tests → 578 pass / 1 skip**, ruff clean. Live NIM: judge kept ActivityWatch, dropped CMS/GLAST
   particle-"tracker" papers. Branch `feat/research-quality-hardening` stacked on
   `feat/research-query-planning`. Follow-up PR: Phase 4b feature synthesis (cluster pains→themes).
+
+### Round 23 (feature synthesis — decision [`D50`](decision.md))
+The split-out follow-up to Round 22. `prioritize_features` now SYNTHESIZES instead of pasting
+one-feature-per-pain: `synthesize_pain_features` clusters pains by their clean-title token-set,
+subset-merges specific→general ("Export quickly"→"Export"), and emits one feature per theme
+(priority = MAX severity in the cluster, description aggregates the pains). Clustering is on the
+synthesized TITLE token-set (not raw keywords) so distinct pains like "pain 0/1/2" stay distinct and
+the W3 floor still holds; table-stakes/floor/max/sort + the single-pain description format are
+unchanged. Chose this over reusing `cluster_themes` (keyword clustering merges "pain 0/1/2" → 1,
+breaking the no-competitor floor test). +6 tests → **584 pass / 1 skip**, ruff clean. Branch
+`feat/feature-synthesis` stacked on `feat/research-quality-hardening`. Completes the advisor's
+Phase 3+4 (relevance compression + pain validation + feature synthesis + entity allow-list).

@@ -991,3 +991,29 @@ No new flag (Phase 3b reuses `APS_ENABLE_RELEVANCE_LLM`; 3a/4a/4c are always-on,
 validation, /howevers). Full suite **578 pass / 1 skip**, ruff clean. **Live (NIM) verified:** the
 judge kept "ActivityWatch" and discarded "CMS Strip Tracker"/"GLAST Tracker". Follow-up: Phase 4b
 feature synthesis (cluster pains → themed features).
+
+---
+
+## D50 — Feature synthesis: cluster pains into themes, don't paste one-per-pain (Phase 4b)
+
+The follow-up to D49. `prioritize_features` derived ONE feature per pain (`pain_to_feature_title`
+per pain + a title-lowercase dedup). That pastes near-duplicate features and loses cross-pain
+signal. Now it SYNTHESIZES (`synthesize_pain_features`):
+
+1. name each pain's theme via `pain_to_feature_title` (already a clean noun phrase, never a fragment);
+2. group pains whose title token-sets are equal (merges exact + plural/inflection dups, e.g.
+   "Export"/"Exports"), keeping the shortest label and the MAX severity in the cluster;
+3. subset-merge a specific theme into the general one it extends ("Export quickly" → "Export");
+4. emit ONE feature per surviving theme, priority = max cluster severity, description aggregating
+   the grounding pains ("Synthesized from N related user pains: …").
+
+**Floor-safe by construction:** clustering is on the *synthesized title token-set*, NOT raw keywords —
+so genuinely distinct pains ("pain 0/1/2", differing only by a number) stay distinct and the W3 floor
+holds, while only overlapping pains collapse. The table-stakes + differentiator floor + max-cap + sort
+logic is unchanged, and the single-pain description format is byte-identical to before (composition
+tests untouched). Chose title-token clustering over the `cluster_themes` keyword approach precisely
+because keyword clustering merges "pain 0/1/2" into one and breaks the no-competitor floor test.
+
+**+6 tests** (collapse/distinct/plural-merge/max-severity/grounding/clean-title). Full suite
+**584 pass / 1 skip**, ruff clean. Live-equivalent verified: 5 overlapping pains → 3 themed features
+(Export + Activity-tracker each merge 2 pains, priority lifted to the max severity).
