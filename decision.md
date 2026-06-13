@@ -8,7 +8,8 @@ Scope reminder (evolved across rounds): rounds 1–2 covered tools/agents/infra;
 brought in the **orchestrator, API backend, and research loop**; round 4 implemented all of
 `docs/plan.md` (renderer, PRD depth, eval, tool hardening, Gemini). The **only** area left
 untouched is the React `frontend/` (+ its `api/mock.py` replay server). The frozen contract
-`src/aps/state/models.py` was never edited.
+`src/aps/state/models.py` stayed untouched through round 19; round 20 (D47) made the first
+**additive-only** change to it (two optional/defaulted fields), approved as a contract change.
 
 ---
 
@@ -881,3 +882,45 @@ even though the chain was healthy:
 Verified live: a full run executed on **OpenAI only — 0 Gemini 429s, 0 failover thrash** — and
 completed (score 5.9). **+3 tests** (diversify-off, pin→failover routing, model-selector path). Full
 suite **549 pass / 1 skip**, ruff clean. No frontend code changed (the selector reads `/v1/models`).
+
+---
+
+## D47 — Research relevance gate: reject off-topic evidence before pains (intent filter)
+
+A reviewer scored a run 2.5/10: for "Private Activity Tracker" the brief surfaced pains like
+"YouTube AdBlock", "Gmail addon", "Sun position API" — evidence that merely *shared a word* with
+the idea — and the PRD turned them into broken features ("However about a week", "Maintainer]").
+
+**Root cause (corrected diagnosis):** the query layer is NOT keyword-splitting — the model
+formulates its own intent-bearing queries and the fan-out angles are sharp. The real gap was that
+**nothing checked relevance-to-idea**: `_compress` ranked by source-weight × richness only, and the
+whole `tools/analysis/` layer had zero relevance/similarity checks. `_looks_like_noise` only asks
+"does this *look like* a complaint?", so an off-topic-but-valid gripe passed straight into pains.
+
+**Decision:** add an "evidence quality" gate. New deterministic tool
+`tools/analysis/score_evidence_relevance.py` scores each item 0–1 by lexical overlap of the idea's
+distinctive noun stems (`_text.tokenize` + `_inflect.singularize`) vs. the evidence text, and tags
+`Evidence.relevance`. In `_compress` the gate filters the **pain-extraction input** to the relevant
+subset (where the garbage manifested), while competitor/market extraction keep the FULL set.
+
+**Why pain-only, not global:** pains→features were the garbage; competitors already have a denylist
+and TAM has a money/floor gate. Crucially, a *real* competitor can be on-topic while sharing few of
+the idea's exact words ("SAST scanning" vs "security review") — a global lexical drop would wrongly
+remove it (proven by `test_noisy_idea_quality`, which requires Zeropath to survive). So lexical
+relevance gates the layer it can gate safely; the rest rely on their existing gates.
+
+**Hybrid (per the approved design):** the deterministic gate is the always-on backstop; an optional
+LLM refinement (`research/_relevance.py`) rescues borderline items, gated hard on
+`APS_ENABLE_RELEVANCE_LLM` + a key + not-pytest, so the suite stays hermetic.
+
+**Also fixed (fragment cleanup, `_text.py`):** orphaned leading conjunctions ("However/When…"),
+subordinate-clause-lead clauses (clean_label now skips them for the real subject), relative clauses
+("API that gives me" → head noun "API"), and stray brackets ("Maintainer]" → "Maintainer").
+
+**Contract (additive, approved):** `Evidence.relevance: float | None` and
+`ResearchReturn.evidence_relevance: float`. **Floor guard:** when nothing scores on-topic, keep the
+top-K by score for pains and mark the brief `degraded` / `degrade_reason="low_relevance"` — never
+silently emit zero. **Flags:** `APS_ENABLE_RELEVANCE_GATE` (default on; off = byte-identical prior
+behavior), `APS_RELEVANCE_MIN=0.15`, `APS_ENABLE_RELEVANCE_LLM` (default off). Registry 68→69.
+**+12 tests** (relevance scorer/gate, fragment fixes, off-topic-pain integration); full suite
+**561 pass / 1 skip**, hermetic.

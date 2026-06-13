@@ -365,3 +365,25 @@ With a paid OpenAI key as chain primary, three things could still fail a run; fi
   sub-researchers start from the chain head (OpenAI) + failover.
 - **Verified live:** full run on OpenAI only (0 gemini 429s, 0 thrash), completed score 5.9. +3 tests,
   549 pass / 1 skip, ruff clean.
+
+### Round 20 (research relevance gate + fragment cleanup — decision [`D47`](decision.md))
+A reviewer scored a run 2.5/10: off-topic pains ("YouTube AdBlock", "Gmail addon" for a "Private
+Activity Tracker") and broken features ("However about a week", "Maintainer]"). Diagnosis corrected
+— the query layer is intent-aware already; the gap was NO relevance check anywhere.
+- [x] New deterministic tool `tools/analysis/score_evidence_relevance.py` — scores each evidence
+  0–1 by idea-noun-stem overlap (`_text.tokenize` + `_inflect.singularize`), tags `Evidence.relevance`.
+- [x] `_compress` gates the **pain-extraction input** to the relevant subset (competitor/market keep
+  the full set — they have a denylist / TAM floor, and a real competitor can be on-topic with
+  different words, e.g. "SAST scanning" vs "security review", so a global lexical drop would wrongly
+  remove it). Floor guard: nothing on-topic → top-K for pains + `degraded`/`low_relevance`.
+- [x] Hybrid: optional LLM refinement `research/_relevance.py` rescues borderline items, gated on
+  `APS_ENABLE_RELEVANCE_LLM` + key + not-pytest (hermetic). Backstop is always deterministic.
+- [x] ODR prompt port: `_SYSTEM` now tells the model to write specific intent-bearing queries and
+  keep only on-topic results; keyless path builds a focused query from the idea stems.
+- [x] Fragment cleanup `_text.py`: extended `_CONJ_LEAD` (however/when/…), clause-skip for orphaned
+  subordinate leads, relative-clause cut ("API that gives me" → "API"), stray-bracket strip.
+- [x] Contract (additive, approved — first edit to `state/models.py` since round 19):
+  `Evidence.relevance`, `ResearchReturn.evidence_relevance`. Flags `APS_ENABLE_RELEVANCE_GATE`
+  (default on; off = byte-identical), `APS_RELEVANCE_MIN=0.15`, `APS_ENABLE_RELEVANCE_LLM` (off).
+- Registry 68→69. **+12 tests** (relevance scorer/gate, fragment fixes, off-topic-pain integration);
+  full suite **561 pass / 1 skip**, hermetic/offline. Not committed (user handles git).
