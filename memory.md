@@ -404,3 +404,18 @@ retrieval ask on-topic questions so off-topic material is never pulled.
 - **+8 tests** (hermetic fallback paths) → **569 pass / 1 skip**, ruff clean. Live (NIM) verified:
   sub-questions + phrases sharp/idea-anchored. Branch `feat/research-query-planning` stacked on
   `feat/research-relevance-gate`. Not committed at log time (user handles git / PR).
+
+### Round 22 (relevance judge + pain validation + entity allow-list — decision [`D49`](decision.md))
+Quality hardening after Round 20 (gate) + 21 (query planning); feature-synthesis split to a follow-up.
+- [x] Phase 3a: folded the user's `relevance_gate.py` into `score_evidence_relevance.py` — `_related`
+  morphology matcher (private~privacy, tracker~tracking) + `_JUNK` lexicon hard-reject (Stake bonus,
+  sales jobs). No duplicate tool.
+- [x] Phase 3b: `research/_relevance.py` `refine`→`judge` — LLM keeps-only-relevant (ODR compress
+  prompt), DISCARDS lexical false-positives + rescues borderline; `_compress` calls it; gated
+  (`APS_ENABLE_RELEVANCE_LLM` + key + not-pytest) so hermetic; empty verdict → deterministic fallback.
+- [x] Phase 4a: `extract_pain_points._PRODUCT_DESC` bars "X is a <…> tool/app/platform" blurbs
+  ("ZeroTrace is a powerful … tool") unless a real complaint follows.
+- [x] Phase 4c: `design_data_model._STOP_ENTITY` += continuation conjunctions → fixes /howevers.
+- **+9 tests → 578 pass / 1 skip**, ruff clean. Live NIM: judge kept ActivityWatch, dropped CMS/GLAST
+  particle-"tracker" papers. Branch `feat/research-quality-hardening` stacked on
+  `feat/research-query-planning`. Follow-up PR: Phase 4b feature synthesis (cluster pains→themes).

@@ -211,7 +211,7 @@ def _compress(idea: str, evidence: list[Evidence]) -> ResearchReturn:
             e.relevance = sr.relevance_score(prof, e)
         mean_rel = round(sum((e.relevance or 0.0) for e in valid) / max(len(valid), 1), 3)
         relevant = [e for e in valid if (e.relevance or 0.0) >= s.relevance_min]
-        relevant = rel.refine(idea, valid, relevant, s, min_score=s.relevance_min)
+        relevant = rel.judge(idea, valid, relevant, s, min_score=s.relevance_min)
         if relevant:
             pain_input = relevant
         else:                              # nothing on-topic → pains would be all noise; degrade

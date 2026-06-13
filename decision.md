@@ -958,3 +958,36 @@ fallback sub-topics, single keyless token-query). `APS_QUERY_PLAN_COUNT=6`. Stac
 **+8 tests** (fallback-path hermetic: idea-anchored/deduped/deterministic, flag-off generic, keyless
 issues planned phrases). Full suite **569 pass / 1 skip**, ruff clean. Live (NIM) verified: sub-questions
 and phrases are sharp and idea-anchored.
+
+---
+
+## D49 — Relevance judge + pain validation + entity allow-list (quality hardening)
+
+Closes the remaining quality leaks after D47 (relevance gate) and D48 (query planning), in three
+parts (the feature-synthesis rewrite is a separate follow-up):
+
+- **Phase 3 — language-level relevance judge (ODR's actual enforcement point).** The deterministic
+  lexical gate can't disambiguate word senses — a particle-physics "CMS Strip Tracker" paper shares
+  the word with an activity-tracker app. Two fixes: (a) folded the pasted `relevance_gate.py`'s
+  improvements INTO the existing `score_evidence_relevance.py` — a `_related` morphology matcher
+  (shared-prefix ≥4 chars / ≥60%, so private~privacy, tracker~tracking match — a singular-stem
+  intersection missed these) and a `_JUNK` lexicon that hard-rejects off-domain spam ("Stake bonus",
+  sales/recruiting jobs) sharing an incidental word; (b) `research/_relevance.py` `refine`→`judge`:
+  the LLM pass now KEEPS-ONLY-RELEVANT (adapting ODR `compress_research_system_prompt`), discarding
+  lexical false-positives AND rescuing borderline true-positives, not just rescuing. `_compress`
+  calls `judge`. Gated exactly as before (`APS_ENABLE_RELEVANCE_LLM` + key + not-pytest) → hermetic;
+  an empty/garbage verdict falls back to the deterministic set (never zeroes the brief).
+- **Phase 4a — pain validation.** `extract_pain_points` adds a `_PRODUCT_DESC` rejecter: a generic
+  "X is a <…> tool/app/platform/library/…" blurb ("ZeroTrace is a powerful ethical hacking tool") is
+  a product description, not a complaint, and is barred — UNLESS a real complaint follows it
+  ("…tracker but idle detection fails" still yields the pain, via `_PRODUCT_DESC_COMPLAINT`).
+- **Phase 4c — entity allow-list (the `/howevers` bug).** `design_data_model._STOP_ENTITY` gains the
+  continuation/subordinating conjunctions already in `_text._CLAUSE_SKIP_LEAD` (however/therefore/
+  moreover/…), so a "However…" fragment can never mint a `However` entity / `/howevers` API path.
+
+Reconciliation: NO duplicate `relevance_gate.py` tool — its ideas live in `score_evidence_relevance`.
+No new flag (Phase 3b reuses `APS_ENABLE_RELEVANCE_LLM`; 3a/4a/4c are always-on, test-pinned).
+**+9 tests** (morphology/junk, the judge keep/discard/rescue + hermetic no-op, product-desc
+validation, /howevers). Full suite **578 pass / 1 skip**, ruff clean. **Live (NIM) verified:** the
+judge kept "ActivityWatch" and discarded "CMS Strip Tracker"/"GLAST Tracker". Follow-up: Phase 4b
+feature synthesis (cluster pains → themed features).

@@ -90,6 +90,18 @@ _TITLE_LEAD = ("why you need", "how to ", "the best ", "ultimate guide", "comple
 # ("honestly can't believe this worked", "works great").
 _POSITIVE = ("can't believe", "cant believe", "works great", "so good", "highly recommend",
              "game changer", "game-changer", "love how", "love that", "best thing")
+# Product/repo DESCRIPTION masquerading as a pain ("ZeroTrace is a powerful ethical hacking tool
+# for anonymization", "Foo is an open-source CLI"). A definition of a product, not a user
+# complaint. Only barred when NO complaint actually follows the description (see _looks_like_noise),
+# so "ActivityWatch is a free time tracker but idle detection fails" still yields the pain.
+_PRODUCT_DESC = re.compile(
+    r"\b[\w][\w.\-]* is an?\s+(?:[\w\-]+\s+){0,3}"
+    r"(?:tool|app|application|platform|library|framework|service|cli|extension|sdk|api|plugin"
+    r"|wrapper|client|server|dashboard|suite|bot|engine|package|module|program|software|website"
+    r"|site|product|solution|system|utility|daemon|gem|crate|project|repo|repository)\b", re.I)
+_PRODUCT_DESC_COMPLAINT = re.compile(
+    r"\b(but|however|yet|though|unfortunately|sadly|except|annoying|broken|crash\w*|fail\w*|slow"
+    r"|buggy|unreliable|can'?t|cannot|doesn'?t|won'?t|lacks?|missing|no way)\b", re.I)
 # Pure listing metadata ("1 points, 0 comments") — no content to mine.
 _META = re.compile(r"^\s*\d+\s*(?:points?|pts?|comments?|upvotes?|votes?)\b", re.I)
 # VCS-internal terms: a "missing/doesn't exist" gripe about these is a dev meta-issue, not a pain.
@@ -151,6 +163,9 @@ def _looks_like_noise(sentence: str) -> bool:
     if _META.match(s):                              # "1 points, 0 comments" — listing metadata
         return True
     if any(p in low for p in _PITCH):               # a product pitch / repo description, not a pain
+        return True
+    pd = _PRODUCT_DESC.search(s)                     # "X is a powerful Y tool" definition…
+    if pd and not _PRODUCT_DESC_COMPLAINT.search(low[pd.end():]):  # …with no complaint after it
         return True
     if any(p in low for p in _POSITIVE):            # praise/surprise idiom, not a complaint
         return True
