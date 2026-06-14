@@ -14,12 +14,14 @@ async function getMermaid() {
       theme: 'dark',
       securityLevel: 'loose',
       fontFamily: 'JetBrains Mono, monospace',
+      // NOTE: every value must be a concrete color mermaid can parse — a CSS var like
+      // `rgb(var(--c-bg-deep))` throws during render and the diagram falls back to raw code.
       themeVariables: {
-        background: 'rgb(var(--c-bg-deep))',
+        background: '#0D0F14',
         primaryColor: '#0F1320',
-        primaryBorderColor: '#a5e7ff55',
+        primaryBorderColor: '#5fbfe0',
         primaryTextColor: '#cfe9f5',
-        lineColor: '#a5e7ff66',
+        lineColor: '#6fb9d8',
         secondaryColor: '#10151f',
         tertiaryColor: '#0c1018',
       },
@@ -30,6 +32,20 @@ async function getMermaid() {
 }
 
 let _seq = 0;
+
+// Mermaid's render() mutates global parser state and is NOT safe to call concurrently — when a
+// page mounts several diagrams at once (e.g. the TRD flowchart + ER), parallel renders make one
+// throw and fall back to raw source. Serialize every render through a single promise chain.
+let _renderChain: Promise<unknown> = Promise.resolve();
+export function renderMermaidQueued(source: string): Promise<string> {
+  const job = _renderChain.then(async () => {
+    const mermaid = await getMermaid();
+    const { svg } = await mermaid.render(`mmd-${_seq++}`, source.trim());
+    return svg;
+  });
+  _renderChain = job.catch(() => {});   // keep the chain alive even if one diagram fails
+  return job;
+}
 
 /** Extract the inner graph bodies from a markdown blob that contains ```mermaid fenced blocks,
  *  or pass through a raw mermaid string unchanged. */
@@ -51,9 +67,7 @@ export function MermaidDiagram({ source }: { source: string }) {
     if (!source) return;
     (async () => {
       try {
-        const mermaid = await getMermaid();
-        const id = `mmd-${_seq++}`;
-        const { svg } = await mermaid.render(id, source);
+        const svg = await renderMermaidQueued(source);
         if (alive && ref.current) { ref.current.innerHTML = svg; setError(null); }
       } catch (e: any) {
         if (alive) setError(String(e?.message ?? e));

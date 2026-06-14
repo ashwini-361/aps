@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { NotificationBell } from '../components/NotificationBell';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence, useInView } from 'framer-motion';
 import { useTheme } from '../lib/useTheme';
@@ -75,10 +76,7 @@ function Nav() {
           </span>
         </button>
 
-        <button className="relative w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/[0.06] border border-transparent hover:border-white/[0.08] transition-all duration-200">
-          <span className="material-symbols-outlined text-[18px]">notifications</span>
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgb(var(--c-primary) / 0.8)]" />
-        </button>
+        <NotificationBell />
         <button className="w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/[0.06] border border-transparent hover:border-white/[0.08] transition-all duration-200">
           <span className="material-symbols-outlined text-[18px]">settings</span>
         </button>
