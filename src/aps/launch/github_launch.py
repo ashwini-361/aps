@@ -133,9 +133,10 @@ def launch_github(plan: LaunchPlan, *, token: str | None = None, owner: str | No
         token = os.getenv("APS_GITHUB_PAT")
     if dry_run or not token:
         return LaunchResult(
-            created=False, dry_run=True,
+            created=False, dry_run=True, files_created=len(plan.files),
             full_name=f"{owner or '<your-account>'}/{plan.repo_name}",
-            message=(f"Preview: would create repo '{plan.repo_name}' with a README, "
+            message=(f"Preview: would scaffold repo '{plan.repo_name}' with {len(plan.files)} file(s) "
+                     f"(README + architecture/ER diagrams, models, API stubs, Docker/CI/docs), "
                      f"{len(plan.milestones)} milestone(s) and {len(plan.issues)} issue(s). "
                      f"Paste your own GitHub PAT (repo scope) and create it for real — the "
                      f"repository is made in your account, not the operator's."),
