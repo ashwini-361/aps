@@ -1283,7 +1283,11 @@ function LaunchMode() {
                 <span className="font-mono-label text-[10px] text-primary truncate">{result.repoUrl}</span>
               </a>
             )}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="p-2 rounded-lg border border-white/[0.06] text-center">
+                <div className="font-mono-num text-[18px] text-on-surface">{result.filesCreated || result.fileCount || 0}</div>
+                <div className="font-mono-label text-[8px] text-on-surface-variant/45 uppercase">Files</div>
+              </div>
               <div className="p-2 rounded-lg border border-white/[0.06] text-center">
                 <div className="font-mono-num text-[18px] text-primary">{result.milestoneCount}</div>
                 <div className="font-mono-label text-[8px] text-on-surface-variant/45 uppercase">Milestones</div>

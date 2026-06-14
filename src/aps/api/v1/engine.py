@@ -96,7 +96,7 @@ def launch_github(alias: str, *, dry_run: bool = True, token: str | None = None)
     st = state_for(alias)
     if st is None or st.prd is None:
         raise V1Error("RUN_NOT_FOUND", "Run not finished or has no PRD yet.", status=404)
-    plan = build_launch_plan(st.idea, st.prd, st.execution, st.pitch)
+    plan = build_launch_plan(st.idea, st.prd, st.execution, st.pitch, trd=st.trd)
     res = do_launch(plan, dry_run=dry_run, token=token)
     return {
         "created": res.created, "dryRun": res.dry_run, "repoUrl": res.repo_url,
@@ -104,6 +104,7 @@ def launch_github(alias: str, *, dry_run: bool = True, token: str | None = None)
         "milestonesCreated": res.milestones_created, "message": res.message,
         "repoName": plan.repo_name, "issueCount": len(plan.issues),
         "milestoneCount": len(plan.milestones),
+        "filesCreated": res.files_created, "fileCount": len(plan.files),
     }
 
 

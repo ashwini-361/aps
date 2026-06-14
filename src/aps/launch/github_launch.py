@@ -44,6 +44,9 @@ class LaunchPlan(BaseModel):
     readme: str
     milestones: list[str] = Field(default_factory=list)
     issues: list[LaunchIssue] = Field(default_factory=list)
+    # Full repo scaffold as (path, content) pairs — committed together as the first commit.
+    # Always includes README.md; richer when APS_LAUNCH_SCAFFOLD is on (the default).
+    files: list[tuple[str, str]] = Field(default_factory=list)
 
 
 class LaunchResult(BaseModel):
@@ -53,6 +56,7 @@ class LaunchResult(BaseModel):
     full_name: str | None = None
     issue_urls: list[str] = Field(default_factory=list)
     milestones_created: int = 0
+    files_created: int = 0
     message: str = ""
 
 
@@ -69,7 +73,20 @@ def _readme(idea: str, prd: PRD | None, pitch: PitchPackage | None) -> str:
 
 
 def build_launch_plan(idea: str, prd: PRD | None, execution: ExecutionPlan | None,
-                      pitch: PitchPackage | None = None) -> LaunchPlan:
+                      pitch: PitchPackage | None = None, trd=None) -> LaunchPlan:
+    # Full repo scaffold (README + models/routes/docs/Docker/CI) from the already-generated
+    # artifacts — pure, no API. APS_LAUNCH_SCAFFOLD=false → README-only (legacy behavior).
+    if os.getenv("APS_LAUNCH_SCAFFOLD", "true").lower() != "false":
+        try:
+            from aps.launch.scaffold import build_scaffold
+            files = build_scaffold(idea, prd, trd, execution, pitch)
+        except Exception:
+            files = [("README.md", _readme(idea, prd, pitch))]
+    else:
+        files = [("README.md", _readme(idea, prd, pitch))]
+    # the README in the scaffold (first entry) is the canonical one for the plan
+    readme = next((c for p, c in files if p == "README.md"), _readme(idea, prd, pitch))
+
     # map each backlog item to its sprint number (if any)
     item_sprint: dict[str, int] = {}
     sprints = execution.sprints if execution else []
@@ -94,9 +111,10 @@ def build_launch_plan(idea: str, prd: PRD | None, execution: ExecutionPlan | Non
         idea=idea,
         repo_name=_slug(idea),
         description=(idea or "")[:200],
-        readme=_readme(idea, prd, pitch),
+        readme=readme,
         milestones=[f"Sprint {s.get('sprint')}" for s in sprints],
         issues=issues,
+        files=files,
     )
 
 
@@ -131,7 +149,8 @@ def launch_github(plan: LaunchPlan, *, token: str | None = None, owner: str | No
         # 1) create the repository
         r = http.post(f"{_GH}/user/repos", headers=headers,
                       json={"name": plan.repo_name, "description": plan.description,
-                            "private": private, "auto_init": False})
+                            "private": private, "auto_init": True})   # need an initial commit
+                            # for the Git Data API (it 409s "repository is empty" otherwise)
         if r.status_code in (401, 403):
             # the single most common live failure: the PAT can't create repos. Say exactly how to fix.
             return LaunchResult(
@@ -149,12 +168,38 @@ def launch_github(plan: LaunchPlan, *, token: str | None = None, owner: str | No
         repo = r.json()
         full_name = repo["full_name"]
         repo_url = repo["html_url"]
+        default_branch = repo.get("default_branch") or "main"
 
-        # 2) push the README
-        http.request("PUT", f"{_GH}/repos/{full_name}/contents/README.md", headers=headers,
-                     json={"message": "Initial README (APS)",
-                           "content": base64.b64encode(plan.readme.encode()).decode()}
-                     ).raise_for_status()
+        # 2) push the full scaffold as ONE initial commit via the Git Data API: build a tree with
+        #    every file's content inline (one call), create the root commit (no parent), point
+        #    refs/heads/main at it. Far fewer calls than one-PUT-per-file, and atomic.
+        files = plan.files or [("README.md", plan.readme)]
+        files_created = 0
+        try:
+            # the repo has one auto-init commit; build the scaffold tree on top of it and advance
+            # the branch. base_tree carries over the auto-init blob; our README.md overwrites it.
+            head = http.request("GET", f"{_GH}/repos/{full_name}/git/ref/heads/{default_branch}", headers=headers)
+            head.raise_for_status()
+            head_sha = head.json()["object"]["sha"]
+            base_tree = http.request("GET", f"{_GH}/repos/{full_name}/git/commits/{head_sha}",
+                                     headers=headers).json()["tree"]["sha"]
+            tree = [{"path": p, "mode": "100644", "type": "blob", "content": c} for p, c in files]
+            tr = http.post(f"{_GH}/repos/{full_name}/git/trees", headers=headers,
+                           json={"base_tree": base_tree, "tree": tree})
+            tr.raise_for_status()
+            cm = http.post(f"{_GH}/repos/{full_name}/git/commits", headers=headers,
+                           json={"message": "Scaffold project (APS)", "tree": tr.json()["sha"],
+                                 "parents": [head_sha]})
+            cm.raise_for_status()
+            http.request("PATCH", f"{_GH}/repos/{full_name}/git/refs/heads/{default_branch}",
+                         headers=headers, json={"sha": cm.json()["sha"], "force": True}).raise_for_status()
+            files_created = len(files)
+        except Exception:
+            # fallback: at least land the README via the Contents API so the repo isn't empty.
+            http.request("PUT", f"{_GH}/repos/{full_name}/contents/README.md", headers=headers,
+                         json={"message": "Initial README (APS)",
+                               "content": base64.b64encode(plan.readme.encode()).decode()}).raise_for_status()
+            files_created = 1
 
         # 3) milestones -> {title: number}
         ms_numbers: dict[str, int] = {}
@@ -176,9 +221,9 @@ def launch_github(plan: LaunchPlan, *, token: str | None = None, owner: str | No
 
         return LaunchResult(
             created=True, dry_run=False, repo_url=repo_url, full_name=full_name,
-            issue_urls=issue_urls, milestones_created=len(ms_numbers),
-            message=f"Created {full_name} with {len(issue_urls)} issue(s) and "
-                    f"{len(ms_numbers)} milestone(s).",
+            issue_urls=issue_urls, milestones_created=len(ms_numbers), files_created=files_created,
+            message=f"Created {full_name} with {files_created} file(s), {len(issue_urls)} issue(s) "
+                    f"and {len(ms_numbers)} milestone(s).",
         )
     except Exception as e:
         return LaunchResult(created=False, dry_run=False,
