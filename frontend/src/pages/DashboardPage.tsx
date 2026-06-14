@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
+import { NotificationBell } from '../components/NotificationBell';
 import { Link } from 'react-router-dom';
 import { SettingsMenu } from '../components/SettingsMenu';
 import { api } from '../lib/api';
 import { useRunResource, getActiveRun, useRunSocket } from '../lib/useBackend';
+import { exportArtifactPDF } from '../lib/pdfExport';
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 // The *_SEED constants are the page's original hardcoded mock. Each animated zone shadows
@@ -185,10 +187,7 @@ function Nav() {
           <span className="flex h-1.5 w-1.5 rounded-full bg-secondary-fixed shadow-[0_0_6px_rgba(121,255,91,0.9)] animate-pulse" />
           <span className="text-[10px] font-mono-label text-secondary-fixed/80 uppercase tracking-[0.15em]">Optimal</span>
         </div>
-        <button className="relative w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/[0.06] border border-transparent hover:border-white/[0.08] transition-all duration-200">
-          <span className="material-symbols-outlined text-[18px]">notifications</span>
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgb(var(--c-primary) / 0.8)]" />
-        </button>
+        <NotificationBell />
           <SettingsMenu />
       </div>
     </nav>
@@ -755,7 +754,14 @@ function ArtifactFactory() {
               {isComplete && (
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <span className="font-mono-label text-[11px] font-bold text-secondary-fixed">{a.confidence}%</span>
-                  <button className="w-6 h-6 rounded-md bg-white/[0.03] border border-white/[0.06] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:border-primary/25">
+                  <button
+                    title={(a as any).id ? 'Download styled PDF' : 'Start a run to download'}
+                    onClick={() => {
+                      const rid = getActiveRun();
+                      const id = (a as any).id;
+                      if (rid && id) exportArtifactPDF({ artifactId: id, artifactName: a.name, runId: rid }).catch(() => {});
+                    }}
+                    className="w-6 h-6 rounded-md bg-white/[0.03] border border-white/[0.06] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:border-primary/25">
                     <span className="material-symbols-outlined text-[11px] text-on-surface-variant">download</span>
                   </button>
                 </div>
