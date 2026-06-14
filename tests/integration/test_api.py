@@ -43,7 +43,10 @@ def test_full_run_via_api(client):
                     headers=HDR)
     assert r.status_code == 202
     run_id = r.json()["run_id"]
-    assert r.json()["status"] == "running"
+    # admission-control queue (2.1): submit_run returns "queued"; a worker thread may have
+    # already flipped it to "running" — both are valid immediately after submission (the race
+    # that made this assert flaky when it demanded "running"). The terminal state is checked below.
+    assert r.json()["status"] in ("queued", "running")
 
     done = _wait_complete(client, run_id)
     # No LLM key in CI -> honest "degraded" (ran on fixture), still all five artifacts.

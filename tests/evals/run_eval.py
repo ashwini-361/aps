@@ -46,6 +46,9 @@ def evaluate(gold: list[dict]) -> list[dict]:
             "min_evidence_met": len(ev) >= g.get("min_evidence", 0),
             "features": scorers.prd_feature_count(prd) if prd else 0,
             "feature_floor_met": scorers.meets_feature_floor(prd) if prd else False,
+            "relevance_rate": scorers.evidence_relevance_rate(g["idea"], ev),   # E12
+            "relevance_met": scorers.evidence_relevance_rate(g["idea"], ev) >= g.get("min_relevance", 0.8),
+            "titles_clean": scorers.feature_titles_clean(prd) if prd else False,  # E14
         })
     return rows
 
@@ -53,13 +56,15 @@ def evaluate(gold: list[dict]) -> list[dict]:
 def to_markdown(rows: list[dict]) -> str:
     head = ("# Eval report\n\n"
             "| id | idea | e2e (E7) | prd_valid (E6) | coverage (E4) | sources (E3) "
-            "| evidence | features (E11) |\n"
-            "|---|---|---|---|---|---|---|---|\n")
+            "| evidence | features (E11) | relevance (E12) | titles (E14) |\n"
+            "|---|---|---|---|---|---|---|---|---|---|\n")
     body = "\n".join(
         f"| {r['id']} | {r['idea'][:40]} | {'✓' if r['e2e'] else '✗'} | "
         f"{'✓' if r['prd_valid'] else '✗'} | {r['coverage']} | {r['diversity']} | "
         f"{r['evidence']}{'' if r['min_evidence_met'] else ' (below min)'} | "
-        f"{r['features']}{' ✓' if r['feature_floor_met'] else ' (<3)'} |"
+        f"{r['features']}{' ✓' if r['feature_floor_met'] else ' (<3)'} | "
+        f"{r['relevance_rate']}{' ✓' if r['relevance_met'] else ' (<0.8)'} | "
+        f"{'✓' if r['titles_clean'] else '✗ fragment'} |"
         for r in rows
     )
     return head + body + "\n"

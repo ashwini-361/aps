@@ -221,6 +221,7 @@ def clean_label(text: str, max_words: int = 8, max_chars: int = 64) -> str:
     s = _TAG.sub(" ", s)
     s = _MD.sub(" ", s)
     s = _BOILERPLATE.sub(" ", s)
+    s = re.sub(r"^\s*\[[^\]]*\]\s*", " ", s)         # drop a leading "[label]" prefix whole
     s = _WS2.sub(" ", s).strip(" -–—:•|.[](){}\t")
     parts = [p.strip() for p in _CLAUSE.split(s) if any(c.isalpha() for c in p)]
     # Prefer the first SELF-CONTAINED clause: skip leading fragments ("When following a Google")
