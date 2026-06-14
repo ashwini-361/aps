@@ -108,7 +108,12 @@ function renderMarkdown(md: string): React.ReactNode[] {
   return out;
 }
 
-export function MarkdownArtifact({ artifactId, run }: { artifactId: string; run?: string }) {
+// `fallback` lets a caller supply a rich showcase (the page's bespoke mock) to render while
+// loading or when the backend has no content for this run — so the design always shows something
+// and hydrates to the real per-run markdown the moment it arrives.
+export function MarkdownArtifact(
+  { artifactId, run, fallback }: { artifactId: string; run?: string; fallback?: React.ReactNode },
+) {
   const [md, setMd] = useState<string>('');
   const [state, setState] = useState<'loading' | 'ok' | 'empty'>('loading');
   useEffect(() => {
@@ -117,14 +122,17 @@ export function MarkdownArtifact({ artifactId, run }: { artifactId: string; run?
     if (!activeRun) { setState('empty'); return; }
     setState('loading');
     api.artifactContent(artifactId, activeRun)
-      .then((d: any) => { if (!alive) return; if (d?.body) { setMd(d.body); setState('ok'); } else setState('empty'); })
+      .then((d: any) => { if (!alive) return; if (d?.body && d.body.trim()) { setMd(d.body); setState('ok'); } else setState('empty'); })
       .catch(() => { if (alive) setState('empty'); });
     return () => { alive = false; };
   }, [artifactId, run]);
 
+  if (state === 'ok')
+    return <div className="max-w-3xl">{renderMarkdown(md)}</div>;
+  // Not loaded (loading or empty): prefer the caller's showcase fallback when given.
+  if (fallback !== undefined)
+    return <>{fallback}</>;
   if (state === 'loading')
     return <div className="text-center py-12 text-on-surface-variant/30 font-mono-label text-[12px]">Loading artifact…</div>;
-  if (state === 'empty')
-    return <div className="text-center py-12 text-on-surface-variant/30 font-mono-label text-[12px]">No content generated yet for this artifact.</div>;
-  return <div className="max-w-3xl">{renderMarkdown(md)}</div>;
+  return <div className="text-center py-12 text-on-surface-variant/30 font-mono-label text-[12px]">No content generated yet for this artifact.</div>;
 }

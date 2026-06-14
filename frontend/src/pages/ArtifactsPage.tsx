@@ -739,18 +739,21 @@ const ARCH_SEED = [
     CANDIDATE { int id string resume_url float match }`,
 ];
 
-function ArchitectureContent() {
+function ArchitectureContent({ runId }: { runId: string }) {
   const [blocks, setBlocks] = useState<string[]>(ARCH_SEED);
   useEffect(() => {
-    const runId = getActiveRun();
-    if (!runId) return;
-    api.artifactMermaid('trd', runId)
+    let alive = true;
+    const run = runId || getActiveRun();
+    if (!run) { setBlocks(ARCH_SEED); return; }
+    api.artifactMermaid('trd', run)
       .then((d:any) => {
+        if (!alive) return;
         const found = extractMermaidBlocks(d?.body ?? '');
-        if (found.length) setBlocks(found);
+        setBlocks(found.length ? found : ARCH_SEED);
       })
-      .catch(() => { /* keep seed diagrams */ });
-  }, []);
+      .catch(() => { if (alive) setBlocks(ARCH_SEED); });   // keep seed diagrams offline
+    return () => { alive = false; };
+  }, [runId]);
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2 mb-1">
@@ -766,6 +769,9 @@ function ArchitectureContent() {
           <MermaidDiagram source={b} />
         </div>
       ))}
+      {/* The full per-run TRD (API contract, data model, NFRs) below the diagrams. Renders the
+          real backend markdown; shows nothing extra when there's no live content. */}
+      <MarkdownArtifact artifactId="trd" run={runId} fallback={null} />
     </div>
   );
 }
@@ -1127,11 +1133,14 @@ function ArtifactViewer({ artifact, onTrace, activeTrace, runId }: {
         {artifact.status === 'queued'   && <QueuedContent artifact={artifact} />}
         {artifact.status === 'complete' && tab === 'overview' && (
           <>
-            {artifact.id === 'research-brief'  && <ResearchContent onTrace={onTrace} activeTrace={activeTrace} />}
-            {artifact.id === 'market-analysis' && <ResearchContent onTrace={onTrace} activeTrace={activeTrace} />}
-            {artifact.id === 'prd'             && <PRDContent onTrace={onTrace} activeTrace={activeTrace} />}
-            {artifact.id === 'trd'             && <ArchitectureContent />}
-            {artifact.id === 'roadmap'         && <RoadmapContent />}
+            {/* Bespoke showcases hydrate to the selected run's REAL markdown when the backend has
+                it, and fall back to their rich mock otherwise (market-analysis/roadmap have no
+                backend artifact, so they always show the showcase). */}
+            {artifact.id === 'research-brief'  && <MarkdownArtifact artifactId="research-brief"  run={runId} fallback={<ResearchContent onTrace={onTrace} activeTrace={activeTrace} />} />}
+            {artifact.id === 'market-analysis' && <MarkdownArtifact artifactId="market-analysis" run={runId} fallback={<ResearchContent onTrace={onTrace} activeTrace={activeTrace} />} />}
+            {artifact.id === 'prd'             && <MarkdownArtifact artifactId="prd"             run={runId} fallback={<PRDContent onTrace={onTrace} activeTrace={activeTrace} />} />}
+            {artifact.id === 'trd'             && <ArchitectureContent runId={runId} />}
+            {artifact.id === 'roadmap'         && <MarkdownArtifact artifactId="roadmap"         run={runId} fallback={<RoadmapContent />} />}
             {/* Every other artifact (Execution, Pitch, and the Launch Studio set: Brand, Legal,
                 Funding, Name Availability, Compliance) renders its REAL markdown from the backend. */}
             {!['research-brief','market-analysis','prd','trd','roadmap'].includes(artifact.id) && (
