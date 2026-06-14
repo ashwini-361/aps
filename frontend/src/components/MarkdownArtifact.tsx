@@ -6,6 +6,40 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { getActiveRun } from '../lib/useBackend';
+import { MermaidDiagram } from './MermaidDiagram';
+
+// Parse a GitHub-flavored markdown pipe table into a styled HTML table (the old renderer dumped
+// it as raw `|` text). Drops the `|---|` separator row; first row is the header.
+function renderTable(lines: string[], key: number): React.ReactNode {
+  const isSep = (r: string[]) => r.length > 0 && r.every((c) => /^:?-{2,}:?$/.test(c.replace(/\s/g, '')) || c === '');
+  const rows = lines
+    .map((l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim()))
+    .filter((r) => r.length > 0);
+  let header: string[] | null = null;
+  const body: string[][] = [];
+  for (const r of rows) {
+    if (isSep(r)) continue;
+    if (header === null) header = r;
+    else body.push(r);
+  }
+  if (!header) return null;
+  return (
+    <div key={key} className="my-3 overflow-x-auto rounded-lg border border-white/[0.08]">
+      <table className="w-full border-collapse text-[12px]">
+        <thead>
+          <tr>{header.map((c, i) => (
+            <th key={i} className="text-left px-3 py-2 bg-primary/10 text-primary font-semibold border-b border-white/[0.08] whitespace-nowrap">{inline(c)}</th>
+          ))}</tr>
+        </thead>
+        <tbody>{body.map((r, ri) => (
+          <tr key={ri} className={ri % 2 ? 'bg-white/[0.02]' : ''}>
+            {r.map((c, ci) => <td key={ci} className="px-3 py-2 text-on-surface/70 border-b border-white/[0.04] align-top">{inline(c)}</td>)}
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
 
 function inline(text: string): React.ReactNode {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g);
@@ -34,8 +68,12 @@ function renderMarkdown(md: string): React.ReactNode[] {
       while (i < lines.length && !lines[i].trim().startsWith('```')) { buf.push(lines[i]); i++; }
       i++;
       const code = buf.join('\n');
+      // a ```mermaid block → render the live diagram (flowchart / ER), not raw code.
+      if (lang === 'mermaid' && code.trim()) {
+        out.push(<div key={key++} className="my-3 p-4 rounded-xl bg-[#0A0C11]/60 border border-white/[0.06]"><MermaidDiagram source={code} /></div>);
+      }
       // an ```svg block is our own deterministic brand artwork → render it as the actual logo.
-      if (lang === 'svg' && code.includes('<svg')) {
+      else if (lang === 'svg' && code.includes('<svg')) {
         out.push(<div key={key++} className="my-3 p-4 rounded-lg bg-white/[0.03] border border-white/[0.06] flex justify-center"
                       dangerouslySetInnerHTML={{ __html: code }} />);
       } else {
@@ -56,10 +94,11 @@ function renderMarkdown(md: string): React.ReactNode[] {
       out.push(<ul key={key++} className="my-2 space-y-1 list-disc pl-5">{items.map((t, j) => <li key={j} className="text-[12px] text-on-surface/65 leading-relaxed">{inline(t)}</li>)}</ul>);
       continue;
     }
-    if (line.includes('|') && line.trim().startsWith('|')) { // table block → keep monospace
+    if (line.includes('|') && line.trim().startsWith('|')) { // table block → real HTML table
       const buf: string[] = [];
       while (i < lines.length && lines[i].includes('|')) { buf.push(lines[i]); i++; }
-      out.push(<pre key={key++} className="my-3 p-3 rounded-lg bg-white/[0.02] border border-white/[0.06] overflow-x-auto font-mono-label text-[11px] text-on-surface/70">{buf.join('\n')}</pre>);
+      const tbl = renderTable(buf, key++);
+      out.push(tbl ?? <pre key={key++} className="my-3 p-3 rounded-lg bg-white/[0.02] border border-white/[0.06] overflow-x-auto font-mono-label text-[11px] text-on-surface/70">{buf.join('\n')}</pre>);
       continue;
     }
     if (line.trim() === '') { i++; continue; }

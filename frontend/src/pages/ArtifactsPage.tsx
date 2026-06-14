@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
+import { NotificationBell } from '../components/NotificationBell';
 import { Link } from 'react-router-dom';
 import { SettingsMenu } from '../components/SettingsMenu';
 import { api } from '../lib/api';
 import { getActiveRun, useRunResource } from '../lib/useBackend';
+import { exportArtifactPDF } from '../lib/pdfExport';
 import { MermaidDiagram, extractMermaidBlocks } from '../components/MermaidDiagram';
 import { MarkdownArtifact } from '../components/MarkdownArtifact';
 
@@ -130,10 +132,7 @@ function Nav() {
           <span className="flex h-1.5 w-1.5 rounded-full bg-secondary-fixed shadow-[0_0_6px_rgba(121,255,91,0.9)] animate-pulse" />
           <span className="text-[10px] font-mono-label text-secondary-fixed/80 uppercase tracking-[0.15em]">8 Artifacts</span>
         </div>
-        <button className="relative w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary hover:bg-white/[0.06] border border-transparent hover:border-white/[0.08] transition-all duration-200">
-          <span className="material-symbols-outlined text-[18px]">notifications</span>
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_4px_rgb(var(--c-primary) / 0.8)]" />
-        </button>
+        <NotificationBell />
           <SettingsMenu />
       </div>
     </nav>
@@ -937,19 +936,8 @@ function ArtifactViewer({ artifact, onTrace, activeTrace }: {
     setExportLoading(label);
     try {
       if (label === 'Export PDF') {
-        let md = artifact.summary;
-        try { const d = await api.artifactContent(artifact.id, runId); md = d?.body ?? md; } catch {}
-        const win = window.open('', '_blank');
-        if (win) {
-          win.document.write(`<html><head><title>${artifact.name}</title>
-            <style>body{font-family:Georgia,serif;max-width:820px;margin:48px auto;line-height:1.7;color:#111}
-            h1{font-size:1.8em;margin-bottom:.5em}h2{font-size:1.3em;margin-top:1.8em}
-            pre{background:#f4f4f4;padding:14px;border-radius:6px;white-space:pre-wrap;font-size:.85em}
-            @media print{body{margin:20px}}</style></head>
-            <body><h1>${artifact.name}</h1><pre>${md.replace(/</g,'&lt;')}</pre>
-            <script>window.onload=function(){window.print();}<\/script></body></html>`);
-          win.document.close();
-        }
+        await exportArtifactPDF({ artifactId: artifact.id, artifactName: artifact.name, runId });
+        setExportMsg({ text: 'Opened a print-ready PDF — choose "Save as PDF".', ok: true });
 
       } else if (label === 'Export Markdown') {
         let md = `# ${artifact.name}\n\n${artifact.summary}`;
