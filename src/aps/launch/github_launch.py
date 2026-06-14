@@ -102,15 +102,25 @@ def build_launch_plan(idea: str, prd: PRD | None, execution: ExecutionPlan | Non
 
 def launch_github(plan: LaunchPlan, *, token: str | None = None, owner: str | None = None,
                   private: bool = False, dry_run: bool = False) -> LaunchResult:
-    """Create the repo for real (with a PAT) or return a preview (without one)."""
-    token = token or os.getenv("APS_GITHUB_PAT")
+    """Create the repo for real (with a PAT) or return a preview (without one).
+
+    Multi-tenant rule: the repo is created in the account that owns the supplied `token`, so
+    each user must bring their OWN GitHub PAT (sent per-request). The server-wide
+    `APS_GITHUB_PAT` is used as a fallback ONLY when `APS_GITHUB_ALLOW_SHARED_PAT=true`
+    (single-operator / local demo). In a deployed multi-user build that flag stays off, so a
+    request without a user token yields a safe preview instead of a repo in the operator's
+    account.
+    """
+    if not token and os.getenv("APS_GITHUB_ALLOW_SHARED_PAT", "false").lower() == "true":
+        token = os.getenv("APS_GITHUB_PAT")
     if dry_run or not token:
         return LaunchResult(
             created=False, dry_run=True,
             full_name=f"{owner or '<your-account>'}/{plan.repo_name}",
             message=(f"Preview: would create repo '{plan.repo_name}' with a README, "
                      f"{len(plan.milestones)} milestone(s) and {len(plan.issues)} issue(s). "
-                     f"Set APS_GITHUB_PAT (repo scope) and dry_run=false to create it for real."),
+                     f"Paste your own GitHub PAT (repo scope) and create it for real — the "
+                     f"repository is made in your account, not the operator's."),
         )
 
     from aps.infra import http

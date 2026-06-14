@@ -1205,16 +1205,24 @@ function ExplainWhy() {
 
 function LaunchMode() {
   const [result, setResult] = useState<any>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<null | 'preview' | 'create'>(null);
   const [err, setErr] = useState<string|null>(null);
+  const [token, setToken] = useState('');
 
-  async function launch() {
+  // dryRun=true → safe preview (no token). dryRun=false → create a REAL repo in the user's own
+  // GitHub account using the PAT they paste here (never stored; sent once with this request).
+  async function launch(dryRun: boolean) {
     const runId = getActiveRun();
     if (!runId) { setErr('No active run — start a pipeline first.'); return; }
-    setBusy(true); setErr(null);
-    try { setResult(await api.launch(runId, { dryRun:true })); }
-    catch { setErr('Run not ready (needs a completed PRD).'); }
-    finally { setBusy(false); }
+    if (!dryRun && !token.trim()) { setErr('Paste a GitHub PAT (repo scope) to create a real repo.'); return; }
+    setBusy(dryRun ? 'preview' : 'create'); setErr(null);
+    try {
+      const res = await api.launch(runId, { dryRun, ...(token.trim() ? { token: token.trim() } : {}) });
+      setResult(res);
+      if (!dryRun && res?.created) setToken('');   // drop the secret from memory once used
+      if (!dryRun && !res?.created && res?.message) setErr(res.message);
+    } catch { setErr('Run not ready (needs a completed PRD).'); }
+    finally { setBusy(null); }
   }
 
   return (
@@ -1229,21 +1237,52 @@ function LaunchMode() {
       <div className="flex-1 overflow-y-auto p-3 scrollbar-thin">
         <p className="text-[11px] text-on-surface/55 leading-snug mb-3">
           Turn the execution package into a <span className="text-on-surface/80">real GitHub repository</span> — README,
-          milestones from the roadmap, and an issue per backlog item. Preview is safe; shipping needs a PAT.
+          milestones from the roadmap, and an issue per backlog item. Preview is safe; creating one ships it to
+          <span className="text-on-surface/80"> your own GitHub account</span>.
         </p>
-        <button onClick={launch} disabled={busy}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-primary/25 bg-primary/[0.06] hover:bg-primary/[0.12] transition-colors disabled:opacity-50">
-          <span className="material-symbols-outlined text-primary text-[15px]">{busy?'progress_activity':'preview'}</span>
-          <span className="font-mono-label text-[11px] text-primary uppercase tracking-[0.1em]">{busy?'Building plan…':'Preview Launch'}</span>
-        </button>
-        {err && <p className="mt-2 text-[10px] text-[#f59e0b]/80 font-mono-label">{err}</p>}
+
+        {/* User's own PAT — the repo is created in THEIR account. Never stored; sent once. */}
+        <label className="block font-mono-label text-[9px] text-on-surface-variant/55 uppercase tracking-[0.12em] mb-1">Your GitHub PAT · repo scope</label>
+        <div className="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-white/[0.03] border border-white/[0.07] focus-within:border-primary/30 transition-colors mb-1.5">
+          <span className="material-symbols-outlined text-on-surface-variant/40 text-[15px]">key</span>
+          <input value={token} onChange={e => setToken(e.target.value)} type="password" autoComplete="off"
+            placeholder="ghp_…  (creates the repo in your account)"
+            className="bg-transparent border-none outline-none flex-1 text-[11px] text-on-surface placeholder:text-on-surface-variant/30 font-mono-label" />
+        </div>
+        <a href="https://github.com/settings/tokens/new?scopes=repo&description=APS%20Launch" target="_blank" rel="noreferrer"
+          className="inline-flex items-center gap-1 mb-3 font-mono-label text-[9px] text-primary/60 hover:text-primary transition-colors">
+          <span className="material-symbols-outlined text-[12px]">open_in_new</span> create a token (repo scope)
+        </a>
+
+        <div className="flex items-center gap-2">
+          <button onClick={() => launch(true)} disabled={busy !== null}
+            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] transition-colors disabled:opacity-50">
+            <span className="material-symbols-outlined text-on-surface-variant/70 text-[15px]">{busy==='preview'?'progress_activity':'preview'}</span>
+            <span className="font-mono-label text-[11px] text-on-surface-variant/80 uppercase tracking-[0.1em]">{busy==='preview'?'…':'Preview'}</span>
+          </button>
+          <button onClick={() => launch(false)} disabled={busy !== null || !token.trim()}
+            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-primary/25 bg-primary/[0.08] hover:bg-primary/[0.14] transition-colors disabled:opacity-40">
+            <span className="material-symbols-outlined text-primary text-[15px]">{busy==='create'?'progress_activity':'rocket_launch'}</span>
+            <span className="font-mono-label text-[11px] text-primary uppercase tracking-[0.1em]">{busy==='create'?'Creating…':'Create repo'}</span>
+          </button>
+        </div>
+        {err && <p className="mt-2 text-[10px] text-[#f59e0b]/80 font-mono-label leading-snug">{err}</p>}
         {result && (
           <div className="mt-3 space-y-2" style={{ animation:'fadeInUp 0.4s ease both' }}>
             <div className="flex items-center gap-2 p-2 rounded-lg border border-secondary-fixed/15 bg-secondary-fixed/[0.03]">
               <span className="material-symbols-outlined text-secondary-fixed text-[14px]">folder</span>
-              <span className="font-mono-label text-[11px] text-on-surface/80">{result.repoName}</span>
-              {result.dryRun && <span className="ml-auto px-1.5 py-0.5 rounded bg-white/[0.05] font-mono-label text-[8px] text-on-surface-variant/50 uppercase">Preview</span>}
+              <span className="font-mono-label text-[11px] text-on-surface/80">{result.fullName ?? result.repoName}</span>
+              <span className={`ml-auto px-1.5 py-0.5 rounded font-mono-label text-[8px] uppercase ${result.created ? 'bg-secondary-fixed/15 text-secondary-fixed' : 'bg-white/[0.05] text-on-surface-variant/50'}`}>
+                {result.created ? 'Live' : 'Preview'}
+              </span>
             </div>
+            {result.created && result.repoUrl && (
+              <a href={result.repoUrl} target="_blank" rel="noreferrer"
+                className="flex items-center gap-2 p-2 rounded-lg border border-primary/25 bg-primary/[0.06] hover:bg-primary/[0.12] transition-colors">
+                <span className="material-symbols-outlined text-primary text-[14px]">open_in_new</span>
+                <span className="font-mono-label text-[10px] text-primary truncate">{result.repoUrl}</span>
+              </a>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <div className="p-2 rounded-lg border border-white/[0.06] text-center">
                 <div className="font-mono-num text-[18px] text-primary">{result.milestoneCount}</div>

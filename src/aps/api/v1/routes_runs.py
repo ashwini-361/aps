@@ -153,7 +153,9 @@ def run_explain(alias: str, user=Depends(current_user)):
 
 class LaunchReq(BaseModel):
     dryRun: bool = True
-    token: str | None = None     # falls back to APS_GITHUB_PAT; omit → preview only
+    token: str | None = None     # the USER's own GitHub PAT (repo scope); the repo is created in
+                                 # their account. Omitted → preview (the shared APS_GITHUB_PAT is
+                                 # only used when APS_GITHUB_ALLOW_SHARED_PAT=true / local demo).
 
 
 @router.post("/runs/{alias}/launch")
