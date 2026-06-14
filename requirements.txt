@@ -3,6 +3,7 @@ langgraph
 langchain
 langchain-google-genai
 langchain-openai
+langchain-anthropic
 google-auth
 pydantic
 pydantic-settings

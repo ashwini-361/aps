@@ -9,6 +9,7 @@ const backend = `http://localhost:${process.env.VITE_API_PORT ?? 8011}`
 export default defineConfig({
   plugins: [react()],
   server: {
+    host: '0.0.0.0',
     proxy: {
       '/v1': {
         // Backend port. 8000 is often blocked on Windows (Hyper-V reserved range → WinError
