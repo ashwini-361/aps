@@ -108,18 +108,19 @@ function renderMarkdown(md: string): React.ReactNode[] {
   return out;
 }
 
-export function MarkdownArtifact({ artifactId }: { artifactId: string }) {
+export function MarkdownArtifact({ artifactId, run }: { artifactId: string; run?: string }) {
   const [md, setMd] = useState<string>('');
   const [state, setState] = useState<'loading' | 'ok' | 'empty'>('loading');
   useEffect(() => {
     let alive = true;
-    const run = getActiveRun();
-    if (!run) { setState('empty'); return; }
-    api.artifactContent(artifactId, run)
+    const activeRun = run || getActiveRun();
+    if (!activeRun) { setState('empty'); return; }
+    setState('loading');
+    api.artifactContent(artifactId, activeRun)
       .then((d: any) => { if (!alive) return; if (d?.body) { setMd(d.body); setState('ok'); } else setState('empty'); })
       .catch(() => { if (alive) setState('empty'); });
     return () => { alive = false; };
-  }, [artifactId]);
+  }, [artifactId, run]);
 
   if (state === 'loading')
     return <div className="text-center py-12 text-on-surface-variant/30 font-mono-label text-[12px]">Loading artifact…</div>;

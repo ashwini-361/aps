@@ -3,7 +3,7 @@ import { NotificationBell } from '../components/NotificationBell';
 import { Link } from 'react-router-dom';
 import { SettingsMenu } from '../components/SettingsMenu';
 import { api } from '../lib/api';
-import { getActiveRun, useRunResource } from '../lib/useBackend';
+import { getActiveRun, setActiveRun, useLive } from '../lib/useBackend';
 import { exportArtifactPDF } from '../lib/pdfExport';
 import { MermaidDiagram, extractMermaidBlocks } from '../components/MermaidDiagram';
 import { MarkdownArtifact } from '../components/MarkdownArtifact';
@@ -141,8 +141,67 @@ function Nav() {
 
 // ─── Left Panel: Artifact Navigator ───────────────────────────────────────────
 
-function ArtifactNavigator({ artifacts, selected, onSelect, query, onQuery }: {
+// Run switcher — pick which run's artifacts the vault shows. Replaces the old static RUN_0042
+// label with a dropdown over the user's run archive (GET /v1/history, newest first).
+function RunSwitcher({ runId, runs, onChange }: {
+  runId: string; runs: any[]; onChange:(id:string)=>void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function handler(e: MouseEvent) { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); }
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const current = runs.find(r => r.runId === runId);
+  const label = current?.name ?? current?.idea ?? 'AI SaaS Resume';
+  const statusColor = (s?: string) =>
+    s === 'complete' ? 'text-secondary-fixed' : s === 'failed' || s === 'cancelled'
+      ? 'text-error' : 'text-primary';
+
+  return (
+    <div ref={ref} className="relative px-4 py-2.5 border-b border-white/[0.03] flex-shrink-0">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center gap-2 group"
+        title="Switch run"
+      >
+        <span className={`flex h-1.5 w-1.5 rounded-full bg-secondary-fixed shadow-[0_0_5px_rgba(121,255,91,0.8)] ${open ? '' : 'animate-pulse'}`} />
+        <span className="font-mono-label text-[10px] text-secondary-fixed/70 uppercase tracking-wider">{runId || 'NO RUN'}</span>
+        <span className="ml-auto font-mono-label text-[10px] text-on-surface-variant/30 max-w-[110px] truncate">{label}</span>
+        <span className={`material-symbols-outlined text-on-surface-variant/40 text-[14px] transition-transform ${open ? 'rotate-180' : ''}`}>expand_more</span>
+      </button>
+
+      {open && (
+        <div className="absolute left-2 right-2 top-full mt-1 z-50 max-h-[260px] overflow-y-auto rounded-lg border border-white/[0.08] bg-[#0C0C12] shadow-xl shadow-black/40 scrollbar-thin">
+          {runs.length === 0 && (
+            <div className="px-3 py-3 font-mono-label text-[10px] text-on-surface-variant/40">
+              No other runs yet
+            </div>
+          )}
+          {runs.map(r => (
+            <button
+              key={r.runId}
+              onClick={() => { onChange(r.runId); setOpen(false); }}
+              className={`w-full text-left px-3 py-2 border-b border-white/[0.03] last:border-0 hover:bg-white/[0.04] transition-colors flex flex-col gap-0.5 ${r.runId === runId ? 'bg-primary/[0.06]' : ''}`}
+            >
+              <div className="flex items-center gap-2">
+                <span className="font-mono-label text-[10px] text-secondary-fixed/80 uppercase tracking-wider">{r.runId}</span>
+                <span className={`font-mono-label text-[9px] uppercase tracking-wider ${statusColor(r.status)}`}>{(r.status ?? '').toString()}</span>
+              </div>
+              <span className="font-mono-label text-[10px] text-on-surface-variant/45 truncate">{r.name ?? r.idea ?? ''}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ArtifactNavigator({ artifacts, selected, onSelect, query, onQuery, runId, runs, onRunChange }: {
   artifacts: typeof ARTIFACTS; selected: string; onSelect:(id:string)=>void; query:string; onQuery:(q:string)=>void;
+  runId: string; runs: any[]; onRunChange:(id:string)=>void;
 }) {
   const filtered = artifacts.filter(a =>
     !query || a.name.toLowerCase().includes(query.toLowerCase()) || a.category.toLowerCase().includes(query.toLowerCase())
@@ -166,12 +225,8 @@ function ArtifactNavigator({ artifacts, selected, onSelect, query, onQuery }: {
         </div>
       </div>
 
-      {/* Run context */}
-      <div className="px-4 py-2.5 border-b border-white/[0.03] flex items-center gap-2 flex-shrink-0">
-        <span className="flex h-1.5 w-1.5 rounded-full bg-secondary-fixed shadow-[0_0_5px_rgba(121,255,91,0.8)] animate-pulse" />
-        <span className="font-mono-label text-[10px] text-secondary-fixed/70 uppercase tracking-wider">RUN_0042</span>
-        <span className="ml-auto font-mono-label text-[10px] text-on-surface-variant/30">AI SaaS Resume</span>
-      </div>
+      {/* Run context — switch between this user's runs */}
+      <RunSwitcher runId={runId} runs={runs} onChange={onRunChange} />
 
       {/* Grouped list */}
       <div className="flex-1 overflow-y-auto py-2 scrollbar-thin">
@@ -901,8 +956,8 @@ function VersionsView({ artifact }: { artifact: typeof ARTIFACTS[0] }) {
 
 // ─── Center Panel ──────────────────────────────────────────────────────────────
 
-function ArtifactViewer({ artifact, onTrace, activeTrace }: {
-  artifact: typeof ARTIFACTS[0]; onTrace:(id:string)=>void; activeTrace:string|null;
+function ArtifactViewer({ artifact, onTrace, activeTrace, runId }: {
+  artifact: typeof ARTIFACTS[0]; onTrace:(id:string)=>void; activeTrace:string|null; runId:string;
 }) {
   const [tab, setTab] = useState<CenterTab>('overview');
   const [exportOpen, setExportOpen] = useState(false);
@@ -930,48 +985,48 @@ function ArtifactViewer({ artifact, onTrace, activeTrace }: {
   }
 
   async function handleExport(label:string) {
-    const runId = getActiveRun() ?? 'RUN_0042';
+    const exportRun = runId || getActiveRun() || 'RUN_0042';
     setExportOpen(false);
     setExportMsg(null);
     setExportLoading(label);
     try {
       if (label === 'Export PDF') {
-        await exportArtifactPDF({ artifactId: artifact.id, artifactName: artifact.name, runId });
+        await exportArtifactPDF({ artifactId: artifact.id, artifactName: artifact.name, runId: exportRun });
         setExportMsg({ text: 'Opened a print-ready PDF — choose "Save as PDF".', ok: true });
 
       } else if (label === 'Export Markdown') {
         let md = `# ${artifact.name}\n\n${artifact.summary}`;
-        try { const d = await api.artifactContent(artifact.id, runId); md = d?.body ?? md; } catch {}
+        try { const d = await api.artifactContent(artifact.id, exportRun); md = d?.body ?? md; } catch {}
         dlBlob(md, `${artifact.id}.md`, 'text/markdown');
 
       } else if (label === 'Export JSON') {
         let payload: any = { id: artifact.id, name: artifact.name, summary: artifact.summary };
-        try { payload = await api.artifactContent(artifact.id, runId); } catch {}
+        try { payload = await api.artifactContent(artifact.id, exportRun); } catch {}
         dlBlob(JSON.stringify(payload, null, 2), `${artifact.id}.json`, 'application/json');
 
       } else if (label === 'Export ZIP' || label === 'Investor Package') {
         const kind = label === 'Investor Package' ? 'investor' : 'all';
         const tok  = api.token() ?? '';
-        const res  = await fetch(`/v1/runs/${runId}/export/zip?kind=${kind}`, {
+        const res  = await fetch(`/v1/runs/${exportRun}/export/zip?kind=${kind}`, {
           headers: tok ? { Authorization: `Bearer ${tok}` } : {},
         });
         if (!res.ok) throw new Error(`ZIP export failed (${res.status})`);
         const blob = await res.blob();
         const url  = URL.createObjectURL(blob);
-        const fname = kind === 'investor' ? `aps-investor-package-${runId}.zip` : `aps-artifacts-${runId}.zip`;
+        const fname = kind === 'investor' ? `aps-investor-package-${exportRun}.zip` : `aps-artifacts-${exportRun}.zip`;
         Object.assign(document.createElement('a'), { href: url, download: fname }).click();
         setTimeout(()=>URL.revokeObjectURL(url), 2000);
         setExportMsg({ text: `Downloaded ${fname}`, ok: true });
 
       } else if (label === 'Export to GitHub') {
-        const result = await api.launch(runId, { dryRun: true });
+        const result = await api.launch(exportRun, { dryRun: true });
         const msg = result?.repoUrl
           ? `GitHub repo ready: ${result.repoUrl}`
           : (result?.preview ?? 'GitHub preview generated. Add a PAT (APS_GITHUB_PAT) to create a real repo.');
         setExportMsg({ text: msg, ok: true });
 
       } else if (label === 'Export to Notion') {
-        const result = await api.exportNotion(runId);
+        const result = await api.exportNotion(exportRun);
         setExportMsg({
           text: result?.message ?? 'Set NOTION_API_KEY and NOTION_PAGE_ID in .env to enable Notion export.',
           ok: result?.status === 'ok',
@@ -1011,7 +1066,7 @@ function ArtifactViewer({ artifact, onTrace, activeTrace }: {
                 <span className="text-[18px] font-bold text-on-surface">{artifact.name}</span>
                 <StatusChip status={artifact.status} />
               </div>
-              <div className="font-mono-label text-[10px] text-on-surface-variant/35 mt-0.5">{artifact.category} · RUN_0042 · {artifact.generatedAt || 'Pending'}</div>
+              <div className="font-mono-label text-[10px] text-on-surface-variant/35 mt-0.5">{artifact.category} · {runId || 'RUN'} · {artifact.generatedAt || 'Pending'}</div>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
@@ -1080,7 +1135,7 @@ function ArtifactViewer({ artifact, onTrace, activeTrace }: {
             {/* Every other artifact (Execution, Pitch, and the Launch Studio set: Brand, Legal,
                 Funding, Name Availability, Compliance) renders its REAL markdown from the backend. */}
             {!['research-brief','market-analysis','prd','trd','roadmap'].includes(artifact.id) && (
-              <MarkdownArtifact artifactId={artifact.id} />
+              <MarkdownArtifact artifactId={artifact.id} run={runId} />
             )}
           </>
         )}
@@ -1422,10 +1477,20 @@ function ArtifactIntelligence({ artifact, activeTrace, onTrace, rightTab, setRig
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ArtifactsPage() {
-  // Hydrate the catalog from the REAL run (GET /v1/runs/{id}/artifacts) — so the navigator shows
-  // exactly what the backend produced (incl. the Launch Studio set), with no phantom mock entries.
-  // Falls back to the mock seed when there's no live backend, so the design always renders.
-  const [artifacts] = useRunResource<typeof ARTIFACTS>(api.runArtifacts as any, ARTIFACTS);
+  // The run whose artifacts we're viewing. Seeded from the active run (localStorage), but the
+  // RunSwitcher can repoint it to any run in the user's archive without losing context.
+  const [runId, setRunId] = useState<string>(() => getActiveRun() ?? '');
+  // The user's run archive (GET /v1/history) → powers the run switcher dropdown.
+  const [runList, setRunList] = useState<any[]>([]);
+
+  // Hydrate the catalog from the REAL run (GET /v1/runs/{id}/artifacts), keyed on runId so it
+  // re-fetches when the user switches runs. Falls back to the mock seed when there's no live
+  // backend, so the design always renders.
+  const [artifacts] = useLive<typeof ARTIFACTS>(
+    () => (runId ? (api.runArtifacts(runId) as any) : Promise.reject(new Error('no run'))),
+    ARTIFACTS,
+    [runId],
+  );
   const list = (artifacts && artifacts.length ? artifacts : ARTIFACTS);
   const [selectedId, setSelectedId]     = useState('research-brief');
   const [query, setQuery]               = useState('');
@@ -1433,6 +1498,20 @@ export default function ArtifactsPage() {
   const [rightTab, setRightTab]         = useState<RightTab>('intelligence');
 
   const artifact = list.find(a=>a.id===selectedId) ?? list[0] ?? ARTIFACTS[0];
+
+  // Load the run archive once (newest first). Quietly no-ops when there's no backend.
+  useEffect(() => {
+    api.history()
+      .then(rows => { if (Array.isArray(rows) && rows.length) setRunList(rows); })
+      .catch(() => { /* keep the switcher minimal (current run only) */ });
+  }, []);
+
+  // When the run (or its artifact set) changes, snap the selection to the first real artifact so
+  // the viewer never points at an id that doesn't exist in this run.
+  useEffect(() => {
+    if (list.length && !list.find(a => a.id === selectedId)) setSelectedId(list[0].id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runId, artifacts]);
 
   function handleTrace(id: string) {
     if (!id) { setActiveTrace(null); return; }
@@ -1444,6 +1523,13 @@ export default function ArtifactsPage() {
     setSelectedId(id);
     setActiveTrace(null);
     setRightTab('intelligence');
+  }
+
+  function handleRunChange(id: string) {
+    if (!id || id === runId) return;
+    setRunId(id);
+    setActiveRun(id);          // keep the rest of the app (Dashboard, exports) in sync
+    setActiveTrace(null);
   }
 
   return (
@@ -1477,11 +1563,15 @@ export default function ArtifactsPage() {
           onSelect={handleSelectArtifact}
           query={query}
           onQuery={setQuery}
+          runId={runId}
+          runs={runList}
+          onRunChange={handleRunChange}
         />
         <ArtifactViewer
           artifact={artifact}
           onTrace={handleTrace}
           activeTrace={activeTrace}
+          runId={runId}
         />
         <ArtifactIntelligence
           artifact={artifact}
