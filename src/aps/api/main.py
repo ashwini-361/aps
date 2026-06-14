@@ -612,7 +612,7 @@ def launch(run_id: str, req: LaunchReq, x_aps_key: str | None = Header(default=N
     state = _STATES.get(run_id) or artifact_store.load_state(run_id)
     if state is None or state.prd is None:
         raise HTTPException(404, "run not finished or has no PRD")
-    plan = build_launch_plan(state.idea, state.prd, state.execution, state.pitch)
+    plan = build_launch_plan(state.idea, state.prd, state.execution, state.pitch, trd=state.trd)
     result = launch_github(plan, token=req.token, owner=req.owner,
                            private=req.private, dry_run=req.dry_run)
     return result.model_dump()
