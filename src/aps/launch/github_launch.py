@@ -147,24 +147,33 @@ def launch_github(plan: LaunchPlan, *, token: str | None = None, owner: str | No
                "Accept": "application/vnd.github+json",
                "X-GitHub-Api-Version": "2022-11-28"}
     try:
-        # 1) create the repository
-        r = http.post(f"{_GH}/user/repos", headers=headers,
-                      json={"name": plan.repo_name, "description": plan.description,
-                            "private": private, "auto_init": True})   # need an initial commit
-                            # for the Git Data API (it 409s "repository is empty" otherwise)
-        if r.status_code in (401, 403):
-            # the single most common live failure: the PAT can't create repos. Say exactly how to fix.
-            return LaunchResult(
-                created=False, dry_run=False,
-                message=(f"GitHub denied repo creation (HTTP {r.status_code}: "
-                         f"'{(r.json() or {}).get('message', 'forbidden')}'). This token can't "
-                         "create repositories — use a CLASSIC PAT with the 'repo' scope, or a "
-                         "fine-grained token with Administration: Read and write."))
-        if r.status_code == 422:   # name already exists, etc.
+        # 1) create the repository. auto_init gives an initial commit (the Git Data API 409s on an
+        #    empty repo). If the name is already taken (422), retry with -2, -3… so a repeat launch
+        #    never dead-ends — it just makes the next available name.
+        base_name = plan.repo_name
+        r = None
+        for attempt in range(6):
+            name = base_name if attempt == 0 else f"{base_name}-{attempt + 1}"
+            r = http.post(f"{_GH}/user/repos", headers=headers,
+                          json={"name": name, "description": plan.description,
+                                "private": private, "auto_init": True})
+            if r.status_code in (401, 403):
+                # most common live failure: the PAT can't create repos. Say exactly how to fix it.
+                return LaunchResult(
+                    created=False, dry_run=False,
+                    message=(f"GitHub denied repo creation (HTTP {r.status_code}: "
+                             f"'{(r.json() or {}).get('message', 'forbidden')}'). This token can't "
+                             "create repositories — use a CLASSIC PAT with the 'repo' scope, or a "
+                             "fine-grained token with Administration: Read and write."))
+            if r.status_code == 422:   # name taken (or invalid) → try the next suffix
+                continue
+            break
+        if r is None or r.status_code == 422:
             return LaunchResult(created=False, dry_run=False,
                                 message=f"GitHub rejected the repo (HTTP 422: "
-                                        f"'{(r.json() or {}).get('message', 'unprocessable')}'). "
-                                        "The repo name may already exist.")
+                                        f"'{(r.json() or {}).get('message', 'unprocessable') if r else 'unprocessable'}'). "
+                                        f"'{base_name}' and -2..-6 all appear to exist already — "
+                                        "delete one or rename the venture.")
         r.raise_for_status()
         repo = r.json()
         full_name = repo["full_name"]
