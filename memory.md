@@ -431,3 +431,13 @@ unchanged. Chose this over reusing `cluster_themes` (keyword clustering merges "
 breaking the no-competitor floor test). +6 tests → **584 pass / 1 skip**, ruff clean. Branch
 `feat/feature-synthesis` stacked on `feat/research-quality-hardening`. Completes the advisor's
 Phase 3+4 (relevance compression + pain validation + feature synthesis + entity allow-list).
+
+### Round 24 (relevance eval — decision [`D51`](decision.md))
+Phase 5: lock D47–D50 with eval metrics so they can't silently regress. Three scorers in
+`tests/evals/scorers.py` (E12 evidence_relevance_rate >=0.8, E13 off_topic_rejection_rate ==1.0 from
+`fixtures/offtopic.json`, E14 feature_titles_clean), wired into `run_eval.py` report columns + hard-
+asserted by hermetic `tests/unit/test_relevance_eval.py`. E14 caught a real bug: the stub's "[stub]
+…" pain yielded title "Stub] users report friction" → fixed `_text.clean_label` to strip a leading
+"[label]" prefix (Maintainer]/normal titles unchanged). +6 tests → **590 pass / 1 skip**, ruff clean.
+Live NIM (g07): relevance_rate **0.871 (>=0.8 met)**, titles clean, floor met, e2e+prd_valid. Branch
+`feat/relevance-eval` off latest `main` (carries merged D47–D50). All four prior PRs (#61 + 3 more) merged.
