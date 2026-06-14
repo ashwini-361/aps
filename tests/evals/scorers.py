@@ -89,3 +89,57 @@ def prd_feature_count(prd) -> int:  # E11 (W3/W5 regression guard)
 def meets_feature_floor(prd, floor: int = 3) -> bool:
     """Whether the PRD clears the feature floor (W3). Reported per gold idea by run_eval."""
     return prd_feature_count(prd) >= floor
+
+
+# --------------------------------------------------------------------------- #
+# Relevance metrics (E12–E14) — lock the research-quality work so it can't regress.
+# --------------------------------------------------------------------------- #
+def evidence_relevance_rate(idea: str, evidence, threshold: float = 0.15) -> float:  # E12
+    """Fraction of evidence that scores at/above the relevance threshold for the idea.
+
+    The headline guard: on-topic research should keep almost only on-topic evidence (target
+    >= 0.8). A drop means the gate/query-planning regressed and junk is flowing back in."""
+    from aps.tools.analysis.score_evidence_relevance import idea_profile, relevance_score
+    items = list(evidence or [])
+    if not items:
+        return 0.0
+    prof = idea_profile(idea)
+    on = sum(1 for e in items if relevance_score(prof, e) >= threshold)
+    return round(on / len(items), 3)
+
+
+def off_topic_rejection_rate(idea: str, junk_evidence, threshold: float = 0.15) -> float:  # E13
+    """Fraction of KNOWN-JUNK items the gate would reject (score < threshold). Target 1.0 —
+    seed this with the off-topic fixtures (sales jobs, "Stake bonus", sun-position API)."""
+    from aps.tools.analysis.score_evidence_relevance import idea_profile, relevance_score
+    items = list(junk_evidence or [])
+    if not items:
+        return 1.0
+    prof = idea_profile(idea)
+    rejected = sum(1 for e in items if relevance_score(prof, e) < threshold)
+    return round(rejected / len(items), 3)
+
+
+# A feature title that LEADS with a conjunction/subordinator is an orphaned sentence fragment.
+_FRAGMENT_TITLE = re.compile(
+    r"^(however|therefore|moreover|furthermore|meanwhile|nevertheless|thus|hence|otherwise"
+    r"|besides|although|though|whereas|while|when|where|because|since|unless|and|but|so|or|yet"
+    r"|implement|solve|fix|todo)\b[\s:.\-]", re.I)
+# Template/scaffolding or truncation markers that should never appear in a clean feature title.
+_BAD_TITLE_MARKERS = ("]", "[", "feature request", "steps to reproduce", "describe the",
+                      "documentation request", "...")
+
+
+def feature_titles_clean(prd) -> bool:  # E14
+    """True iff no PRD feature title is a raw fragment — never leads with a conjunction
+    ("However…/When…/Implement:"), never carries a stray bracket or template/truncation marker."""
+    features = _prd_field(prd, "features") or []
+    for f in features:
+        title = (f.get("title") if isinstance(f, dict) else getattr(f, "title", "")) or ""
+        t = title.strip()
+        low = t.lower()
+        if _FRAGMENT_TITLE.match(t):
+            return False
+        if any(m in low for m in _BAD_TITLE_MARKERS):
+            return False
+    return True

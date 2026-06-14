@@ -1017,3 +1017,31 @@ because keyword clustering merges "pain 0/1/2" into one and breaks the no-compet
 **+6 tests** (collapse/distinct/plural-merge/max-severity/grounding/clean-title). Full suite
 **584 pass / 1 skip**, ruff clean. Live-equivalent verified: 5 overlapping pains → 3 themed features
 (Export + Activity-tracker each merge 2 pains, priority lifted to the max severity).
+
+---
+
+## D51 — Lock the relevance work with an eval (Phase 5)
+
+The research-quality program (D47–D50) is now guarded by eval metrics so it can't silently regress.
+Three new scorers in `tests/evals/scorers.py`, wired into `run_eval.py`'s report and hard-asserted by
+a hermetic CI test (`tests/unit/test_relevance_eval.py`):
+
+- **E12 `evidence_relevance_rate(idea, evidence)`** — % of evidence scoring at/above the threshold
+  for the idea (target >= 0.8). The headline guard against junk flowing back in.
+- **E13 `off_topic_rejection_rate(idea, junk)`** — % of KNOWN-junk fixtures the gate rejects (target
+  1.0). Seeded from `tests/evals/fixtures/offtopic.json` — the exact spam the advisor flagged (sales
+  jobs, "Stake bonus", sun-position API, YouTube/Google-container noise). The CI test asserts ALL are
+  rejected and that none reach the pains end-to-end through `_compress`.
+- **E14 `feature_titles_clean(prd)`** — no PRD feature title is a raw fragment (leads with
+  However/When/Implement:, carries a stray bracket or template marker). Asserted on hand-built bad
+  titles AND on the real stub→product pipeline.
+
+The E14 metric immediately earned its keep: it caught a real artifact — the degraded stub's pain
+"[stub] users report friction…" produced the title "Stub] users report friction" (leaked `]`). Fixed
+in `_text.clean_label` with a leading-"[label]"-prefix strip (improves any fixture/stub-labelled
+text; "Maintainer]" and normal titles unchanged).
+
+**+6 hermetic tests**; full suite **590 pass / 1 skip**, ruff clean. **Live (NIM) on a real run**
+(g07 privacy habit tracker): e2e+prd_valid, 31 evidence, **relevance_rate 0.871 (>= 0.8 met)**, 5
+features, floor met, titles clean — the pipeline meets every target end-to-end. Implemented on a fresh
+branch off `main` (which by now carries the merged D47–D50).
