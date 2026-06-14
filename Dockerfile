@@ -8,6 +8,26 @@ WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+
+# Firebase web config — Vite inlines VITE_* vars present in the env at build time. Pass these
+# as Railway build variables (Settings -> Variables, available to the build) and they flow
+# through these ARGs. Unset -> empty (Firebase auth simply stays uninitialized, API still works).
+ARG VITE_FIREBASE_API_KEY=""
+ARG VITE_FIREBASE_AUTH_DOMAIN=""
+ARG VITE_FIREBASE_PROJECT_ID=""
+ARG VITE_FIREBASE_STORAGE_BUCKET=""
+ARG VITE_FIREBASE_MESSAGING_SENDER_ID=""
+ARG VITE_FIREBASE_APP_ID=""
+# Optional: override to point the SPA at a different API host. Empty -> relative same-origin.
+ARG VITE_API_BASE=""
+ENV VITE_FIREBASE_API_KEY=$VITE_FIREBASE_API_KEY \
+    VITE_FIREBASE_AUTH_DOMAIN=$VITE_FIREBASE_AUTH_DOMAIN \
+    VITE_FIREBASE_PROJECT_ID=$VITE_FIREBASE_PROJECT_ID \
+    VITE_FIREBASE_STORAGE_BUCKET=$VITE_FIREBASE_STORAGE_BUCKET \
+    VITE_FIREBASE_MESSAGING_SENDER_ID=$VITE_FIREBASE_MESSAGING_SENDER_ID \
+    VITE_FIREBASE_APP_ID=$VITE_FIREBASE_APP_ID \
+    VITE_API_BASE=$VITE_API_BASE
+
 # Relative API base (VITE_API_BASE unset -> '') so the SPA calls /v1 + /api on this same host.
 RUN npm run build
 
